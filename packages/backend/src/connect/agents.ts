@@ -36,9 +36,9 @@ export interface ConfigAgentSpec {
   /** The official page this agent's path and format were checked against. */
   docs: string;
   /** Folders or files whose presence says the agent is on this PC (or was set up on it). */
-  presence(env: Env): string[];
+  presence(env: Env, platform?: NodeJS.Platform): string[];
   /** The file Kepler's entry goes in. */
-  configPath(env: Env): string;
+  configPath(env: Env, platform?: NodeJS.Platform): string;
   /** The keys down to the object that holds the servers, e.g. ["mcpServers"]. */
   serversKey: readonly string[];
   /** Kepler's entry for the command this build runs. */
@@ -62,6 +62,24 @@ function appData(env: Env): string {
   const sandbox = env.KEPLER_AGENTS_HOME?.trim();
   if (sandbox) return join(sandbox, "AppData", "Roaming");
   return env.APPDATA || join(agentsHome(env), "AppData", "Roaming");
+}
+
+/**
+ * An app's own settings folder: %APPDATA%\<name> on Windows, ~/Library/Application Support/<name>
+ * on a Mac (the VS Code family's layout, code.visualstudio.com/docs/configure/settings).
+ */
+function appSettings(env: Env, platform: NodeJS.Platform, name: string): string {
+  return platform === "darwin"
+    ? join(agentsHome(env), "Library", "Application Support", name)
+    : join(appData(env), name);
+}
+
+/**
+ * Zed's settings folder: %APPDATA%\Zed on Windows, ~/.config/zed on a Mac and Linux
+ * (zed.dev/docs/configuring-zed: "~/.config/zed/settings.json").
+ */
+function zedFolder(env: Env, platform: NodeJS.Platform): string {
+  return platform === "win32" ? join(appData(env), "Zed") : join(agentsHome(env), ".config", "zed");
 }
 
 /** Copilot's folder: COPILOT_HOME when set (never in a sandbox), else ~/.copilot. */
@@ -101,7 +119,10 @@ export const CONFIG_AGENT_SPECS: Record<ConfigAgent, ConfigAgentSpec> = {
     docs: "https://code.visualstudio.com/docs/agents/reference/mcp-configuration",
     // VS Code's own settings folder (%APPDATA%\Code, code.visualstudio.com/docs/configure/settings)
     // counts too: its Copilot may not have made ~/.copilot yet.
-    presence: (env) => [copilotHome(env), join(appData(env), "Code")],
+    presence: (env, platform = process.platform) => [
+      copilotHome(env),
+      appSettings(env, platform, "Code"),
+    ],
     configPath: (env) => join(copilotHome(env), "mcp-config.json"),
     serversKey: ["mcpServers"],
     entry: (cmd) => ({ type: "stdio", ...stdioEntry(cmd), tools: ["*"] }),
@@ -131,10 +152,10 @@ export const CONFIG_AGENT_SPECS: Record<ConfigAgent, ConfigAgentSpec> = {
     docs: "https://antigravity.google/docs/mcp",
     // Its config file, or the app's or the IDE's own %APPDATA% folder (seen on a Windows install;
     // not in the docs). Never ~/.gemini alone: Gemini CLI uses it too.
-    presence: (env) => [
+    presence: (env, platform = process.platform) => [
       join(agentsHome(env), ".gemini", "config", "mcp_config.json"),
-      join(appData(env), "Antigravity"),
-      join(appData(env), "Antigravity IDE"),
+      appSettings(env, platform, "Antigravity"),
+      appSettings(env, platform, "Antigravity IDE"),
     ],
     configPath: (env) => join(agentsHome(env), ".gemini", "config", "mcp_config.json"),
     serversKey: ["mcpServers"],
@@ -142,14 +163,16 @@ export const CONFIG_AGENT_SPECS: Record<ConfigAgent, ConfigAgentSpec> = {
     next: "restart_app",
   },
   // https://github.com/zed-industries/zed/blob/main/docs/src/configuring-zed.md ("Windows:
-  // %APPDATA%\Zed\settings.json", "JSON with support for // comments") and docs/src/ai/mcp.md
-  // (checked 2026-12-12): `context_servers` with `command`, `args`, `env`.
+  // %APPDATA%\Zed\settings.json", "macOS: ~/.config/zed/settings.json", "JSON with support for //
+  // comments") and docs/src/ai/mcp.md (checked 2026-12-12): `context_servers` with `command`,
+  // `args`, `env`.
   zed: {
     id: "zed",
     name: "Zed",
     docs: "https://zed.dev/docs/ai/mcp",
-    presence: (env) => [join(appData(env), "Zed")],
-    configPath: (env) => join(appData(env), "Zed", "settings.json"),
+    presence: (env, platform = process.platform) => [zedFolder(env, platform)],
+    configPath: (env, platform = process.platform) =>
+      join(zedFolder(env, platform), "settings.json"),
     serversKey: ["context_servers"],
     entry: stdioEntry,
     next: "restart_app",

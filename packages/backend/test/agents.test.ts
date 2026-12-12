@@ -70,6 +70,34 @@ describe("where each agent's config is", () => {
     expect(pathOf("zed")).toBe(join(root, "agents", "AppData", "Roaming", "Zed", "settings.json"));
   });
 
+  it("on a Mac: Zed in ~/.config/zed, VS Code and Antigravity in Application Support", () => {
+    const mac = { HOME: "/Users/u" };
+    const zed = CONFIG_AGENT_SPECS.zed;
+    expect(zed.configPath(mac, "darwin")).toBe(join("/Users/u", ".config", "zed", "settings.json"));
+    expect(zed.presence(mac, "darwin")).toEqual([join("/Users/u", ".config", "zed")]);
+    const support = join("/Users/u", "Library", "Application Support");
+    expect(CONFIG_AGENT_SPECS.copilot.presence(mac, "darwin")).toContain(join(support, "Code"));
+    expect(CONFIG_AGENT_SPECS.antigravity.presence(mac, "darwin")).toEqual(
+      expect.arrayContaining([join(support, "Antigravity"), join(support, "Antigravity IDE")]),
+    );
+    for (const agent of CONFIG_AGENTS) {
+      for (const path of [
+        CONFIG_AGENT_SPECS[agent].configPath(mac, "darwin"),
+        ...CONFIG_AGENT_SPECS[agent].presence(mac, "darwin"),
+      ]) {
+        expect(path).not.toContain("AppData");
+      }
+    }
+  });
+
+  it("on a Mac with the sandbox: still inside KEPLER_AGENTS_HOME", () => {
+    for (const agent of CONFIG_AGENTS) {
+      expect(
+        CONFIG_AGENT_SPECS[agent].configPath(env, "darwin").startsWith(join(root, "agents")),
+      ).toBe(true);
+    }
+  });
+
   it("without the sandbox: the user's profile, %APPDATA% and COPILOT_HOME", () => {
     const real = { USERPROFILE: "C:\\Users\\u", APPDATA: "C:\\Users\\u\\AppData\\Roaming" };
     expect(agentsHome(real)).toBe("C:\\Users\\u");
