@@ -8,6 +8,12 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+### Fixed
+
+- **On a Mac, Kepler finds Zed, VS Code and Antigravity.** It now looks for Zed's settings in
+  `~/.config/zed` and for VS Code and Antigravity in Application Support, where a Mac keeps them,
+  instead of in Windows folders. Connecting Zed on a Mac writes to the settings file Zed reads.
+
 ## 0.1.0-beta.2.3 (2026-12-12)
 
 ### New
