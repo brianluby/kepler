@@ -45,6 +45,15 @@ beforeEach(() => {
   };
 });
 
+// Where an app keeps its own settings in the sandbox, on the machine running the tests.
+const appFolder = (name: string) =>
+  process.platform === "darwin"
+    ? join(root, "agents", "Library", "Application Support", name)
+    : join(root, "agents", "AppData", "Roaming", name);
+const zedFolder = () =>
+  process.platform === "win32"
+    ? join(root, "agents", "AppData", "Roaming", "Zed")
+    : join(root, "agents", ".config", "zed");
 const pathOf = (agent: ConfigAgent) => CONFIG_AGENT_SPECS[agent].configPath(env);
 const write = (agent: ConfigAgent, text: string) => {
   mkdirSync(dirname(pathOf(agent)), { recursive: true });
@@ -67,7 +76,7 @@ describe("where each agent's config is", () => {
     expect(pathOf("antigravity")).toBe(
       join(root, "agents", ".gemini", "config", "mcp_config.json"),
     );
-    expect(pathOf("zed")).toBe(join(root, "agents", "AppData", "Roaming", "Zed", "settings.json"));
+    expect(pathOf("zed")).toBe(join(zedFolder(), "settings.json"));
   });
 
   it("on a Mac: Zed in ~/.config/zed, VS Code and Antigravity in Application Support", () => {
@@ -101,15 +110,15 @@ describe("where each agent's config is", () => {
   it("without the sandbox: the user's profile, %APPDATA% and COPILOT_HOME", () => {
     const real = { USERPROFILE: "C:\\Users\\u", APPDATA: "C:\\Users\\u\\AppData\\Roaming" };
     expect(agentsHome(real)).toBe("C:\\Users\\u");
-    expect(CONFIG_AGENT_SPECS.cursor.configPath(real)).toBe(
+    expect(CONFIG_AGENT_SPECS.cursor.configPath(real, "win32")).toBe(
       join("C:\\Users\\u", ".cursor", "mcp.json"),
     );
-    expect(CONFIG_AGENT_SPECS.zed.configPath(real)).toBe(
+    expect(CONFIG_AGENT_SPECS.zed.configPath(real, "win32")).toBe(
       join("C:\\Users\\u\\AppData\\Roaming", "Zed", "settings.json"),
     );
-    expect(CONFIG_AGENT_SPECS.copilot.configPath({ ...real, COPILOT_HOME: "D:\\cp" })).toBe(
-      join("D:\\cp", "mcp-config.json"),
-    );
+    expect(
+      CONFIG_AGENT_SPECS.copilot.configPath({ ...real, COPILOT_HOME: "D:\\cp" }, "win32"),
+    ).toBe(join("D:\\cp", "mcp-config.json"));
   });
 
   it("an agent is on this PC when one of its folders exists", () => {
@@ -118,7 +127,7 @@ describe("where each agent's config is", () => {
     expect(agentPresent("cursor", env)).toBe(true);
     // Copilot: VS Code's settings folder counts before ~/.copilot exists.
     expect(agentPresent("copilot", env)).toBe(false);
-    mkdirSync(join(root, "agents", "AppData", "Roaming", "Code"), { recursive: true });
+    mkdirSync(appFolder("Code"), { recursive: true });
     expect(agentPresent("copilot", env)).toBe(true);
   });
 
@@ -126,8 +135,8 @@ describe("where each agent's config is", () => {
     mkdirSync(join(root, "agents", ".gemini"), { recursive: true });
     expect(agentPresent("gemini-cli", env)).toBe(false);
     expect(agentPresent("antigravity", env)).toBe(false);
-    // Antigravity: its app folder under %APPDATA% (or its own config file).
-    mkdirSync(join(root, "agents", "AppData", "Roaming", "Antigravity"), { recursive: true });
+    // Antigravity: its app's own settings folder (or its own config file).
+    mkdirSync(appFolder("Antigravity"), { recursive: true });
     expect(agentPresent("antigravity", env)).toBe(true);
     expect(agentPresent("gemini-cli", env)).toBe(false);
     // Gemini CLI: its settings file.
