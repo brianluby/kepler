@@ -203,7 +203,7 @@ describe("the Settings sheet", () => {
       "summaries",
       "background-work",
       "search-model",
-      "claude",
+      "agents",
       "desktop-instructions",
       "ignored-folders",
       "import",
@@ -286,12 +286,14 @@ describe("Summaries", () => {
     const select = (await within(summaries).findByLabelText("Model")) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe("haiku"));
     expect([...select.options].map((o) => o.value)).toEqual(["haiku", "sonnet"]);
+    // Shown by their names, not their ids.
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Haiku", "Sonnet"]);
     await user.selectOptions(select, "sonnet");
     await waitFor(() => expect(called("setSummaryModel")).toHaveLength(1));
     expect(called("setSummaryModel")[0]?.params).toEqual({ model: "sonnet" });
   });
 
-  it("shows a model set by hand in config.json and writes nothing until another is chosen", async () => {
+  it("shows a model set by hand and writes nothing until another is chosen", async () => {
     host.handlers.getSummaryModel = () => ({
       model: "claude-opus-4",
       choices: ["haiku", "sonnet"],
@@ -300,7 +302,8 @@ describe("Summaries", () => {
     const summaries = await section("Summaries");
     const select = (await within(summaries).findByLabelText("Model")) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe("claude-opus-4"));
-    expect(select.selectedOptions[0]?.textContent).toContain("set in config.json");
+    expect(select.selectedOptions[0]?.textContent).toContain("set by hand");
+    expect(summaries.textContent).not.toMatch(/config\.json/);
     expect(called("setSummaryModel")).toHaveLength(0);
   });
 
@@ -340,8 +343,9 @@ describe("Background work", () => {
     renderSheet();
     const work = await section("Background work");
     await within(work).findByText("Failed");
+    // Each count is a row: its name and line on the left, the number on the right.
     const count = (label: string) =>
-      within(work).getByText(label).closest("div")?.querySelector("dd")?.textContent;
+      within(work).getByText(label).closest("div")?.parentElement?.lastElementChild?.textContent;
     expect(count("Waiting")).toBe("3");
     expect(count("Running")).toBe("1");
     expect(count("Failed")).toBe("2");
@@ -369,10 +373,10 @@ describe("Import", () => {
     renderSheet();
     const imports = await section("Import history");
     // Label and value rows: the counts sit beside what they count.
-    expect(
-      (await within(imports).findByText("Sessions imported")).nextElementSibling?.textContent,
-    ).toBe("214");
-    expect(within(imports).getByText("Summarized").nextElementSibling?.textContent).toBe("170");
+    const value = (el: HTMLElement) =>
+      el.closest("div")?.parentElement?.lastElementChild?.textContent;
+    expect(value(await within(imports).findByText("Sessions imported"))).toBe("214");
+    expect(value(within(imports).getByText("Summarized"))).toBe("170");
     await user.click(within(imports).getByRole("button", { name: "Scan now" }));
     expect(await within(imports).findByText(/Copied 4 transcripts/)).toBeTruthy();
 
@@ -387,12 +391,21 @@ describe("Import", () => {
 });
 
 describe("Data folder", () => {
-  it("Data folder shows the path with Open in Explorer", async () => {
+  it("Data folder says it in a sentence, never prints the path, and opens it with Open data folder", async () => {
     const user = userEvent.setup();
     renderSheet();
     const data = await section("Data folder");
-    expect(await within(data).findByText(DATA_DIR)).toBeTruthy();
-    await user.click(within(data).getByRole("button", { name: "Open in Explorer" }));
+    expect(
+      await within(data).findByText(/Kepler keeps everything in one folder on this PC/),
+    ).toBeTruthy();
+    expect(data.textContent).not.toContain(DATA_DIR);
+    await waitFor(() =>
+      expect(
+        (within(data).getByRole("button", { name: "Open data folder" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    await user.click(within(data).getByRole("button", { name: "Open data folder" }));
     expect(kepler.openFolder).toHaveBeenCalledWith(DATA_DIR);
   });
 
@@ -401,8 +414,13 @@ describe("Data folder", () => {
     const user = userEvent.setup();
     renderSheet();
     const data = await section("Data folder");
-    await within(data).findByText(DATA_DIR);
-    await user.click(within(data).getByRole("button", { name: "Open in Explorer" }));
+    await waitFor(() =>
+      expect(
+        (within(data).getByRole("button", { name: "Open data folder" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    await user.click(within(data).getByRole("button", { name: "Open data folder" }));
     expect((await within(data).findByRole("alert")).textContent).toBe(
       "That folder isn't there any more.",
     );
@@ -414,9 +432,10 @@ describe("Backup", () => {
     const user = userEvent.setup();
     renderSheet();
     const backups = await section("Backup");
-    // It says what a backup holds.
-    expect(backups.textContent).toMatch(/kepler\.db/);
+    // It says what a backup holds, with no file name.
+    expect(backups.textContent).toMatch(/memories, projects, sessions and summaries/);
     expect(backups.textContent).toMatch(/not .*documents.*transcripts|documents or transcripts/);
+    expect(backups.textContent).not.toMatch(/kepler\.db|\.json/);
     const list = () => within(backups).getAllByRole("listitem");
     await waitFor(() => expect(list()).toHaveLength(1));
 
@@ -438,8 +457,10 @@ describe("Backup", () => {
     expect(called("restoreBackup")[0]?.params).toEqual({
       path: `${BACKUPS}\\kepler-20261203-080000-000.db`,
     });
-    // It reports the backup it made of what was there before.
-    expect(await within(backups).findByText(/kepler-20261204-101600-000\.db/)).toBeTruthy();
+    // It reports the backup it made of what was there before, without its file name.
+    expect(
+      await within(backups).findByText(/What you had before is kept as the newest backup/),
+    ).toBeTruthy();
   });
 
   it("changes the daily backup and how many to keep", async () => {
@@ -518,7 +539,9 @@ describe("Backup while a long call runs (fix round 1)", () => {
     await act(async () =>
       answer.resolve({ safetyBackup: `${BACKUPS}\\kepler-20261204-120000-000.db` }),
     );
-    expect(await within(backups).findByText(/kepler-20261204-120000-000\.db/)).toBeTruthy();
+    expect(
+      await within(backups).findByText(/What you had before is kept as the newest backup/),
+    ).toBeTruthy();
     expect((restoreButton() as HTMLButtonElement).disabled).toBe(false);
     expect(called("restoreBackup")).toHaveLength(1);
   });
@@ -607,9 +630,7 @@ describe("Backup while a long call runs (fix round 1)", () => {
     await user.click(working);
     expect(called("backupNow")).toHaveLength(1);
     await act(async () => answer.resolve({ path: `${BACKUPS}\\kepler-20261204-130000-000.db` }));
-    expect(
-      await within(backups).findByText(/Backed up to kepler-20261204-130000-000\.db/),
-    ).toBeTruthy();
+    expect(await within(backups).findByText("Backed up.")).toBeTruthy();
   });
 });
 
@@ -617,6 +638,12 @@ describe("What leaves this PC", () => {
   it("What leaves this PC lists the last outbound calls from logs\\network.log", async () => {
     renderSheet();
     const outbound = await section("What leaves this PC");
+    // The log's lines sit under a quiet row, shut until it is pressed.
+    const recent = await within(outbound).findByRole("button", { name: /Recent calls/ });
+    expect(recent.getAttribute("aria-expanded")).toBe("false");
+    expect(within(outbound).queryByText("summary of session abc via claude -p")).toBeNull();
+    await userEvent.click(recent);
+    expect(recent.getAttribute("aria-expanded")).toBe("true");
     expect(await within(outbound).findByText("summary of session abc via claude -p")).toBeTruthy();
     expect(within(outbound).getByText("model download start: Xenova/bge-m3")).toBeTruthy();
     expect(called("outboundLog").length).toBeGreaterThan(0);
@@ -626,7 +653,9 @@ describe("What leaves this PC", () => {
 describe("fresh reads", () => {
   it("reads the log, backups and import counts again each time Settings opens: other processes write them", async () => {
     const visit = async () => {
-      await section("What leaves this PC");
+      const outbound = await section("What leaves this PC");
+      const recent = await within(outbound).findByRole("button", { name: /Recent calls/ });
+      if (recent.getAttribute("aria-expanded") === "false") await userEvent.click(recent);
       await screen.findByText("summary of session abc via claude -p");
       await section("Backup");
       await section("Import history");
@@ -679,5 +708,59 @@ describe("About", () => {
     await act(async () => {});
     await user.click(await within(about).findByRole("button", { name: "Open log folder" }));
     expect(kepler.openFolder).toHaveBeenCalledWith(String.raw`C:\Users\me\Kepler\logs`);
+  });
+});
+
+describe("no code in Settings", () => {
+  // A person never has to read a file, a path, JSON or a command to use Settings. The only paths
+  // that may show are their own folders (ignored folders, a project's folder), and none are seeded.
+  const KEPLER_PATH =
+    /[A-Za-z]:\\|\.json\b|\\Kepler|kepler\.db|\.log\b|config\.|\.local\\|\bkepler (mcp|connect|import)\b/i;
+
+  it("every page, opened with its data in, has no <pre>, no <code> and no Kepler file or path", async () => {
+    host.handlers.listIgnoredPaths = () => [];
+    renderSheet();
+    const index = await screen.findByRole("navigation", { name: "Settings sections" });
+    for (const s of SETTINGS) {
+      fireEvent.click(within(index).getByRole("button", { name: s.short ?? s.title }));
+      const heading = await screen.findByRole("heading", { name: s.title, level: 2 });
+      const page = heading.closest("section") as HTMLElement;
+      // Let the page's own reads come back before looking.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      });
+      expect(page.querySelectorAll("pre, code"), `${s.title}: <pre> or <code>`).toHaveLength(0);
+      expect(page.textContent ?? "", `${s.title}: a Kepler path, file or command`).not.toMatch(
+        KEPLER_PATH,
+      );
+    }
+  });
+
+  it("the data folder's location is a button, not text: About and Data folder", async () => {
+    renderSheet();
+    for (const name of ["Data folder", "About"]) {
+      const page = await section(name);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      });
+      expect(page.textContent).not.toContain(DATA_DIR);
+      expect(within(page).getByRole("button", { name: "Open data folder" })).toBeTruthy();
+    }
+  });
+
+  it("More options stay shut, inert and out of the accessibility tree until pressed, and press again to fold", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    const summaries = await section("Summaries");
+    const more = within(summaries).getByRole("button", { name: /More options/ });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    // Shut: the rarely used control isn't reachable.
+    expect(within(summaries).queryByRole("button", { name: "Locate claude.exe…" })).toBeNull();
+    await user.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(within(summaries).getByRole("button", { name: "Locate claude.exe…" })).toBeTruthy();
+    await user.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(within(summaries).queryByRole("button", { name: "Locate claude.exe…" })).toBeNull();
   });
 });

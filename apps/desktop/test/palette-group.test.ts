@@ -54,7 +54,7 @@ describe("groupResults", () => {
   it("matches every word of the query, in any order", () => {
     const groups = groupResults({ ...base, query: "claude connect" });
     const titles = groups.flatMap((g) => g.items.map((i) => i.title));
-    expect(titles).toContain("Connect to Claude");
+    expect(titles).toContain("Connect your agents");
     expect(titles).not.toContain("Claude Desktop instructions");
   });
 

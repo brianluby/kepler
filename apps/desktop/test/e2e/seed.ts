@@ -44,8 +44,11 @@ export function makeSandbox(): Sandbox {
   const dataDir = join(root, "data");
   const claudeHome = join(root, "claude-home");
   for (const dir of [dataDir, claudeHome]) mkdirSync(dir, { recursive: true });
-  // First-run setup would cover the window; the smoke test is about the app after it.
-  writeFileSync(join(dataDir, "config.json"), `${JSON.stringify({ firstRunDone: true })}\n`);
+  // First-run setup and the Get started card would cover the window; the tests are about the app after them.
+  writeFileSync(
+    join(dataDir, "config.json"),
+    `${JSON.stringify({ firstRunDone: true, onboarding: { checklistDismissed: true } })}\n`,
+  );
 
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -56,6 +59,8 @@ export function makeSandbox(): Sandbox {
     KEPLER_CLAUDE_HOME: claudeHome,
     KEPLER_DESKTOP_CONFIG: join(root, "claude-desktop", "claude_desktop_config.json"),
     KEPLER_CODEX_HOME: join(root, "codex-home"),
+    // Cursor, Copilot, Gemini CLI, Antigravity and Zed: their files live under it, never the real profile's.
+    KEPLER_AGENTS_HOME: join(root, "agents-home"),
     KEPLER_CLAUDE_BIN: join(root, "no-claude-here.exe"),
     KEPLER_WORKER_LINGER_MS: "0",
   });

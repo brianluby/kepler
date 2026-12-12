@@ -1,14 +1,30 @@
 // Shared types. Type-only: the renderer imports these without pulling in any back-end code.
 
-/** Who made a change. Goes into history. */
-export type Caller = "claude-code" | "claude-desktop" | "codex" | "summarizer" | "user";
-export const CALLERS: readonly Caller[] = [
+/**
+ * The coding agents Kepler connects through a JSON config file of their own (connect/agents.ts),
+ * added 2026-12-12. Memory tools only: their sessions are not captured.
+ */
+export type ConfigAgent = "cursor" | "copilot" | "gemini-cli" | "antigravity" | "zed";
+export const CONFIG_AGENTS: readonly ConfigAgent[] = [
+  "cursor",
+  "copilot",
+  "gemini-cli",
+  "antigravity",
+  "zed",
+];
+
+/** Every client Kepler can connect, in the order Settings lists them. */
+export type ConnectClient = "claude-code" | "claude-desktop" | "codex" | ConfigAgent;
+export const CONNECT_CLIENTS: readonly ConnectClient[] = [
   "claude-code",
   "claude-desktop",
   "codex",
-  "summarizer",
-  "user",
+  ...CONFIG_AGENTS,
 ];
+
+/** Who made a change. Goes into history. */
+export type Caller = ConnectClient | "summarizer" | "user";
+export const CALLERS: readonly Caller[] = [...CONNECT_CLIENTS, "summarizer", "user"];
 
 export type MemoryKind = "fact" | "preference" | "decision" | "event" | "note" | "session_summary";
 export const MEMORY_KINDS = [
@@ -121,8 +137,11 @@ export interface MemoryDetail {
   links: LinkView[];
 }
 
-/** `codex` is OpenAI's Codex (CLI and desktop app), added 2026-12-08. */
-export type SessionClient = "claude-code" | "claude-desktop" | "codex";
+/**
+ * `codex` is OpenAI's Codex (CLI and desktop app), added 2026-12-08. The config agents (2026-12-12)
+ * have sessions only through session_save_summary.
+ */
+export type SessionClient = ConnectClient;
 
 export interface Session {
   id: string;

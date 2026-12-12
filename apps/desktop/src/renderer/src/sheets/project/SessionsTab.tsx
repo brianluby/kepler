@@ -1,6 +1,7 @@
 import type { MemoryListRow, SessionRowView } from "@kepler/backend/protocol";
 import { useMemo, useState } from "react";
 import { ChevronIcon } from "../../components/icons";
+import { CONNECT_CLIENTS } from "../../data/agents";
 import { useAppState } from "../../state/app-state";
 import { AGENT_NAME, type Agent } from "../project-stats";
 import { memoriesNoun } from "../projects-model";
@@ -37,10 +38,7 @@ export function SessionsTab({
   }, [memories]);
 
   const clients = useMemo(
-    () =>
-      (["claude-code", "claude-desktop", "codex"] as const).filter((c) =>
-        sessions.some((s) => s.client === c),
-      ),
+    () => CONNECT_CLIENTS.filter((c) => sessions.some((s) => s.client === c)),
     [sessions],
   );
   const days = useMemo(

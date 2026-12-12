@@ -142,6 +142,6 @@ describe("work in flight survives leaving a Settings page (G-18)", () => {
       ((await screen.findByRole("button", { name: "Backing up…" })) as HTMLButtonElement).disabled,
     ).toBe(true);
     await act(async () => backup.answer({ path: String.raw`C:\data\backups\kepler-1.db` }));
-    expect(await screen.findByText("Backed up to kepler-1.db.")).toBeTruthy();
+    expect(await screen.findByText("Backed up.")).toBeTruthy();
   });
 });

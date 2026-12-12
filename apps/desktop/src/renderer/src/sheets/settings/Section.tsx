@@ -1,5 +1,13 @@
-import type { FocusEvent, ReactNode, Ref } from "react";
+import {
+  type ComponentProps,
+  type FocusEvent,
+  type ReactNode,
+  type Ref,
+  useId,
+  useState,
+} from "react";
 import controls from "../../components/controls.module.css";
+import { ChevronIcon, MoreIcon } from "../../components/icons";
 import { SETTINGS } from "../../palette/commands";
 import { errorSentence, isStillRunning } from "../../rpc";
 import styles from "./settings.module.css";
@@ -48,6 +56,111 @@ export function Section({
       </h2>
       {children}
     </section>
+  );
+}
+
+/** A framed group of rows: the one shape every Settings page uses. */
+export function Rows({ children }: { children: ReactNode }) {
+  return <div className={styles.rows}>{children}</div>;
+}
+
+/**
+ * One setting: a small icon tile, its title, one plain line, and its control on the right (the
+ * children). `titleFor` makes the title the label of a field in the control. `helpProps` is for a
+ * line that is also a status (role) or that takes focus when its control goes away (useKeepFocus).
+ */
+export function SettingRow({
+  icon,
+  title,
+  titleFor,
+  help,
+  helpProps,
+  children,
+}: {
+  /** The row's glyph; none when no glyph fits (the empty tile keeps the rows aligned). */
+  icon?: ReactNode;
+  title: string;
+  titleFor?: string;
+  help?: ReactNode;
+  helpProps?: ComponentProps<"p">;
+  children?: ReactNode;
+}) {
+  const { className, ...rest } = helpProps ?? {};
+  return (
+    <div className={styles.row}>
+      <span className={styles.tile} aria-hidden="true" data-empty={icon ? undefined : ""}>
+        {icon}
+      </span>
+      <div className={styles.rowText}>
+        {titleFor ? (
+          <label className={styles.rowLabel} htmlFor={titleFor}>
+            {title}
+          </label>
+        ) : (
+          <p className={styles.rowLabel}>{title}</p>
+        )}
+        {help !== undefined && (
+          <p className={`${styles.rowHelp} ${className ?? ""}`.trim()} {...rest}>
+            {help}
+          </p>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A quiet row that opens to the options most people never need. It is a button (aria-expanded) with
+ * a turning chevron; the rows inside open in place, their height going from 0fr to 1fr, and while
+ * shut they are inert, so Tab and screen readers skip them. Press the row again to fold them.
+ */
+export function MoreOptions({
+  title = "More options",
+  help,
+  icon,
+  lazy = false,
+  children,
+}: {
+  title?: string;
+  help?: ReactNode;
+  icon?: ReactNode;
+  /** Mount the rows when first opened, not before: for text that shouldn't be on the page until asked for. */
+  lazy?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const bodyId = useId();
+  return (
+    <div className={`${styles.rows} ${styles.moreGroup}`}>
+      <button
+        type="button"
+        className={styles.moreToggle}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => {
+          setOpen((o) => !o);
+          setOpened(true);
+        }}
+      >
+        <span className={styles.tile} aria-hidden="true">
+          {icon ?? <MoreIcon />}
+        </span>
+        <span className={styles.rowText}>
+          <span className={styles.rowLabel}>{title}</span>
+          {help !== undefined && <span className={styles.rowHelp}>{help}</span>}
+        </span>
+        <span className={styles.moreChevron} aria-hidden="true">
+          <ChevronIcon />
+        </span>
+      </button>
+      <div id={bodyId} className={styles.more} data-open={open}>
+        <div inert={!open} aria-hidden={!open}>
+          {(!lazy || opened) && children}
+        </div>
+      </div>
+    </div>
   );
 }
 

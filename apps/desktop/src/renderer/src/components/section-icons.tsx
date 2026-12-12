@@ -17,13 +17,14 @@ import {
   SearchIcon,
   SettingsIcon,
   SummariesIcon,
+  TourIcon,
   UpdateIcon,
 } from "./icons";
 
 const SECTION_ICONS: Record<string, () => ReactNode> = {
   graphics: GraphicsIcon,
   summaries: SummariesIcon,
-  claude: ConnectIcon,
+  agents: ConnectIcon,
   "desktop-instructions": InstructionsIcon,
   "ignored-folders": IgnoredFolderIcon,
   "background-work": ActivityIcon,
@@ -40,7 +41,8 @@ const COMMAND_ICONS: Record<string, () => ReactNode> = {
   "new-memory": PlusIcon,
   "show-archived": ArchiveIcon,
   "open-settings": SettingsIcon,
-  "connect-claude": ConnectIcon,
+  "connect-agents": ConnectIcon,
+  tour: TourIcon,
 };
 
 export function SectionIcon({ section }: { section: string }) {

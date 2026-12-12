@@ -7,6 +7,7 @@
 // when a run or a disconnect ends, and when the person asks: never on a timer. A run is followed
 // by the host's connectRun events, and by a connectRun poll every 2 s only while it runs.
 import type {
+  ClientStatus,
   ConnectFailureInfo,
   ConnectionStatus,
   ConnectRun,
@@ -16,6 +17,7 @@ import type {
 import { useEffect, useSyncExternalStore } from "react";
 import { rpc } from "../host";
 import { isStillRunning, type RpcClient, RpcError } from "../rpc";
+import { CONNECT_CLIENTS, isConfigAgent } from "./agents";
 import { type ConnectClient, normalizeFailure } from "./connect-copy";
 
 /** How one Disconnect ended. `left`: Claude Code still has Kepler's plugin (manual steps left, CF-25). */
@@ -106,12 +108,54 @@ function sameRun(a: ConnectRun | null, b: ConnectRun | null): boolean {
   return !!a && !!b && a.id === b.id && a.startedAt === b.startedAt;
 }
 
+/** An agent a back end from before it doesn't report: not on this PC, nothing of Kepler's. */
+const NOT_REPORTED: ClientStatus = {
+  present: false,
+  state: "not_connected",
+  verified: null,
+  matches: null,
+};
+
+/** One client's status, whichever it is. */
+export function clientStatus(status: ConnectionStatus, client: ConnectClient): ClientStatus {
+  if (client === "claude-code") return status.claudeCode;
+  if (client === "claude-desktop") return status.claudeDesktop;
+  if (client === "codex") return status.codex;
+  if (isConfigAgent(client)) return status.agents?.[client] ?? NOT_REPORTED;
+  const never: never = client;
+  return never;
+}
+
 /** Whether a client is on this PC: null while nothing is known (CF-5: unknown is not found). */
 export function presence(status: ConnectionStatus | null, client: ConnectClient): boolean | null {
-  if (!status) return null;
-  if (client === "claude-code") return status.claudeCode.present;
-  if (client === "claude-desktop") return status.claudeDesktop.present;
-  return status.codex.present;
+  return status ? clientStatus(status, client).present : null;
+}
+
+/** The agents besides the Claude apps (Codex, Cursor…) that are on this PC and out of date, in list order. */
+export function staleAgents(status: ConnectionStatus): ConnectClient[] {
+  return CONNECT_CLIENTS.filter((client) => {
+    if (client === "claude-code" || client === "claude-desktop") return false;
+    const s = clientStatus(status, client);
+    return s.present && s.state === "out_of_date";
+  });
+}
+
+/** The first of them, for the chip's one line. */
+export function staleAgent(status: ConnectionStatus): ConnectClient | null {
+  return staleAgents(status)[0] ?? null;
+}
+
+/**
+ * Settings' "Connect all installed": every agent on this PC that isn't connected, in list order.
+ * Claude Code is left out while Kepler can't find its program (it could only fail: Locate first).
+ */
+export function installedToConnect(status: ConnectionStatus | null): ConnectClient[] {
+  if (!status) return [];
+  return CONNECT_CLIENTS.filter((client) => {
+    const s = clientStatus(status, client);
+    if (!s.present || s.state === "connected") return false;
+    return !(client === "claude-code" && claudeCodeUnfound(status));
+  });
 }
 
 /**
@@ -426,7 +470,7 @@ export function createConnectStore({
 
   async function repairOnce(): Promise<void> {
     if (repairTried || isBusy() || !status) return;
-    const outOfDate = [status.claudeCode, status.claudeDesktop, status.codex].some(
+    const outOfDate = CONNECT_CLIENTS.map((c) => clientStatus(status as ConnectionStatus, c)).some(
       (c) => c.present && c.state === "out_of_date",
     );
     repairTried = true;
@@ -559,6 +603,19 @@ export function connectAndShow(show: () => void, clients?: ConnectClient[]): voi
     const tap = clients ? { kind: "connect" as const, clients } : oneTap(status);
     if (tap && tap.kind !== "locate") void store.connectAll(tap.clients);
   }
+  show();
+}
+
+/**
+ * Ctrl+K's "Connect your agents": Settings' "Connect all installed" (every agent on this PC that
+ * isn't connected), then `show()` opens Settings → Connected agents to see it. With nothing to
+ * connect, or the status not known, it only shows.
+ */
+export function connectAllAndShow(show: () => void): void {
+  const store = getConnectStore();
+  const { status, statusError, busy } = store.getSnapshot();
+  const clients = installedToConnect(status);
+  if (!busy && status && !statusError && clients.length > 0) void store.connectAll(clients);
   show();
 }
 

@@ -4,7 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { DESKTOP_GUIDANCE, SAVE_GUIDANCE } from "../briefing/guidance.js";
 import type { Store } from "../db/open.js";
 import { appendLog } from "../logs.js";
-import type { Caller } from "../types.js";
+import { type Caller, CONNECT_CLIENTS } from "../types.js";
 import { docTools } from "./tools/docs.js";
 import { linkTools } from "./tools/links.js";
 import { memoryTools } from "./tools/memory.js";
@@ -30,9 +30,10 @@ export function callerFor(clientName: string | undefined, env: Env): Caller {
   if (summarizerSessionOf(env)) return "summarizer";
   const known = clientName ? KNOWN_CLIENTS[clientName] : undefined;
   if (known) return known;
+  // Every entry Kepler writes names its client; the other coding agents (connect/agents.ts) are
+  // known only this way, since their clientInfo names were never measured.
   const fromEnv = env.KEPLER_CLIENT;
-  if (fromEnv === "claude-code" || fromEnv === "claude-desktop" || fromEnv === "codex")
-    return fromEnv;
+  if (fromEnv && (CONNECT_CLIENTS as readonly string[]).includes(fromEnv)) return fromEnv as Caller;
   // Unknown client and no hint: Claude Code's configs are written by `claude mcp add` with
   // KEPLER_CLIENT set, so an unlabelled client is most likely Claude Desktop.
   return "claude-desktop";

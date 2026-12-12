@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useUndo } from "../data/undo";
-import { type AppState, escapeClosesSheet, spaceDimmed, useAppState } from "../state/app-state";
+import {
+  type AppState,
+  escapeClosesSheet,
+  spaceDimmed,
+  tourOpen,
+  useAppState,
+} from "../state/app-state";
 import { stepBack } from "./back-steps";
 
 /** Input types that take typed text. A checkbox or a select is not a text field. */
@@ -35,11 +41,12 @@ const confirmDialogShown = () =>
   document.querySelector('[role="alertdialog"][aria-modal="true"]') !== null;
 
 /**
- * Something modal is over the app: a confirm dialog, the discard question or the palette. No app
- * shortcut fires behind it; Esc goes to the topmost one only. The one question every key asks.
+ * Something modal is over the app: a confirm dialog, the discard question, the palette or the
+ * tour. No app shortcut fires behind it; Esc goes to the topmost one only. The one question every
+ * key asks.
  */
 export function behindModal(s: AppState): boolean {
-  return s.confirmDiscard || s.paletteOpen || confirmDialogShown();
+  return s.confirmDiscard || s.paletteOpen || tourOpen(s) || confirmDialogShown();
 }
 
 /** Keys pressed on a resize edge or inside the reading panel are theirs: Home there is no shortcut. */

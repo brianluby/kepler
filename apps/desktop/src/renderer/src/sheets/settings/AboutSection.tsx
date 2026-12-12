@@ -1,10 +1,25 @@
 import { useState } from "react";
 import textureManifest from "../../../public/textures/manifest.json";
+import { CHECKLIST_COPY } from "../../checklist/checklist-copy";
+import { checklistAllDone } from "../../checklist/GetStarted";
 import controls from "../../components/controls.module.css";
+import {
+  ChecklistIcon,
+  DataFolderIcon,
+  DiagnosticsIcon,
+  LogsIcon,
+  TourIcon,
+  VersionIcon,
+} from "../../components/icons";
+import { useKeepFocus } from "../../components/keep-focus";
+import { updateOnboarding, useOnboarding } from "../../data/onboarding";
 import { rpc } from "../../host";
 import { diagnosticsExtra } from "../../recovery/host-state";
-import { ErrorText, Result, Section } from "./Section";
+import { useAppState } from "../../state/app-state";
+import { TOUR_COPY } from "../../tour/tour-copy";
+import { ErrorText, Result, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
+import { ABOUT_COPY } from "./settings-copy";
 import { openFolderOrSay, useAppInfo } from "./useAppInfo";
 
 // The planet textures are CC BY 4.0: the credit must stay here (space spec §6.4). The list comes
@@ -30,11 +45,16 @@ const CHAKRA = "https://github.com/m4rc1e/Chakra-Petch";
 const MARTIAN = "https://github.com/evilmartians/mono";
 const OFL = "https://openfontlicense.org/";
 const LUCIDE = "https://lucide.dev/";
+// The agents' marks (components/brand/README.md): Simple Icons' path data is CC0; GitHub Copilot's
+// comes from Primer Octicons, MIT, whose licence text ships in licenses/.
+const SIMPLE_ICONS = "https://simpleicons.org/";
+const OCTICONS = "https://primer.style/foundations/icons";
+const MIT = "https://opensource.org/license/mit";
 const ISC = "https://lucide.dev/license";
 
 /**
- * The version, the data and log folders, and the credits. Links open in the browser: the window
- * never navigates, and main sends https links opened in a new window to the default browser.
+ * A link out. Links open in the browser: the window never navigates, and main sends https links
+ * opened in a new window to the default browser.
  */
 function ExternalLink({ href, children }: { href: string; children: string }) {
   return (
@@ -44,63 +64,127 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
   );
 }
 
-/** The version, the data and log folders, and the credits. Updates have their own page. */
+/**
+ * The version, a way to open the data and log folders, a tour, and the credits. Updates have their
+ * own page. The data folder's location is Kepler's own, so it is never printed: a button opens it.
+ */
 export function AboutSection() {
+  const [, dispatch] = useAppState();
   const info = useAppInfo();
   const [error, setError] = useState<unknown>(null);
   const [copied, setCopied] = useState(false);
   const logs = info.data?.logsDir;
+  const dir = info.data?.dataDir;
+  // Get started was dismissed with something left on it: it can be brought back.
+  const onboarding = useOnboarding();
+  const [shownAgain, setShownAgain] = useState(false);
+  // Show it again goes with its row: focus goes to the line that says so, never <body>.
+  const keep = useKeepFocus<HTMLParagraphElement>();
+  const canShowChecklist =
+    onboarding.loaded &&
+    onboarding.value.checklistDismissed === true &&
+    !checklistAllDone(onboarding.value.checklistTicks);
 
   return (
-    <Section id="about">
-      {info.data && (
-        <dl className={styles.facts}>
-          <div>
-            <dt>Kepler</dt>
-            <dd>{`Version ${info.data.version}`}</dd>
-          </div>
-          <div>
-            <dt>Data folder</dt>
-            <dd className={styles.path}>{info.data.dataDir}</dd>
-          </div>
-        </dl>
-      )}
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={controls.secondary}
-          disabled={!logs}
-          onClick={() => {
-            setError(null);
-            if (logs) openFolderOrSay(logs, setError);
-          }}
+    <Section id="about" onFocus={keep.onFocus}>
+      <p className={styles.lead}>{ABOUT_COPY.lead}</p>
+      <Rows>
+        <SettingRow
+          icon={<VersionIcon />}
+          title="Kepler"
+          help={info.data ? `Version ${info.data.version}` : "…"}
+        />
+        <SettingRow
+          icon={<DataFolderIcon />}
+          title={ABOUT_COPY.dataTitle}
+          help={ABOUT_COPY.dataHelp}
         >
-          Open log folder
-        </button>
-        <button
-          type="button"
-          className={controls.secondary}
-          onClick={async () => {
-            setError(null);
-            setCopied(false);
-            try {
-              await window.kepler.copyDiagnostics?.(await diagnosticsExtra(rpc));
-              setCopied(true);
-            } catch (e) {
-              setError(e);
-            }
-          }}
+          <button
+            type="button"
+            className={controls.secondary}
+            disabled={!dir}
+            onClick={() => {
+              setError(null);
+              if (dir) openFolderOrSay(dir, setError);
+            }}
+          >
+            {ABOUT_COPY.openData}
+          </button>
+        </SettingRow>
+        <SettingRow icon={<LogsIcon />} title={ABOUT_COPY.logsTitle} help={ABOUT_COPY.logsHelp}>
+          <button
+            type="button"
+            className={controls.secondary}
+            disabled={!logs}
+            onClick={() => {
+              setError(null);
+              if (logs) openFolderOrSay(logs, setError);
+            }}
+          >
+            Open log folder
+          </button>
+        </SettingRow>
+        <SettingRow
+          icon={<DiagnosticsIcon />}
+          title={ABOUT_COPY.diagnosticsTitle}
+          help={ABOUT_COPY.diagnosticsHelp}
         >
-          Copy diagnostics
-        </button>
-      </div>
+          <button
+            type="button"
+            className={controls.secondary}
+            onClick={async () => {
+              setError(null);
+              setCopied(false);
+              try {
+                await window.kepler.copyDiagnostics?.(await diagnosticsExtra(rpc));
+                setCopied(true);
+              } catch (e) {
+                setError(e);
+              }
+            }}
+          >
+            Copy diagnostics
+          </button>
+        </SettingRow>
+        <SettingRow
+          icon={<TourIcon />}
+          title={TOUR_COPY.settingsTitle}
+          help={TOUR_COPY.settingsText}
+        >
+          <button
+            type="button"
+            className={controls.secondary}
+            onClick={() => {
+              // The sheet goes first, so the tour shows the space.
+              dispatch({ type: "closeSheet" });
+              dispatch({ type: "startTour" });
+            }}
+          >
+            {TOUR_COPY.settingsButton}
+          </button>
+        </SettingRow>
+        {canShowChecklist && (
+          <SettingRow
+            icon={<ChecklistIcon />}
+            title={CHECKLIST_COPY.settingsTitle}
+            help={CHECKLIST_COPY.settingsText}
+          >
+            <button
+              type="button"
+              className={controls.secondary}
+              onClick={() => {
+                updateOnboarding({ checklistDismissed: false });
+                setShownAgain(true);
+              }}
+            >
+              {CHECKLIST_COPY.settingsButton}
+            </button>
+          </SettingRow>
+        )}
+      </Rows>
       <ErrorText error={error} />
-      {copied && (
-        <Result>
-          Diagnostics copied: the version, Windows, connections, job counts and recent log lines. No
-          memory text.
-        </Result>
-      )}
+      {copied && <Result>{ABOUT_COPY.copied}</Result>}
+      <Result ref={keep.holder}>{shownAgain ? CHECKLIST_COPY.shownAgain : ""}</Result>
 
       <h3 className={styles.subheading}>Credits</h3>
       {textureManifest.credits.map(({ source, licence }) => {
@@ -123,6 +207,12 @@ export function AboutSection() {
       <p className={styles.text}>
         Icons from <ExternalLink href={LUCIDE}>Lucide</ExternalLink>, licensed under the{" "}
         <ExternalLink href={ISC}>ISC License</ExternalLink>.
+      </p>
+      <p className={styles.text}>
+        Agent marks from <ExternalLink href={SIMPLE_ICONS}>Simple Icons</ExternalLink> (CC0), and
+        GitHub Copilot's from <ExternalLink href={OCTICONS}>Primer Octicons</ExternalLink>, licensed
+        under the <ExternalLink href={MIT}>MIT License</ExternalLink>. Each mark is its owner's
+        trademark and names the agent only.
       </p>
     </Section>
   );

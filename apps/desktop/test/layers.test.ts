@@ -11,10 +11,18 @@ const layer = (name: string) =>
   Number(tokens.match(new RegExp(`--layer-${name}:\\s*(\\d+);`))?.[1]);
 
 describe("stacking order", () => {
-  it("space < sheet < panel < dock < Activity < toast < first-run setup < palette < dialogs", () => {
-    const order = ["sheet", "panel", "dock", "popover", "toast", "setup", "palette", "dialog"].map(
-      layer,
-    );
+  it("space < sheet < panel < dock < Activity < toast < first-run setup < tour < palette < dialogs", () => {
+    const order = [
+      "sheet",
+      "panel",
+      "dock",
+      "popover",
+      "toast",
+      "setup",
+      "tour",
+      "palette",
+      "dialog",
+    ].map(layer);
     expect(order.every((z) => Number.isInteger(z) && z > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(new Set(order).size).toBe(order.length);
@@ -35,6 +43,8 @@ describe("stacking order", () => {
     uses("shell/Activity.module.css", ".popover", "popover");
     uses("shell/Shell.module.css", ".toastSlot", "toast");
     uses("first-run/FirstRun.module.css", ".backdrop", "setup");
+    // The tour's spotlight and popover share one layer over the inert window.
+    uses("tour/Tour.module.css", ".layer", "tour");
     // The palette's backdrop covers the dock, so the dock can't be clicked under it.
     uses("palette/Palette.module.css", ".backdrop", "palette");
     uses("components/ConfirmDialog.module.css", ".backdrop", "dialog");

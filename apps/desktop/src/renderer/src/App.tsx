@@ -5,7 +5,7 @@ import { RecoveryScreen } from "./recovery/RecoveryScreen";
 import { Shell } from "./shell/Shell";
 import { isWebGLAvailable } from "./space/webgl";
 import { AppStateProvider } from "./state/AppStateProvider";
-import { initialState, spaceDimmed, useAppState } from "./state/app-state";
+import { firstRunWelcome, initialState, spaceDimmed, useAppState } from "./state/app-state";
 
 // The space is on: the app opens on the planet system. Without WebGL it opens on the List sheet.
 const MILESTONE_4 = true;
@@ -36,7 +36,11 @@ function Space() {
   return (
     <SpaceBoundary onFail={() => dispatch({ type: "webglLost" })}>
       <Suspense fallback={null}>
-        <SpaceCanvas dimmed={spaceDimmed(state)} stopped={state.spaceStopped === true} />
+        <SpaceCanvas
+          dimmed={spaceDimmed(state)}
+          welcome={firstRunWelcome(state)}
+          stopped={state.spaceStopped === true}
+        />
       </Suspense>
     </SpaceBoundary>
   );

@@ -1,56 +1,72 @@
+import {
+  ActivityIcon,
+  PrivacyIcon,
+  SearchIcon,
+  SummariesIcon,
+  UpdateIcon,
+} from "../../components/icons";
 import { useOutboundLog } from "../../data/queries";
-import { ErrorText, formatWhen, Section } from "./Section";
+import { ErrorText, formatWhen, MoreOptions, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
+import { OUTBOUND_COPY } from "./settings-copy";
 
 const RECENT = 10;
 
-/** Everything that ever goes over the network, and the last calls from logs\network.log. */
+/**
+ * Everything that ever goes over the network, one row each, and the last calls from the network
+ * log. The log's lines are the back end's own wording, so they sit under a quiet row that opens in
+ * place instead of on the page.
+ */
 export function OutboundSection() {
   const log = useOutboundLog(RECENT);
   const entries = log.data ?? [];
 
   return (
     <Section id="outbound">
-      <p className={styles.lead}>
-        Your memory stays on this PC. Only three things go out, and a fourth if you turn it on:
-      </p>
-      <ul className={styles.sources}>
-        <li>
-          <strong>Summaries.</strong> Claude Code runs on your Claude subscription to write each
-          session's summary, so that session's transcript goes to Claude.
-        </li>
-        <li>
-          <strong>The search model.</strong> It is downloaded once, from Hugging Face, when you
-          choose Download model in Search model. Searching never leaves this PC.
-        </li>
-        <li>
-          <strong>Update checks.</strong> The installed app asks this project's GitHub Releases for
-          a new version at start and every 4 hours, and downloads it when there is one. GitHub sees
-          the request as it would a web page visit; nothing from your memory goes with it.
-        </li>
-        <li>
-          <strong>The usage count, if you turn it on.</strong> Off unless you turn on Share an
-          anonymous daily usage count in Updates. Then, once a day, the installed app sends the
-          Kepler website only its version and Windows or Mac, so active users can be counted. No ID,
-          nothing about you or your memory.
-        </li>
-      </ul>
-      <h3 className={styles.subheading}>Recent</h3>
-      {log.isSuccess && entries.length === 0 && (
-        <p className={styles.empty}>Nothing has left this PC yet.</p>
-      )}
-      {entries.length > 0 && (
-        <ul className={`${styles.list} ${styles.outbound}`}>
-          {entries.map((e, i) => (
-            // Two lines can share a time and text; their place in the log tells them apart.
-            // biome-ignore lint/suspicious/noArrayIndexKey: the log only grows at the top
-            <li key={`${e.time}-${i}`}>
-              <span className={styles.when}>{formatWhen(e.time)}</span>
-              <span className={styles.what}>{e.text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <p className={styles.lead}>{OUTBOUND_COPY.lead}</p>
+      <Rows>
+        <SettingRow
+          icon={<SummariesIcon />}
+          title={OUTBOUND_COPY.summaries.title}
+          help={OUTBOUND_COPY.summaries.help}
+        />
+        <SettingRow
+          icon={<SearchIcon />}
+          title={OUTBOUND_COPY.model.title}
+          help={OUTBOUND_COPY.model.help}
+        />
+        <SettingRow
+          icon={<UpdateIcon />}
+          title={OUTBOUND_COPY.updates.title}
+          help={OUTBOUND_COPY.updates.help}
+        />
+        <SettingRow
+          icon={<ActivityIcon />}
+          title={OUTBOUND_COPY.usage.title}
+          help={OUTBOUND_COPY.usage.help}
+        />
+      </Rows>
+      <MoreOptions
+        title={OUTBOUND_COPY.recentTitle}
+        icon={<PrivacyIcon />}
+        lazy
+        help={
+          log.isSuccess && entries.length === 0 ? OUTBOUND_COPY.nothing : OUTBOUND_COPY.recentHelp
+        }
+      >
+        {entries.length > 0 && (
+          <ul className={`${styles.listInside} ${styles.outbound}`}>
+            {entries.map((e, i) => (
+              // Two lines can share a time and text; their place in the log tells them apart.
+              // biome-ignore lint/suspicious/noArrayIndexKey: the log only grows at the top
+              <li key={`${e.time}-${i}`}>
+                <span className={styles.when}>{formatWhen(e.time)}</span>
+                <span className={styles.what}>{e.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </MoreOptions>
       <ErrorText error={log.error} />
     </Section>
   );

@@ -7,16 +7,18 @@ import {
   CHIP_TEXT,
   CONNECT_LABELS,
   DISCONNECT_TEXT,
+  EXPLAIN_TEXT,
   FAILURE_ACTIONS,
   FAILURE_TEXT,
   failureButton,
   failureText,
   GIT_FOR_WINDOWS_URL,
+  gainText,
+  listNames,
   NEXT_TEXT,
   normalizeFailure,
   RESTART_LABELS,
   RESTART_TEXT,
-  RESULT_TEXT,
   SECTION_TEXT,
   STATUS_TEXT,
   STEP_TEXT,
@@ -47,10 +49,10 @@ function allText(): string[] {
     NEXT_TEXT,
     RESTART_TEXT,
     RESTART_LABELS,
-    RESULT_TEXT,
     DISCONNECT_TEXT,
     STATUS_TEXT,
     SECTION_TEXT,
+    EXPLAIN_TEXT,
     CONNECT_LABELS,
     CHIP_TEXT,
   ])
@@ -72,9 +74,8 @@ describe("the words for every connect code", () => {
     }
   });
 
-  it("has a sentence for every warning code the back end has, in a run and in a plan", () => {
-    expect(Object.keys(WARNING_TEXT.run).sort()).toEqual([...CONNECT_WARNINGS].sort());
-    expect(Object.keys(WARNING_TEXT.plan).sort()).toEqual([...CONNECT_WARNINGS].sort());
+  it("has a sentence for every warning code the back end has", () => {
+    expect(Object.keys(WARNING_TEXT).sort()).toEqual([...CONNECT_WARNINGS].sort());
     // Every warning has a button but the Mac's "move Kepler to Applications": there's nothing to click.
     expect(Object.keys(WARNING_ACTIONS).sort()).toEqual(
       CONNECT_WARNINGS.filter((w) => w !== "app_not_installed").sort(),
@@ -82,7 +83,7 @@ describe("the words for every connect code", () => {
   });
 
   it("says the user's sentence when Git for Windows is missing", () => {
-    expect(warningText("git_bash_missing", "run")).toBe(
+    expect(warningText("git_bash_missing")).toBe(
       "Connected, but briefings and session capture need Git for Windows.",
     );
     expect(WARNING_ACTIONS.git_bash_missing).toEqual({
@@ -161,5 +162,36 @@ describe("the words for every connect code", () => {
       label: "Locate claude.exe…",
     });
     expect(failureButton({ code: "dev_build", action: "none" })).toBeNull();
+  });
+
+  it("says what each agent gains in one line, and names no file", () => {
+    expect(gainText("claude-code")).toBe("Briefed at each start. Sessions summarized.");
+    expect(gainText("codex")).toBe("Briefed at each start. Sessions summarized.");
+    expect(gainText("claude-desktop")).toBe("Searches and saves memories, sums up chats.");
+    expect(gainText("copilot")).toBe("Searches and saves memories in VS Code.");
+    for (const client of ["cursor", "gemini-cli", "antigravity", "zed"] as const)
+      expect(gainText(client)).toBe("Searches and saves memories.");
+  });
+
+  it("writes the list of agents in a sentence, the last one after 'and'", () => {
+    expect(listNames([])).toBe("");
+    expect(listNames(["Zed"])).toBe("Zed");
+    expect(listNames(["Cursor", "Zed"])).toBe("Cursor and Zed");
+    expect(listNames(["Cursor", "Gemini CLI", "Zed"])).toBe("Cursor, Gemini CLI and Zed");
+    expect(SECTION_TEXT.absentFold("Zed")).toBe("Zed isn't on this PC");
+    expect(SECTION_TEXT.absentFold("Cursor and Zed", true)).toBe(
+      "Cursor and Zed aren't on this PC",
+    );
+    expect(SECTION_TEXT.onThisPc(5, 0)).toBe("5 on this PC");
+    expect(SECTION_TEXT.onThisPc(5, 2)).toBe("5 on this PC, 2 connected");
+  });
+
+  it("explains connecting in plain sentences: no path, no file name, no code", () => {
+    for (const text of Object.values(EXPLAIN_TEXT).map((t) =>
+      typeof t === "function" ? t("Claude Code") : t,
+    )) {
+      expect(text).toMatch(/^[A-Z]/);
+      expect(text).not.toMatch(/[\\/]|\.json|\.toml|\.md\b|[{}<>]/);
+    }
   });
 });

@@ -70,9 +70,16 @@ import { wheelScrollsList } from "./wheel";
  */
 export function SpaceCanvas({
   dimmed,
+  welcome = false,
   stopped = false,
 }: {
   dimmed: boolean;
+  /**
+   * First run's welcome is over the space: it stays dimmed for input (no hands, no overlays, no
+   * legend), but the scene keeps moving, so the welcome's spotlight follows live bodies, and the
+   * camera frames the system right of the welcome's text.
+   */
+  welcome?: boolean;
   /** The WebGL context was lost: the canvas stays, hidden, to hear it come back (SP-2). */
   stopped?: boolean;
 }) {
@@ -195,6 +202,7 @@ export function SpaceCanvas({
             />
             <CameraRig
               dimmed={dimmed}
+              welcome={welcome}
               reducedMotion={reducedMotion}
               scene={scene.data ?? null}
               nav={app.nav}
@@ -214,6 +222,7 @@ export function SpaceCanvas({
             inert={dimmed}
             inView={app.focus.kind === "system" ? null : (focusedProject ?? "sun")}
             tabbable={!(legendFits && !homeHidden)}
+            quiet={welcome}
             onFocusProject={(id) => dispatch({ type: "focusProject", id })}
             onFocusSun={() => dispatch({ type: "focusSun" })}
           />
@@ -225,7 +234,7 @@ export function SpaceCanvas({
           hidden={dimmed}
           retrying={scene.isFetching}
           onRetry={() => void scene.refetch()}
-          onConnect={() => dispatch({ type: "openSheet", sheet: "settings", target: "claude" })}
+          onConnect={() => dispatch({ type: "openSheet", sheet: "settings", target: "agents" })}
         />
       </div>
       {stopped && (
@@ -360,6 +369,7 @@ function cameraFocus(
  */
 function CameraRig({
   dimmed,
+  welcome,
   reducedMotion,
   scene,
   nav,
@@ -367,6 +377,7 @@ function CameraRig({
   selectedMemoryId,
 }: {
   dimmed: boolean;
+  welcome: boolean;
   reducedMotion: boolean;
   scene: SpaceScene | null;
   nav: Nav;
@@ -405,21 +416,42 @@ function CameraRig({
     invalidate();
   }, [target.key, nav.seq, nav.home, invalidate]);
 
-  const animating = !dimmed && !reducedMotion;
-  const live = useRef({ animating, reducedMotion, target, size, turning: false });
+  // First run's welcome counts as uncovered here: the scene moves under it.
+  const still = dimmed && !welcome;
+  const animating = !still && !reducedMotion;
+  const live = useRef({
+    animating,
+    reducedMotion,
+    reduced: reducedMotion,
+    target,
+    size,
+    turning: false,
+    welcome,
+  });
   live.current = {
     animating,
+    reduced: reducedMotion,
     // Under a sheet a glide doesn't go on: the camera cuts to where it was going (SP-28).
-    reducedMotion: cutsToGoal(dimmed, reducedMotion),
+    reducedMotion: cutsToGoal(still, reducedMotion),
     target,
     size,
     turning: animating && target.key === "system",
+    welcome,
   };
   // A change of what moves or what is in view: the next frame starts the springs (or the orbits).
   // biome-ignore lint/correctness/useExhaustiveDependencies: each is a reason to draw, not an input
   useEffect(() => {
     invalidate();
-  }, [animating, target, size.width, size.height, invalidate]);
+  }, [animating, target, size.width, size.height, welcome, invalidate]);
+
+  // The welcome coming or going moves the picture sideways: it glides there, under the setup card
+  // too (a cut with reduced motion). Any other change of the shift stays a cut, as before.
+  const shiftGlides = useRef(false);
+  const lastWelcome = useRef(welcome);
+  useEffect(() => {
+    if (lastWelcome.current !== welcome) shiftGlides.current = true;
+    lastWelcome.current = welcome;
+  }, [welcome]);
 
   // The far plane reaches past the whole system from the farthest the camera can stand.
   const extent = scene?.extent ?? 0;
@@ -501,7 +533,15 @@ function CameraRig({
   // Before every body reads the clock or the camera (priority 0).
   const shift = useRef<number | null>(null);
   useFrame((_state, delta) => {
-    const { animating: moving, reducedMotion: cut, target: t, size: s, turning } = live.current;
+    const {
+      animating: moving,
+      reducedMotion: cut,
+      target: t,
+      size: s,
+      turning,
+      welcome: framing,
+      reduced,
+    } = live.current;
     const seconds = frameDelta(delta);
     if (moving) orbitClock.advance(Math.min(seconds, 0.05));
     if (turning && !dragging.current)
@@ -523,7 +563,13 @@ function CameraRig({
     const [x, y, z] = cameraPosition(c);
     camera.position.set(x, y, z);
     camera.lookAt(c.tx, 0, c.tz);
-    const off = viewShift(t.key !== "system", s.width, PANEL.width + PANEL.margin);
+    const goalShift = viewShift(t.key !== "system", s.width, PANEL.width + PANEL.margin, framing);
+    let off = goalShift;
+    if (shiftGlides.current && !reduced && shift.current !== null) {
+      const eased = shift.current + (goalShift - shift.current) * (1 - Math.exp(-seconds / 0.18));
+      if (Math.abs(goalShift - eased) > 0.5) off = eased;
+    }
+    if (off === goalShift) shiftGlides.current = false;
     if (
       shift.current !== off ||
       camera.view?.fullWidth !== s.width ||
@@ -532,7 +578,7 @@ function CameraRig({
       shift.current = off;
       camera.setViewOffset(s.width, s.height, off, 0, s.width, s.height);
     }
-    frameChain.asked = moving || springing;
+    frameChain.asked = moving || springing || shiftGlides.current;
     if (frameChain.asked) invalidate();
   }, -2);
 

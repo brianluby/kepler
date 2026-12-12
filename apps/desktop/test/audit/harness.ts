@@ -54,6 +54,8 @@ export interface LaunchOptions {
   desktop?: boolean | string;
   /** Codex is "on this PC": its folder exists. */
   codex?: boolean;
+  /** Other coding agents to put on this PC (their folder under KEPLER_AGENTS_HOME). */
+  agents?: (keyof typeof AGENT_FOLDERS)[];
   env?: Record<string, string>;
 }
 
@@ -70,6 +72,18 @@ export interface Running {
   close(): Promise<void>;
 }
 
+/**
+ * What says each other coding agent is on this PC, under KEPLER_AGENTS_HOME (connect/agents.ts): a
+ * folder, or for Gemini CLI its settings file (~/.gemini alone is Antigravity's too), written empty.
+ */
+const AGENT_FOLDERS = {
+  cursor: [".cursor"],
+  copilot: [".copilot"],
+  "gemini-cli": [".gemini", "settings.json"],
+  antigravity: ["AppData", "Roaming", "Antigravity"],
+  zed: ["AppData", "Roaming", "Zed"],
+} as const;
+
 /** A sandbox must never be the real data folder, whatever the caller passed. */
 function assertSandboxed(env: Record<string, string>): void {
   const real = join(homedir(), "Kepler").toLowerCase();
@@ -80,6 +94,7 @@ function assertSandboxed(env: Record<string, string>): void {
     "KEPLER_CLAUDE_HOME",
     "KEPLER_DESKTOP_CONFIG",
     "KEPLER_CODEX_HOME",
+    "KEPLER_AGENTS_HOME",
     "KEPLER_CLAUDE_BIN",
   ])
     if (!env[key]?.trim()) throw new Error(`The audit refuses to start without ${key}.`);
@@ -141,6 +156,14 @@ export async function launch(options: LaunchOptions = {}): Promise<Running> {
     writeFileSync(desktopConfig, typeof options.desktop === "string" ? options.desktop : "{}\n");
   }
   if (options.codex) mkdirSync(codexHome, { recursive: true });
+  // The other coding agents are on this PC when their folder is (connect/agents.ts).
+  for (const agent of options.agents ?? []) {
+    const path = join(env.KEPLER_AGENTS_HOME ?? "", ...AGENT_FOLDERS[agent]);
+    if (path.endsWith(".json")) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, "{}\n");
+    } else mkdirSync(path, { recursive: true });
+  }
 
   const flags = [
     // A window behind others must still paint, or screenshots lag a step behind.

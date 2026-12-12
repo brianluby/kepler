@@ -111,6 +111,30 @@ export function readNumberToken(name: SceneNumberToken): number {
   return value;
 }
 
+/** The motion tokens' durations, as tokens.css sets them (used until the stylesheet answers). */
+const DURATION_FALLBACK = { "dur-fast": 160, dur: 240, "dur-slow": 340 } as const;
+const durations = new Map<string, number>();
+
+/**
+ * A duration token in milliseconds, for code that must wait as long as a CSS transition (a leave
+ * before unmounting, a height glide). Read once from the stylesheet; its fallback when unreadable.
+ */
+export function durationMs(name: keyof typeof DURATION_FALLBACK): number {
+  const known = durations.get(name);
+  if (known !== undefined) return known;
+  let text = "";
+  try {
+    text = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+  } catch {
+    text = "";
+  }
+  const value = Number.parseFloat(text);
+  if (!Number.isFinite(value)) return DURATION_FALLBACK[name];
+  const ms = text.endsWith("ms") ? value : text.endsWith("s") ? value * 1000 : value;
+  durations.set(name, ms);
+  return ms;
+}
+
 /** A ramp's three colors: the planet texture runs from dark through mid to light. */
 export function rampColors(ramp: ProjectRamp): Record<RampStep, string> {
   return {

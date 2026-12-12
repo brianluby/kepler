@@ -1,13 +1,20 @@
 // How the panel names people, kinds and dates. Sentence case, no all-caps, no "A · B" strings.
 import type { Memory, MemoryVersion } from "@kepler/backend/protocol";
+import { AGENT_INFO, CONFIG_AGENTS, type ConfigAgent } from "../data/agents";
 
 type Caller = MemoryVersion["changedBy"];
 
 /** Who did something, at the start of a line: "Claude Code, Dec 2". */
+/** The other coding agents' names, the same at the start of a line and inside one. */
+const AGENT_NAMES = Object.fromEntries(
+  CONFIG_AGENTS.map((agent) => [agent, AGENT_INFO[agent].name]),
+) as Record<ConfigAgent, string>;
+
 export const WHO: Record<Caller, string> = {
   "claude-code": "Claude Code",
   "claude-desktop": "Claude Desktop",
   codex: "Codex",
+  ...AGENT_NAMES,
   summarizer: "Summarizer",
   user: "You",
 };
@@ -17,6 +24,7 @@ export const BY: Record<Caller, string> = {
   "claude-code": "Claude Code",
   "claude-desktop": "Claude Desktop",
   codex: "Codex",
+  ...AGENT_NAMES,
   summarizer: "the summarizer",
   user: "you",
 };

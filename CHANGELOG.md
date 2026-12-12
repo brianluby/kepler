@@ -8,7 +8,21 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+## 0.1.0-beta.2.3 (2026-12-12)
+
 ### New
+
+- **Connect Cursor, GitHub Copilot, Gemini CLI, Antigravity and Zed.** Kepler's memory now works
+  in five more coding agents. Settings → Connected agents lists each agent on your PC with Connect,
+  Reconnect or Disconnect, and Connect all connects every one at once. Kepler keeps your other
+  servers and comments in their settings files and backs each file up first.
+- **A guided first run.** Kepler opens with a short welcome over your space, then connects your AI
+  apps, turns on summaries and the search model, and tells you where things stand. Nothing on these
+  screens shows code, file paths or settings files.
+- **Show me around.** A five-stop tour of the space, search, the dock and the status. It is offered
+  after setup and can be opened again from Ctrl+K or Settings → About.
+- **Get started.** A small checklist ticks itself as you connect an app, start a session, save a
+  memory, search and open a planet. Hide it any time; Settings → About brings it back.
 
 - **Share an anonymous daily usage count (opt-in).** A new checkbox in **Settings → Updates**, off
   unless you turn it on. When it is on, the installed app sends, once a day, only its version and
@@ -24,6 +38,11 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ### Changed
 
+- **Connecting your agents is one plain list.** Each agent shows what it gains and one button.
+  "What does connecting change?" explains it in a few sentences instead of showing the file
+  changes.
+- **Settings is calmer.** Every page uses the same rows, rare options sit under More options, and
+  no page shows file paths.
 - **A memory that was replaced no longer shows up in search or the briefing.** When a newer
   memory replaces an older one (a "supersedes" link, for example "SQLite replaces Postgres"), the
   older one is left out of search and of the briefing Claude gets at the start of a session, so
@@ -31,6 +50,12 @@ those headings into coloured tags. A tag with no section here makes no release.
   its history and still opens from the list. A pinned memory is never hidden; it shows which memory
   replaced it. If the newer memory is archived or the link is removed, the old one comes back.
   Claude can still ask for replaced memories when it needs them (`include_superseded`).
+
+### Known issues
+
+- **On a Mac, Zed is not found, and Copilot and Antigravity skip their app checks.** The new agents
+  look in Windows folders for these. Cursor, Gemini CLI and the Copilot and Antigravity settings
+  files work as on Windows.
 
 ## 0.1.0-beta.2.2 (2026-12-11)
 

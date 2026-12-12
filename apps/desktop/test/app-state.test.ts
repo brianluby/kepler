@@ -3,9 +3,12 @@ import {
   type Action,
   type AppState,
   appReducer,
+  firstRunWelcome,
   focusedProjectId,
   initialState,
   spaceDimmed,
+  TOUR_STOPS,
+  tourOpen,
 } from "../src/renderer/src/state/app-state";
 
 const everythingOpen: AppState = {
@@ -316,9 +319,9 @@ describe("other actions", () => {
     const open = run(initialState(true, true), {
       type: "openSheet",
       sheet: "settings",
-      target: "claude",
+      target: "agents",
     });
-    expect(open).toMatchObject({ sheet: "settings", sheetTarget: "claude" });
+    expect(open).toMatchObject({ sheet: "settings", sheetTarget: "agents" });
     expect(run(open, { type: "closeSheet" })).toMatchObject({
       sheet: null,
       sheetTarget: undefined,
@@ -369,10 +372,14 @@ describe("other actions", () => {
 describe("first-run setup", () => {
   const started = run(initialState(true, false), { type: "startFirstRun", importStep: true });
 
-  it("starts on the Connect step, over the dimmed window, and the List stays under it", () => {
-    expect(started.firstRun).toEqual({ step: "claude", importStep: true, claudeCode: null });
+  it("starts on the welcome, which still takes the input, and the List stays under it", () => {
+    expect(started.firstRun).toEqual({ step: "welcome", importStep: true });
     expect(started.sheet).toBe("list");
+    // The shortcuts and the Get started card still count the space as covered…
     expect(spaceDimmed(started)).toBe(true);
+    // …but the canvas is told it is the welcome, so the scene keeps moving under it.
+    expect(firstRunWelcome(started)).toBe(true);
+    expect(firstRunWelcome(run(started, { type: "firstRunNext" }))).toBe(false);
   });
 
   const walk = (s: AppState, type: "firstRunNext" | "firstRunBack") => {
@@ -384,37 +391,18 @@ describe("first-run setup", () => {
     return { seen: [...new Set(seen)], last: s };
   };
 
-  it("has four steps; Import only when the import hasn't run and Claude Code is on this PC", () => {
-    const steps = (importStep: boolean, present: boolean | null) => {
-      let s = run(initialState(true, false), { type: "startFirstRun", importStep });
-      if (present !== null) s = run(s, { type: "firstRunClaudeCode", present });
-      return walk(s, "firstRunNext").seen;
-    };
-    expect(steps(true, true)).toEqual(["claude", "search", "import", "done"]);
-    // Not known yet (the status read failed or hasn't answered): Import stays.
-    expect(steps(true, null)).toEqual(["claude", "search", "import", "done"]);
-    expect(steps(true, false)).toEqual(["claude", "search", "done"]);
-    expect(steps(false, true)).toEqual(["claude", "search", "done"]);
+  it("has the same four steps whether or not the import applies", () => {
+    for (const importStep of [true, false]) {
+      const s = run(initialState(true, false), { type: "startFirstRun", importStep });
+      expect(walk(s, "firstRunNext").seen).toEqual(["welcome", "connect", "smarter", "done"]);
+    }
   });
 
   it("Back goes to the step before, and does nothing on the first", () => {
     const { last } = walk(started, "firstRunNext");
     expect(last.firstRun?.step).toBe("done");
-    expect(walk(last, "firstRunBack").seen).toEqual(["done", "import", "search", "claude"]);
+    expect(walk(last, "firstRunBack").seen).toEqual(["done", "smarter", "connect", "welcome"]);
     expect(run(started, { type: "firstRunBack" })).toBe(started);
-  });
-
-  it("learns whether Claude Code is here only before the Import step, so no step comes or goes under the person", () => {
-    // Found by Locate on the Connect step: Import comes in.
-    const missing = run(started, { type: "firstRunClaudeCode", present: false });
-    const found = run(missing, { type: "firstRunClaudeCode", present: true });
-    expect(found.firstRun?.claudeCode).toBe(true);
-    // On the Import step (or after it) a later status read changes nothing.
-    const atImport = run(found, { type: "firstRunNext" }, { type: "firstRunNext" });
-    expect(atImport.firstRun?.step).toBe("import");
-    expect(run(atImport, { type: "firstRunClaudeCode", present: false })).toBe(atImport);
-    // The same answer again is no change.
-    expect(run(found, { type: "firstRunClaudeCode", present: true })).toBe(found);
   });
 
   it("Esc does nothing while setup shows (CF-10)", () => {
@@ -670,5 +658,84 @@ describe("focus levels", () => {
     ] as const) {
       expect(run(setup, action), action.type).toBe(setup);
     }
+  });
+});
+
+describe("the tour", () => {
+  const space = initialState(true, true);
+
+  it("starts at the first stop with the whole system in view, closing what was open", () => {
+    const started = run(everythingOpen, { type: "startTour" });
+    expect(started).toMatchObject({
+      tour: 0,
+      sheet: null,
+      paletteOpen: false,
+      activityOpen: false,
+      selectedMemoryId: null,
+      editing: "none",
+      moonMenu: null,
+      focus: { kind: "system" },
+      searchLit: [],
+    });
+    expect(started.nav).toMatchObject({ to: { kind: "system" }, home: true });
+    expect(started.nav.seq).toBe(everythingOpen.nav.seq + 1);
+  });
+
+  it("keeps a new memory's draft with text, under the tour", () => {
+    const writing = run(space, { type: "newMemory" }, { type: "setDraftDirty", dirty: true });
+    expect(run(writing, { type: "startTour" })).toMatchObject({ tour: 0, editing: "new" });
+  });
+
+  it("without WebGL keeps the List as the base layer", () => {
+    expect(run(initialState(false, true), { type: "startTour" })).toMatchObject({
+      tour: 0,
+      sheet: "list",
+    });
+  });
+
+  it("steps within its stops", () => {
+    const started = run(space, { type: "startTour" });
+    expect(run(started, { type: "tourStep", to: 3 }).tour).toBe(3);
+    expect(run(started, { type: "tourStep", to: TOUR_STOPS + 4 }).tour).toBe(TOUR_STOPS - 1);
+    expect(run(started, { type: "tourStep", to: -2 }).tour).toBe(0);
+    // Not while it isn't showing.
+    expect(run(space, { type: "tourStep", to: 2 }).tour).toBeNull();
+  });
+
+  it("ends on endTour and on Esc", () => {
+    const started = run(space, { type: "startTour" }, { type: "tourStep", to: 2 });
+    expect(run(started, { type: "endTour" }).tour).toBeNull();
+    expect(run(started, { type: "escape" }).tour).toBeNull();
+    expect(run(space, { type: "endTour" })).toBe(space);
+  });
+
+  it("holds every other action while it shows", () => {
+    const started = run(space, { type: "startTour" });
+    for (const action of [
+      { type: "openPalette" },
+      { type: "openSheet", sheet: "settings" },
+      { type: "newMemory" },
+      { type: "selectMemory", id: "m1" },
+      { type: "focusProject", id: "p1" },
+      { type: "focusSun" },
+      { type: "home" },
+      { type: "stepPlanet", dir: 1 },
+      { type: "toggleActivity" },
+      { type: "openMoonMenu", id: "m1", x: 1, y: 1 },
+    ] as Action[]) {
+      expect(run(started, action), action.type).toBe(started);
+    }
+  });
+
+  it("can't start during first-run setup, and isn't counted as dimming the space", () => {
+    const setup = run(space, { type: "startFirstRun", importStep: false });
+    expect(run(setup, { type: "startTour" }).tour ?? null).toBeNull();
+    // The space keeps drawing under the tour, so the spotlight follows the planets.
+    expect(spaceDimmed(run(space, { type: "startTour" }))).toBe(false);
+  });
+
+  it("an old state without the field reads as no tour", () => {
+    expect(tourOpen(everythingOpen)).toBe(false);
+    expect(run(everythingOpen, { type: "openSheet", sheet: "list" }).sheet).toBe("list");
   });
 });

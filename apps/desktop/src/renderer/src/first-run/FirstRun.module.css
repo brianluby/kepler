@@ -1,5 +1,6 @@
-/* First-run setup: one centred sheet over the dimmed window, the app talking, so all sans. It sits
-   above the dock and the toast and below the palette and dialogs (--layer-setup). */
+/* First-run setup: the welcome over the live space, then one centred card over the dimmed window,
+   the app talking, so all sans. It sits above the dock and the toast and below the tour, the
+   palette and dialogs (--layer-setup). */
 .backdrop {
   position: absolute;
   z-index: var(--layer-setup);
@@ -7,24 +8,81 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 24px;
   background: var(--dim);
-  animation: fade var(--dur) var(--ease);
+  opacity: 1;
+  transition: opacity var(--dur) var(--ease);
+}
+
+/* Leaving (setup is over): the dim and the card go, one step faster than they came. */
+.backdrop[data-leave] {
+  opacity: 0;
+  transition-duration: var(--dur-fast);
 }
 
 .card {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   width: 100%;
-  max-width: 560px;
+  max-width: 580px;
   max-height: 100%;
   min-height: 0;
+  overflow: hidden;
   background: var(--sheet);
   border-radius: var(--radius-island);
   box-shadow: var(--elevation-island);
   font-family: var(--font-sans);
   user-select: text;
-  animation: arrive var(--dur) var(--ease);
+  opacity: 1;
+  transform: none;
+  /* The height glides between steps (set from the code); none with reduced motion (--motion 0). */
+  transition:
+    height calc(var(--dur) * var(--motion)) var(--ease),
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+@starting-style {
+  .card {
+    opacity: 0;
+    transform: scale(var(--window-scale));
+  }
+}
+
+.backdrop[data-leave] .card {
+  transform: scale(var(--pop-scale));
+  transition-duration: var(--dur-fast);
+}
+
+/* One step's content: it slides in from the side the person went, with a fade. */
+.pane {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pane[data-from="next"] {
+  animation: from-next var(--dur) var(--ease);
+}
+
+.pane[data-from="back"] {
+  animation: from-back var(--dur) var(--ease);
+}
+
+@keyframes from-next {
+  from {
+    opacity: 0;
+    transform: translateX(calc(14px * var(--motion)));
+  }
+}
+
+@keyframes from-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-14px * var(--motion)));
+  }
 }
 
 .head {
@@ -37,12 +95,6 @@
   color: var(--text-secondary);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
-}
-
-/* Until Kepler knows whether Claude Code is here (it decides the Import step), the count may still
-   change: it keeps its place but isn't shown. */
-.progress[data-pending] {
-  visibility: hidden;
 }
 
 /* Focus lands here when the step changes; the heading says where you are, no ring needed. */
@@ -64,13 +116,13 @@
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  padding: 14px 28px 0;
+  padding: 8px 28px 4px;
   overflow-y: auto;
 }
 
 .lead {
   max-width: 62ch;
-  margin: 0 0 12px;
+  margin: 0 0 18px;
   color: var(--text-secondary);
   font-size: 13.5px;
   line-height: 1.55;
@@ -86,26 +138,196 @@
 
 .note {
   max-width: 62ch;
-  margin: 0 0 8px;
-  color: var(--text-secondary);
+  margin: 8px 0 0;
+  color: var(--tertiary);
   font-size: 12.5px;
   line-height: 1.5;
 }
 
-/* Step 1's welcome line, beside the mark. */
-.welcome {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
+.mono {
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
-.welcome .lead {
-  margin: 0;
+/* ---- The welcome ---- */
+
+/* The whole window over the live space: the spotlight's veil is its dim. */
+.welcomeLayer {
+  position: absolute;
+  z-index: var(--layer-setup);
+  inset: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 72px clamp(24px, 6vw, 72px) 48px;
+  font-family: var(--font-sans);
+}
+
+.veil {
+  z-index: 0;
+}
+
+/* The text column, left of the system. It fades in, and out fast when Get started is pressed. */
+.welcome {
+  position: relative;
+  z-index: 1;
+  width: min(400px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  opacity: 1;
+  transition: opacity var(--dur) var(--ease);
+}
+
+@starting-style {
+  .welcome {
+    opacity: 0;
+  }
+}
+
+.welcome[data-leave] {
+  opacity: 0;
+  transition-duration: var(--dur-fast);
+}
+
+.hero {
+  margin-top: 30px;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+
+.sub {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.beats {
+  display: grid;
+  gap: 2px;
+  margin: 34px 0 36px;
+  padding: 0;
+  list-style: none;
+}
+
+/* One beat: a dot, its title, and its line, which opens only on the active beat. */
+.beat {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px 10px 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--tertiary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.beat:hover {
+  color: var(--text-secondary);
+}
+
+/* A beat answers a press: it gives a little under the pointer. */
+.beat:active {
+  transform: scale(var(--press-scale));
+}
+
+.beat:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.beat[aria-current="step"] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--selected-ring);
   color: var(--text);
 }
 
-/* Whether Claude Code can write session summaries, under the Connect section. */
+.dot {
+  grid-row: span 2;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.beat[aria-current="step"] .dot {
+  background: currentColor;
+}
+
+.beatTitle {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.beatText {
+  display: grid;
+  grid-template-rows: 0fr;
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+
+.beatText > span {
+  overflow: hidden;
+}
+
+.beat[aria-current="step"] .beatText {
+  grid-template-rows: 1fr;
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+/* The line that fills while the active beat shows (written from the code each frame). */
+.timer {
+  grid-column: 2;
+  height: 1px;
+  margin-top: 8px;
+  overflow: hidden;
+  background: var(--divider);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--text-secondary);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.welcomeActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.large {
+  min-height: 36px;
+  padding: 7px 16px;
+  font-size: 14px;
+}
+
+/* ---- Connect ---- */
+
+/* Whether Claude Code can write session summaries, under the agents list. */
 .summaries {
   display: flex;
   flex-wrap: wrap;
@@ -127,29 +349,6 @@
   border-radius: 2px;
 }
 
-/* What is left after setup, each with where it is in Settings. */
-.left {
-  max-width: 62ch;
-  margin: 0 0 14px;
-  padding-left: 18px;
-  color: var(--text);
-  font-size: 13.5px;
-  line-height: 1.55;
-}
-
-.left li + li {
-  margin-top: 4px;
-}
-
-/* The settings file a failed save names, in mono. */
-.path {
-  margin: 0 0 12px;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
 /* The preferences paragraph under the Claude Desktop connection. */
 .more {
   margin-top: 18px;
@@ -157,13 +356,258 @@
   border-top: 1px solid var(--hairline);
 }
 
+/* ---- Make it smarter ---- */
+
+.opt {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 8px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.optText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.optTitle {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.optLine {
+  margin: 3px 0 0;
+  color: var(--tertiary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* An on/off switch: a track and a knob that slides; on is the accent (a checked control). */
+.switch {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 34px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.switch::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--tertiary);
+  content: "";
+  transition:
+    transform var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+
+.switch[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch[aria-checked="true"]::after {
+  background: var(--on-primary);
+  transform: translateX(14px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.switch:active:not([aria-disabled="true"]) {
+  transform: scale(var(--press-scale));
+}
+
+/* Can't be changed now (ready, or queued): it keeps focus but doesn't answer a press. */
+.switch[aria-disabled="true"] {
+  cursor: default;
+}
+
+.switch[aria-disabled="true"]:not([aria-checked="true"])::after {
+  background: var(--muted);
+}
+
+/* Off and not possible now (nothing recent to summarize, still counting): it looks unavailable,
+   and its line says why. On and locked (ready, queued) keeps its full look: it says on. */
+.switch[aria-disabled="true"]:not([aria-checked="true"]) {
+  border-color: var(--divider);
+  background: transparent;
+  opacity: 0.6;
+}
+
+/* A job's progress: a thin bar, then a line of words and numbers. */
+.job {
+  margin-top: 12px;
+}
+
+.bar {
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--divider);
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur) var(--ease);
+}
+
+.jobLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+/* Work going: an open arc, the same as the agents list's. */
+.spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--hairline);
+  border-top-color: var(--text);
+  border-right-color: var(--text);
+  border-radius: 50%;
+}
+
+.inline {
+  min-height: 24px;
+  margin-top: 6px;
+  padding: 2px 9px;
+}
+
+/* ---- You're all set ---- */
+
+.standing {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  list-style: none;
+}
+
+.standing li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.standing li + li {
+  border-top: 1px solid var(--divider);
+}
+
+.standing li[data-left] {
+  color: var(--text-secondary);
+}
+
+.tick,
+.tickSmall {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--success);
+  color: var(--on-primary);
+}
+
+.tickSmall {
+  width: 13px;
+  height: 13px;
+}
+
+.tick svg {
+  width: 11px;
+  height: 11px;
+}
+
+.tickSmall svg {
+  width: 9px;
+  height: 9px;
+}
+
+.tick path,
+.tickSmall path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
+/* Something left to do: a hollow ring, never colour alone. */
+.hollow {
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.hint {
+  margin: 16px 0 0;
+  color: var(--tertiary);
+  font-size: 13px;
+}
+
+.key {
+  margin: 0 1px;
+  padding: 1px 5px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-small);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: 11px;
+}
+
+/* ---- The buttons ---- */
+
 .footer {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px 28px 22px;
+  margin-top: 16px;
+  padding: 16px 28px 20px;
+  border-top: 1px solid var(--divider);
 }
 
 .actions {
@@ -179,41 +623,49 @@
   padding: 14px 28px 22px;
 }
 
+.welcome .failure {
+  padding: 0;
+}
+
 .failure .actions {
   justify-content: flex-end;
 }
 
-/* Waiting: aria-disabled keeps the button focusable (focus stays put); it looks and acts disabled. */
-.card button[aria-disabled="true"],
-.card button[aria-disabled="true"]:hover {
+.welcome .failure .actions {
+  justify-content: flex-start;
+}
+
+/* Waiting: aria-disabled keeps the button focusable (focus stays put); it looks and acts disabled.
+   The switch keeps its own look (it says on or off). Ordered by specificity, hover last. */
+.welcome button[aria-disabled="true"],
+.card button[aria-disabled="true"]:not([role="switch"]) {
   background: transparent;
   color: var(--muted);
   cursor: default;
 }
 
+.welcome button[data-primary][aria-disabled="true"],
+.card button[data-primary][aria-disabled="true"] {
+  background: var(--raised);
+}
+
+.welcome button[aria-disabled="true"]:active,
 .card button[aria-disabled="true"]:active {
   transform: none;
 }
 
-.card button[data-primary][aria-disabled="true"],
+.welcome button[aria-disabled="true"]:hover,
+.card button[aria-disabled="true"]:not([role="switch"]):hover {
+  background: transparent;
+  color: var(--muted);
+}
+
+.welcome button[data-primary][aria-disabled="true"]:hover,
 .card button[data-primary][aria-disabled="true"]:hover {
   background: var(--raised);
 }
 
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(var(--rise)) scale(var(--window-scale));
-  }
-}
-
-/* Watches focus for a step's lines without a box of its own: the body's layout stays as it was. */
+/* Watches focus for a step's lines without a box of its own: the layout stays as it was. */
 .watch {
   display: contents;
 }
@@ -226,9 +678,27 @@
   border-radius: 2px;
 }
 
-/* Windows' contrast themes remove box-shadow: the card's edge is drawn again as an outline. */
+/* Windows' contrast themes remove box-shadow: the card's edge and the active beat are drawn again
+   as outlines; the switch's knob and the ticks get system colours. */
 @media (forced-colors: active) {
   .card {
     outline: 1px solid CanvasText;
+  }
+
+  .beat[aria-current="step"]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .switch::after {
+    background: ButtonText;
+  }
+
+  .switch[aria-checked="true"] {
+    background: Highlight;
+  }
+
+  .switch[aria-checked="true"]::after {
+    background: HighlightText;
   }
 }

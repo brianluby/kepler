@@ -1,0 +1,605 @@
+/* Connected agents: one list, one row per agent (its mark, name, one line of what it does or what
+   is going on, and one control on the right). The same list is Settings' page and first run's
+   Connect step. Motion is opacity, small scales and one disclosure height; reduced motion keeps
+   the fades and cuts the rest (--motion). */
+
+/* ---- The head: how many agents are here, and the one button for all of them ---- */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  margin: 16px 0 10px;
+}
+
+/* With the banner closed, the lead's own margin is the gap: none of the head's stacks on it. */
+.joined:not([data-open]) + .head {
+  margin-top: 0;
+}
+
+.count {
+  flex: 1;
+  margin: 0;
+  color: var(--tertiary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The success banner: opens above the list when a run connected something ---- */
+
+/* The height is a disclosure: 0fr to 1fr at --dur, a cut with reduced motion (--motion is 0). */
+.joined {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows calc(var(--dur) * var(--motion)) var(--ease);
+}
+
+.joined[data-open] {
+  grid-template-rows: 1fr;
+}
+
+.joinedClip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+/* The text keeps a little room around it (taken back from the banner's padding), so the focus ring
+   Kepler puts here when a run ends doesn't sit on the letters. */
+.bannerText {
+  min-width: 0;
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+
+.bannerText:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+
+.bannerTitle {
+  display: block;
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.bannerNext {
+  display: block;
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* The agents' marks, a line that draws from them, then Kepler's own. */
+.tie {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.tieMarks {
+  display: flex;
+}
+
+.tieMarks > * + * {
+  margin-left: -6px;
+}
+
+.tieLine {
+  width: 30px;
+  height: 1.5px;
+  background: var(--success);
+  transform: none;
+  transform-origin: left;
+  transition: transform var(--dur) var(--ease);
+  transition-delay: 60ms;
+
+  /* It is born short and grows from its first mark; with reduced motion it starts whole. */
+  @starting-style {
+    transform: scaleX(calc(1 - var(--motion)));
+  }
+}
+
+.tieLogo {
+  display: flex;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+  transition-delay: 100ms;
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(calc(1 - 0.1 * var(--motion)));
+  }
+}
+
+/* ---- The list ---- */
+
+.list {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--sheet);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 58px;
+  padding: 10px 12px 10px 14px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--divider);
+}
+
+/* An agent's mark in a small tile; neutral, drawn in a text colour (brand/README.md). */
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-row);
+  background: var(--raised);
+  color: var(--text-secondary);
+}
+
+.mark[data-size="small"] {
+  width: 22px;
+  height: 22px;
+  border-color: var(--hairline);
+}
+
+.mark[data-size="medium"] {
+  width: 26px;
+  height: 26px;
+}
+
+.meta {
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Not on this PC: quieter; the words say so. */
+.row[data-shown="missing"] .name,
+.row[data-shown="missing"] .mark {
+  color: var(--text-secondary);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 18px;
+  margin-top: 1px;
+  color: var(--tertiary);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.line > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.line[data-tone="warn"],
+.line[data-tone="failed"] {
+  color: var(--failure-text);
+}
+
+/* A line that changes (a step, a failure) crossfades in with a hint of blur. */
+.line[data-swap] {
+  animation: swap var(--dur) var(--ease);
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    filter: blur(calc(2px * var(--motion)));
+  }
+}
+
+/* A line Kepler moves focus to (after a run or a Disconnect ends): it always shows the ring. */
+.line[tabindex]:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Out of date: a hollow ring, so the state is a shape and not colour alone. */
+.ring {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--failure);
+  border-radius: 50%;
+}
+
+/* Work going: an open arc, the same as the status chip's. */
+.spinner {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--hairline);
+  border-top-color: var(--text);
+  border-right-color: var(--text);
+  border-radius: 50%;
+}
+
+/* The right column keeps its width, so a row doesn't change shape as its state does. */
+.right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 112px;
+}
+
+.connected {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.check {
+  width: 14px;
+  height: 14px;
+}
+
+.check path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 0;
+}
+
+/* A check that has just come into being draws itself once. */
+.connected[data-draw] .check path {
+  animation: draw var(--dur-slow) var(--ease) both;
+  animation-delay: 80ms;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: calc(14 * var(--motion));
+  }
+}
+
+/* The agent's own site, when it isn't on this PC. */
+.get {
+  color: var(--tertiary);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 3px;
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.get:hover {
+  color: var(--text);
+}
+
+/* ---- The quieter lines under a row: Git for Windows, a warning, how a restart went ---- */
+
+.extras {
+  display: flex;
+  grid-column: 2 / -1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.extras:not(:empty) {
+  margin: 8px 0 2px;
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.noteText {
+  flex: 1 1 240px;
+  max-width: 62ch;
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.noteText:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.note[data-tone="progress"] .noteText {
+  color: var(--text-secondary);
+}
+
+.note[data-tone="failed"] .noteText {
+  color: var(--failure-text);
+}
+
+.noteActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A page to open in the browser, dressed as a button among buttons. */
+.linkButton {
+  text-decoration: none;
+}
+
+/* A failure that belongs to no row: under the head, in the one place it was made. */
+.tapNote {
+  margin: 0 0 10px;
+}
+
+/* ---- The agents that aren't on this PC: one row, opened for each ---- */
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-top: 1px solid var(--divider);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: transparent;
+  color: var(--tertiary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.fold:hover {
+  background: var(--raised);
+  color: var(--text-secondary);
+}
+
+.fold:focus-visible {
+  outline-offset: -2px;
+}
+
+.stack {
+  display: flex;
+  flex: none;
+}
+
+.stack > * + * {
+  margin-left: -6px;
+}
+
+.foldText {
+  flex: 1;
+  min-width: 0;
+}
+
+.chevron {
+  display: flex;
+  flex: none;
+  transition: transform var(--dur) var(--ease);
+}
+
+.fold[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+/* ---- Menus and the popover: scale from the control that opened them ---- */
+
+.moreWrap {
+  position: relative;
+}
+
+.menu,
+.explain {
+  position: absolute;
+  z-index: 1;
+  background: var(--popover);
+  border-radius: var(--radius-card);
+  box-shadow: var(--elevation-popover);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.menu {
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px;
+  transform-origin: 100% 0;
+
+  /* A transition, not keyframes: closing and opening again turns back smoothly. */
+  @starting-style {
+    opacity: 0;
+    transform: translateY(var(--drop)) scale(var(--pop-scale));
+  }
+}
+
+.explain {
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: min(380px, 100%);
+  padding: 14px 16px 12px;
+  transform-origin: 0 100%;
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(var(--pop-scale)) translateY(calc(var(--rise) / 2));
+  }
+}
+
+/* No room above in the box it sits in (first run's scrolling card body): it opens downward,
+   growing from the link's lower corner. */
+.explain[data-side="below"] {
+  top: calc(100% + 6px);
+  bottom: auto;
+  transform-origin: 0 0;
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(var(--pop-scale)) translateY(calc(var(--rise) / -2));
+  }
+}
+
+/* In an instant less than it took to arrive, and sinking back to where it came from. */
+.menu:not([data-leaving]),
+.explain:not([data-leaving]) {
+  transition-duration: var(--dur);
+}
+
+.menu[data-leaving],
+.explain[data-leaving] {
+  opacity: 0;
+  transform: scale(var(--pop-scale));
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--body);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.menuItem:focus-visible {
+  outline-offset: -2px;
+}
+
+.menuItem[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.menuItem[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--muted);
+}
+
+.under {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* A link to a popover: the accent, underlined, a little under the pointer. */
+.explainButton {
+  padding: 2px 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--link);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+  transition:
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.explainButton:hover {
+  color: var(--accent-strong);
+}
+
+.explainButton:active {
+  transform: scale(var(--press-scale));
+}
+
+.explainTitle {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.explainList {
+  margin: 0;
+  padding: 0 0 0 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+/* Windows' contrast themes remove box-shadow: the popovers' edges are drawn again as outlines.
+   Focus keeps the app's own ring. */
+@media (forced-colors: active) {
+  .menu:not(:focus-visible),
+  .explain:not(:focus-visible) {
+    outline: 1px solid ButtonText;
+  }
+
+  .tieLine {
+    background: CanvasText;
+  }
+}

@@ -196,7 +196,7 @@ export function groupResults({
   );
 
   const commandItems: PaletteItem[] = commands
-    .filter((command) => !typed || matches(command.title, words))
+    .filter((command) => !typed || matches(`${command.title} ${command.keywords ?? ""}`, words))
     .map((command) => ({
       key: `command:${command.id}`,
       group: "Commands",

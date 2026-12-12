@@ -1,7 +1,7 @@
 import type { JobStatus } from "@kepler/backend/protocol";
 import { type FocusEvent, type Ref, useEffect, useId, useRef } from "react";
-import { type ConnectSnapshot, oneTap, useConnect } from "../data/connect";
-import { CHIP_TEXT, runningText } from "../data/connect-copy";
+import { type ConnectSnapshot, oneTap, staleAgent, useConnect } from "../data/connect";
+import { CHIP_TEXT, CLIENT_NAMES, runningText } from "../data/connect-copy";
 import { useJobStatus } from "../data/queries";
 import { useAppState } from "../state/app-state";
 import { Activity } from "./Activity";
@@ -10,7 +10,7 @@ import styles from "./StatusChip.module.css";
 export interface ChipMessage {
   text: string;
   /** The Settings section that says more. */
-  target: "background-work" | "summaries" | "claude";
+  target: "background-work" | "summaries" | "agents";
   /** Something is going: the mark is an open arc, not a hollow ring. */
   busy?: true;
 }
@@ -23,23 +23,24 @@ export type ConnectView = Pick<ConnectSnapshot, "status" | "run" | "repairing" |
 /**
  * What to say about the connections, from the connect store only (CF-15): the repair or a run
  * going, then a Claude app on this PC that isn't connected or is out of date (or Claude Code that
- * Kepler can't find, when nothing else is), then Codex out of date. Apps that aren't on this PC never count; Codex not connected has its own button in
- * Settings, so it isn't news. Nothing before the status is known, or when its read failed.
+ * Kepler can't find, when nothing else is), then another agent out of date (Codex, Cursor…). Apps
+ * that aren't on this PC never count; another agent not connected has its own card in Settings, so
+ * it isn't news. Nothing before the status is known, or when its read failed.
  */
 export function connectionMessage(connect: ConnectView | null): ChipMessage | null {
   if (!connect) return null;
-  if (connect.repairing) return { text: CHIP_TEXT.repairing, target: "claude", busy: true };
+  if (connect.repairing) return { text: CHIP_TEXT.repairing, target: "agents", busy: true };
   if (connect.run?.state === "running")
-    return { text: runningText(connect.run), target: "claude", busy: true };
+    return { text: runningText(connect.run), target: "agents", busy: true };
   const { status } = connect;
   // While the back end decides whether to repair, the state may be about to change: say nothing.
   if (!status || connect.repairDeciding) return null;
   const tap = oneTap(status)?.kind;
-  if (tap === "connect") return { text: CHIP_TEXT.notConnected, target: "claude" };
-  if (tap === "reconnect") return { text: CHIP_TEXT.outOfDate, target: "claude" };
-  if (tap === "locate") return { text: CHIP_TEXT.codeUnfound, target: "claude" };
-  if (status.codex.present && status.codex.state === "out_of_date")
-    return { text: CHIP_TEXT.codexOutOfDate, target: "claude" };
+  if (tap === "connect") return { text: CHIP_TEXT.notConnected, target: "agents" };
+  if (tap === "reconnect") return { text: CHIP_TEXT.outOfDate, target: "agents" };
+  if (tap === "locate") return { text: CHIP_TEXT.codeUnfound, target: "agents" };
+  const stale = staleAgent(status);
+  if (stale) return { text: CHIP_TEXT.agentOutOfDate(CLIENT_NAMES[stale]), target: "agents" };
   return null;
 }
 
@@ -122,8 +123,13 @@ export function StatusChip({ status, connect = null, open, onToggle, chipRef, on
 /** The chip with its data and the Activity popover's state. */
 export function JobStatusChip() {
   const [state, dispatch] = useAppState();
-  const status = useJobStatus();
-  const connect = useConnect();
+  const jobs = useJobStatus();
+  const live = useConnect();
+  // First-run setup is up (the welcome and its card): it says nothing yet. Setup is where the
+  // connections are made, so a note about them would only repeat what setup shows.
+  const quiet = state.firstRun !== null;
+  const status = { data: quiet ? undefined : jobs.data };
+  const connect = quiet ? null : live;
   // Nothing left to say (Retry cleared it): the chip goes, and Activity closes with it, so the
   // next Esc isn't spent on it and it doesn't open by itself when there is news again.
   const silent = chipMessage(status.data, connect) === null;

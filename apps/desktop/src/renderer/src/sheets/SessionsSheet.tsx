@@ -16,6 +16,7 @@ import controls from "../components/controls.module.css";
 import { ChevronIcon, SearchIcon } from "../components/icons";
 import { PaneSplitter } from "../components/ResizeHandle";
 import { useElementWidth, useStoredSize } from "../components/sizes";
+import { CONNECT_CLIENTS, isConfigAgent } from "../data/agents";
 import { useBulk } from "../data/bulk";
 import { useArchiveSession, useRestoreSession } from "../data/mutations";
 import { useProjects, useSession, useSessions } from "../data/queries";
@@ -273,11 +274,12 @@ function Browser({
       ? `${listId}-${current.key}`
       : undefined;
 
+  // The Claude apps and Codex always; another agent once it has a session here (or is the filter).
   const clients: [Client | "", string][] = [
     ["", "All"],
-    ["claude-code", WHO["claude-code"]],
-    ["claude-desktop", WHO["claude-desktop"]],
-    ["codex", WHO.codex],
+    ...CONNECT_CLIENTS.filter((c) => !isConfigAgent(c) || (counts[c] ?? 0) > 0 || client === c).map(
+      (c): [Client, string] => [c, WHO[c]],
+    ),
   ];
   const activeProjects = ((projects.data ?? []) as Project[]).filter((p) => !p.archived);
 

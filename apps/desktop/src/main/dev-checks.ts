@@ -113,11 +113,17 @@ export async function runDevChecks(win: BrowserWindow): Promise<void> {
       console.log("[check] settings: opened");
       // A few sections, each its own page, through the sheet's index: settings-<section>-dark.png.
       for (const [section, title] of [
+        ["graphics", "Graphics quality"],
         ["summaries", "Summaries"],
+        ["background-work", "Background work"],
         ["search-model", "Search model"],
-        ["claude", "Connections"],
+        ["agents", "Connected agents"],
         ["desktop-instructions", "Claude Desktop instructions"],
+        ["ignored-folders", "Ignored folders"],
+        ["import", "Import history"],
+        ["data-folder", "Data folder"],
         ["backup", "Backup"],
+        ["outbound", "What leaves this PC"],
         ["updates", "Updates"],
         ["about", "About"],
       ]) {
@@ -172,20 +178,29 @@ export async function runDevChecks(win: BrowserWindow): Promise<void> {
 }
 
 /**
- * First-run setup, if it is showing: its first step (Connect to Claude, with the Claude Code
- * summaries line), then Skip setup, so the captures after it show what they were written for. It
- * never clicks Connect or Summarize: those would write Claude's real config and start the real
- * `claude`. The summaries line runs `claude auth status`, which sends no request.
+ * First-run setup, if it is showing: each of its four steps (the welcome over the live space, then
+ * Connect your AI apps with the Claude Code summaries line, Make it smarter, You're all set), then
+ * Show me around and the tour's first two stops, then the Get started card once the tour is closed,
+ * so the captures after it show what they were written for. It never clicks Connect or a switch on
+ * Make it smarter: those would write Claude's real config, download the model or start the real
+ * `claude`. The summaries line runs `claude auth status`, which sends no request. Show me around
+ * records setup as done in this data folder, as Skip setup did before.
  */
 async function captureFirstRun(win: BrowserWindow, dir: string): Promise<void> {
   const js = <T>(code: string) => win.webContents.executeJavaScript(code) as Promise<T>;
   const heading = () =>
     js<string>(`document.querySelector('[role="dialog"] h1')?.textContent ?? ""`);
+  /** Clicks the button with this text (or aria-label) inside a dialog. */
   const press = (label: string) =>
     js<boolean>(
-      `(() => { const b = [...document.querySelectorAll('[role="dialog"] button')].find((e) => e.textContent.trim() === ${JSON.stringify(label)}); if (b) b.click(); return !!b; })()`,
+      `(() => { const b = [...document.querySelectorAll('[role="dialog"] button')].find((e) => e.textContent.trim() === ${JSON.stringify(label)} || e.getAttribute("aria-label") === ${JSON.stringify(label)}); if (b) b.click(); return !!b; })()`,
     );
-  if ((await heading()) !== "Connect to Claude") {
+  /** Waits (up to `ms`) until the first dialog's h1 says `title`. */
+  const waitForHeading = async (title: string, ms = 3_000) => {
+    for (let i = 0; i < ms / 50 && (await heading()) !== title; i++) await sleep(50);
+    return (await heading()) === title;
+  };
+  if ((await heading()) !== "One shared memory for your AI apps") {
     console.log("[check] first run: not showing (this data folder already recorded it)");
     return;
   }
@@ -197,19 +212,33 @@ async function captureFirstRun(win: BrowserWindow, dir: string): Promise<void> {
       win.webContents.invalidate();
       await sleep(200);
       writeFileSync(
-        join(dir, `first-run-${name}-${mode}.png`),
+        join(dir, `${name}-${mode}.png`),
         (await win.webContents.capturePage()).toPNG(),
       );
-      console.log(`[check] captured first-run-${name}-${mode}`);
+      console.log(`[check] captured ${name}-${mode}`);
     }
   };
-  // Wait (up to 12 s) for the checks to answer: "Checking your Claude apps…" and "Checking
+  // The welcome: let the space draw and the spotlight settle on the sun, then the second beat.
+  await sleep(1_500);
+  await shoot("first-run-welcome");
+  await js(
+    `[...document.querySelectorAll('[aria-label="How the space works"] button')][1]?.click()`,
+  );
+  await sleep(900);
+  await shoot("first-run-welcome-planets");
+
+  await press("Get started");
+  if (!(await waitForHeading("Connect your AI apps"))) {
+    console.log(`[check] first run: Get started went to "${await heading()}"`);
+    return;
+  }
+  // Wait (up to 12 s) for the checks to answer: "Checking your agents…" and "Checking
   // whether Claude Code can write…" go away.
   for (
     let i = 0;
     i < 240 &&
     (await js<boolean>(
-      `/Checking (your Claude apps|whether Claude Code)/.test(document.querySelector('[role="dialog"]')?.textContent ?? "")`,
+      `/Checking (your agents|whether Claude Code)/.test(document.querySelector('[role="dialog"]')?.textContent ?? "")`,
     ));
     i++
   ) {
@@ -218,13 +247,47 @@ async function captureFirstRun(win: BrowserWindow, dir: string): Promise<void> {
   console.log(
     `[check] first run: ${await heading()}: ${await js<string>(`document.querySelector('[data-testid="summaries-line"]')?.textContent ?? "(no summaries line)"`)}`,
   );
-  await shoot("connect");
+  await shoot("first-run-connect");
+
+  await press("Next");
+  if (await waitForHeading("Make it smarter")) {
+    // The import row copies the transcripts and counts them first (nothing is queued).
+    for (
+      let i = 0;
+      i < 160 &&
+      (await js<boolean>(
+        `/Counting your Claude Code sessions/.test(document.querySelector('[role="dialog"]')?.textContent ?? "")`,
+      ));
+      i++
+    ) {
+      await sleep(50);
+    }
+    await shoot("first-run-smarter");
+  }
+  await press("Next");
+  if (await waitForHeading("You're all set")) await shoot("first-run-done");
   nativeTheme.themeSource = before;
-  await press("Skip setup");
-  for (let i = 0; i < 40 && (await js<boolean>(`!!document.querySelector('[role="dialog"]')`)); i++)
+
+  await press("Show me around");
+  for (let i = 0; i < 60 && !(await js<boolean>(`!!document.querySelector("[data-tour]")`)); i++)
     await sleep(50);
+  console.log(
+    `[check] first run: ended, tour showing=${await js<boolean>(`!!document.querySelector("[data-tour]")`)}`,
+  );
+  await sleep(900);
+  await shoot("tour-1");
+  await press("Next");
+  await sleep(900);
+  await shoot("tour-2");
+  await press("Close the tour");
+  for (let i = 0; i < 40 && (await js<boolean>(`!!document.querySelector("[data-tour]")`)); i++)
+    await sleep(50);
+  await sleep(600);
+  if (await js<boolean>(`!!document.querySelector("[data-get-started]:not([data-hidden])")`))
+    await shoot("checklist");
+  else console.log("[check] first run: no Get started card showing after the tour");
   const closed = await js<boolean>(`!document.querySelector('[role="dialog"]')`);
-  console.log(`[check] first run: skipped, closed=${closed}`);
+  console.log(`[check] first run: done, closed=${closed}`);
 }
 
 /**

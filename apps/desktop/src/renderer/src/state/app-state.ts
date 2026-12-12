@@ -27,13 +27,11 @@ export interface Nav {
 
 /**
  * First-run setup is showing, at this step. `importStep`: the import hasn't run (decided when setup
- * starts). `claudeCode`: Claude Code is on this PC, null until the connect status says; the Import
- * step needs both (first-run/steps.ts).
+ * starts, so Make it smarter's import row doesn't vanish once it is queued; first-run/steps.ts).
  */
 export interface FirstRunState {
   step: SetupStep;
   importStep: boolean;
-  claudeCode: boolean | null;
 }
 
 export interface AppState {
@@ -79,7 +77,18 @@ export interface AppState {
   moonMenu: { id: string; x: number; y: number } | null;
   /** Link to… was chosen on this memory: the panel opens its Links picker (and says so with `linkPickerShown`). */
   linkPickerFor?: string | null;
+  /**
+   * The tour ("Show me around") is at this stop, 0 to TOUR_STOPS - 1, or null when it isn't
+   * showing. While it shows, the rest of the window is inert and nothing else opens.
+   */
+  tour?: number | null;
 }
+
+/** The tour is showing. */
+export const tourOpen = (s: Pick<AppState, "tour">): boolean => typeof s.tour === "number";
+
+/** How many stops the tour has (tour/tour-copy.ts has one entry for each). */
+export const TOUR_STOPS = 5;
 
 /** The actions that close a new memory's draft, so they ask first when it has text. */
 type DiscardingAction =
@@ -130,17 +139,12 @@ export type Action =
   /** Keep writing. */
   | { type: "cancelDiscard" }
   | { type: "escape" }
-  /** The first launch: show setup from its first step. */
+  /** The first launch: show setup from its first step, the welcome over the live space. */
   | { type: "startFirstRun"; importStep: boolean }
   /** Go on to the next step: Skip, Next. After the last step this does nothing. */
   | { type: "firstRunNext" }
   /** Back to the step before. On the first step this does nothing. */
   | { type: "firstRunBack" }
-  /**
-   * The connect status says whether Claude Code is on this PC. Taken only before the Import step,
-   * so no step comes or goes under the person.
-   */
-  | { type: "firstRunClaudeCode"; present: boolean }
   /**
    * Setup is over (Done, Skip setup, or closed after a failed save): the space shows (without WebGL
    * the List, at All memories), and the top bar's search takes focus.
@@ -154,7 +158,16 @@ export type Action =
   /** The space's WebGL context was lost: as without WebGL until it is back. */
   | { type: "spaceStopped" }
   /** The context is back, or the person asked for the space (`show`: the List gives way to it). */
-  | { type: "spaceRestored"; show: boolean };
+  | { type: "spaceRestored"; show: boolean }
+  /**
+   * Show me around: closes the palette, the sheet, Activity and the panel (a draft with text keeps
+   * its panel, under the tour), takes the camera home, and shows the first stop. Not during setup.
+   */
+  | { type: "startTour" }
+  /** Go to this stop (clamped to the tour). */
+  | { type: "tourStep"; to: number }
+  /** Done, Close or Esc. */
+  | { type: "endTour" };
 
 /**
  * Until milestone 4 the space has nothing to show, and without WebGL it cannot be drawn:
@@ -177,6 +190,7 @@ export function initialState(webgl: boolean, milestone4: boolean): AppState {
     firstRun: null,
     moonMenu: null,
     linkPickerFor: null,
+    tour: null,
   };
 }
 
@@ -195,6 +209,13 @@ const navTo = (s: AppState, to: NavTarget, home = false): AppState => ({
 
 /** Back from a memory's moon to where the focus is. */
 const leaveMoon = (s: AppState): AppState => (s.nav.to.kind === "moon" ? navTo(s, s.focus) : s);
+
+/**
+ * First run's welcome shows: it takes the input like any setup step (so `spaceDimmed` stays true
+ * for the shortcuts and the Get started card), but the space under it keeps moving, its bodies'
+ * screen rects stay fresh for the spotlight, and the camera frames the system right of the text.
+ */
+export const firstRunWelcome = (s: AppState): boolean => s.firstRun?.step === "welcome";
 
 /** The space is behind something that takes the input: a sheet, the palette or a dialog. */
 export function spaceDimmed(s: AppState): boolean {
@@ -239,6 +260,7 @@ const asksFirst = (s: AppState) => s.editing !== "none" && s.draftDirty;
 /** Esc would close the sheet now: nothing above it is open. A page inside it may step back first. */
 export const escapeClosesSheet = (s: AppState) =>
   !s.firstRun &&
+  !tourOpen(s) &&
   !s.moonMenu &&
   !s.confirmDiscard &&
   !s.paletteOpen &&
@@ -250,6 +272,7 @@ export const escapeClosesSheet = (s: AppState) =>
 function closeTopmost(s: AppState): AppState {
   // Esc does nothing during setup (CF-10): it would skip a step silently, or lose a result.
   if (s.firstRun) return s;
+  if (tourOpen(s)) return { ...s, tour: null };
   if (s.moonMenu) return { ...s, moonMenu: null };
   if (s.confirmDiscard) return { ...s, confirmDiscard: false, afterDiscard: undefined };
   if (s.paletteOpen) return { ...s, paletteOpen: false };
@@ -280,10 +303,31 @@ const BLOCKED_BY_FIRST_RUN: ReadonlySet<Action["type"]> = new Set([
   "home",
   "stepPlanet",
   "openMoonMenu",
+  // First run ends setup itself, then starts the tour.
+  "startTour",
+]);
+
+/**
+ * What can't happen while the tour is up: it says what things are, and the rest of the window is
+ * inert under it. A shortcut can't open the palette over it (which would also tick "Search").
+ */
+const BLOCKED_BY_TOUR: ReadonlySet<Action["type"]> = new Set([
+  "openSheet",
+  "openPalette",
+  "toggleActivity",
+  "newMemory",
+  "editMemory",
+  "selectMemory",
+  "focusProject",
+  "focusSun",
+  "home",
+  "stepPlanet",
+  "openMoonMenu",
 ]);
 
 export function appReducer(state: AppState, action: Action): AppState {
   if (state.firstRun && BLOCKED_BY_FIRST_RUN.has(action.type)) return state;
+  if (tourOpen(state) && BLOCKED_BY_TOUR.has(action.type)) return state;
   switch (action.type) {
     case "openSheet":
       // A new memory's page takes over the stage, so another sheet replaces it: with text in it,
@@ -427,25 +471,19 @@ export function appReducer(state: AppState, action: Action): AppState {
     case "startFirstRun":
       return {
         ...state,
-        firstRun: { step: "claude", importStep: action.importStep, claudeCode: null },
+        firstRun: { step: "welcome", importStep: action.importStep },
         paletteOpen: false,
         activityOpen: false,
       };
     case "firstRunNext": {
       if (!state.firstRun) return state;
-      const step = nextStep(state.firstRun.step, state.firstRun);
+      const step = nextStep(state.firstRun.step);
       return step ? { ...state, firstRun: { ...state.firstRun, step } } : state;
     }
     case "firstRunBack": {
       if (!state.firstRun) return state;
-      const step = previousStep(state.firstRun.step, state.firstRun);
+      const step = previousStep(state.firstRun.step);
       return step ? { ...state, firstRun: { ...state.firstRun, step } } : state;
-    }
-    case "firstRunClaudeCode": {
-      const run = state.firstRun;
-      if (!run || run.claudeCode === action.present) return state;
-      if (run.step === "import" || run.step === "done") return state;
-      return { ...state, firstRun: { ...run, claudeCode: action.present } };
     }
     case "endFirstRun":
       return {
@@ -469,6 +507,28 @@ export function appReducer(state: AppState, action: Action): AppState {
       };
       return state.sheet === null ? { ...flat, sheet: "list", sheetTarget: undefined } : flat;
     }
+    case "startTour": {
+      // The whole system in view: the tour points at the sun and a planet.
+      const kept = asksFirst(state) ? state : closePanel(state);
+      return navTo(
+        {
+          ...sheetClosed(kept),
+          paletteOpen: false,
+          activityOpen: false,
+          moonMenu: null,
+          focus: SYSTEM,
+          searchLit: [],
+          tour: 0,
+        },
+        SYSTEM,
+        true,
+      );
+    }
+    case "tourStep":
+      if (!tourOpen(state)) return state;
+      return { ...state, tour: Math.max(0, Math.min(TOUR_STOPS - 1, Math.round(action.to))) };
+    case "endTour":
+      return tourOpen(state) ? { ...state, tour: null } : state;
     case "spaceRestored":
       if (!state.spaceStopped) return state;
       return {

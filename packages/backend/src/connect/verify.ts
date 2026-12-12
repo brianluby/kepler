@@ -5,6 +5,8 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { killTree } from "../summarize/run-claude.js";
+import type { ConfigAgent } from "../types.js";
+import { readAgentEntry } from "./agents.js";
 import { isPlainObject, readJsonObject } from "./apply.js";
 import { readInstalledPlugin } from "./claude-plugin.js";
 
@@ -221,6 +223,24 @@ export async function verifyDesktop(
       ) as Record<string, string>)
     : {};
   return verifyMcpCommand({ command: entry.command, args, env }, options);
+}
+
+/** A config agent (connect/agents.ts): the `kepler` entry its own config file now holds answers. */
+export async function verifyAgent(
+  agent: ConfigAgent,
+  env: Env = process.env,
+  options: VerifyOptions = {},
+): Promise<VerifyResult> {
+  const entry = readAgentEntry(agent, env);
+  if (!entry || typeof entry.command !== "string")
+    return { ok: false, code: "verify_failed", detail: "no kepler entry in the config" };
+  const args = Array.isArray(entry.args) ? entry.args.filter((a) => typeof a === "string") : [];
+  const entryEnv = isPlainObject(entry.env)
+    ? (Object.fromEntries(
+        Object.entries(entry.env).filter(([, v]) => typeof v === "string"),
+      ) as Record<string, string>)
+    : {};
+  return verifyMcpCommand({ command: entry.command, args, env: entryEnv }, options);
 }
 
 /** Codex: config.toml is TOML, so the command checked is the one this build just wrote there. */

@@ -14,9 +14,9 @@ import { useAppState } from "../state/app-state";
 import styles from "./SettingsSheet.module.css";
 import { SheetFrame } from "./SheetFrame";
 import { AboutSection } from "./settings/AboutSection";
+import { AgentsSection } from "./settings/AgentsSection";
 import { BackgroundWorkSection } from "./settings/BackgroundWorkSection";
 import { BackupSection } from "./settings/BackupSection";
-import { ClaudeSection } from "./settings/ClaudeSection";
 import { DataFolderSection } from "./settings/DataFolderSection";
 import { DesktopInstructionsSection } from "./settings/DesktopInstructionsSection";
 import { GraphicsSection } from "./settings/GraphicsSection";
@@ -37,7 +37,7 @@ const PAGES: Record<string, () => ReactNode> = {
   summaries: () => <SummariesSection />,
   "background-work": () => <BackgroundWorkSection />,
   "search-model": () => <SearchModelSection />,
-  claude: () => <ClaudeSection />,
+  agents: () => <AgentsSection />,
   "desktop-instructions": () => <DesktopInstructionsSection />,
   "ignored-folders": () => <IgnoredFoldersSection />,
   import: () => <ImportSection />,

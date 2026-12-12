@@ -211,6 +211,13 @@ export const PrivacyIcon = () => (
     <path d="m9 12 2 2 4-4" />
   </Icon>
 );
+/** Show me around: the tour. Lucide's compass. */
+export const TourIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="10" />
+    <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
+  </Icon>
+);
 export const InfoIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="10" />
@@ -223,5 +230,74 @@ export const UpdateIcon = () => (
   <Icon>
     <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
     <path d="M21 3v5h-5" />
+  </Icon>
+);
+
+// ---- Settings rows: one glyph per row's idea, never the same tile twice on a page ----
+
+/** The app's version. Lucide's tag. */
+export const VersionIcon = () => (
+  <Icon>
+    <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
+    <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+  </Icon>
+);
+/** The log files. Lucide's file-text. */
+export const LogsIcon = () => (
+  <Icon>
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" />
+  </Icon>
+);
+/** Diagnostics, copied to the clipboard. Lucide's clipboard. */
+export const DiagnosticsIcon = () => (
+  <Icon>
+    <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+  </Icon>
+);
+/** The Get started card. Lucide's list-checks. */
+export const ChecklistIcon = () => (
+  <Icon>
+    <path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" />
+  </Icon>
+);
+/** Sessions that have their summary. Lucide's check-check. */
+export const SummarizedIcon = () => (
+  <Icon>
+    <path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" />
+  </Icon>
+);
+/** How many copies are kept. Lucide's copy. */
+export const CopiesIcon = () => (
+  <Icon>
+    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </Icon>
+);
+/** When something last happened. Lucide's clock. */
+export const ClockIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 6v6l4 2" />
+  </Icon>
+);
+/** Export: out of Kepler. Lucide's upload. */
+export const ExportIcon = () => (
+  <Icon>
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+  </Icon>
+);
+/** Jobs lined up, not started. Lucide's hourglass. */
+export const WaitingIcon = () => (
+  <Icon>
+    <path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
+  </Icon>
+);
+/** Something stopped with a problem. Lucide's circle-alert. */
+export const FailedIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 8v4M12 16h.01" />
   </Icon>
 );

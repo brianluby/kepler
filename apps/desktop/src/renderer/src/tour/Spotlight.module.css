@@ -1,0 +1,29 @@
+/* The spotlight (Spotlight.tsx): the window's dim with one cut-out, and a thin ring round it. The
+   parent gives it its layer; it never takes the pointer. It fades in; the cut-out's glide is the
+   frame loop's. */
+.veil {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity var(--dur) var(--ease);
+}
+
+@starting-style {
+  .veil {
+    opacity: 0;
+  }
+}
+
+.dim {
+  fill: var(--dim);
+}
+
+.ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}

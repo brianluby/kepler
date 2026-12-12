@@ -10,12 +10,23 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
+import { BackupIcon, ClockIcon, CopiesIcon, ExportIcon } from "../../components/icons";
 import { useHostMutation, useLongCall } from "../../data/mutations";
 import { keys, useBackupSettings, useBackups, useRefreshSettings } from "../../data/queries";
 import { rpc } from "../../host";
 import { isStillRunning } from "../../rpc";
-import { ErrorText, fileName, formatWhen, plural, ReadError, Result, Section } from "./Section";
+import {
+  ErrorText,
+  formatWhen,
+  plural,
+  ReadError,
+  Result,
+  Rows,
+  Section,
+  SettingRow,
+} from "./Section";
 import styles from "./settings.module.css";
+import { BACKUP_COPY } from "./settings-copy";
 
 const megabytes = (bytes: number) =>
   `${(bytes / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB`;
@@ -47,13 +58,12 @@ function KeepField({
     }
   };
   return (
-    <div className={styles.row}>
-      <div className={styles.rowText}>
-        <label className={styles.rowLabel} htmlFor={id}>
-          Backups to keep
-        </label>
-        <p className={styles.rowHelp}>The oldest goes when a new one would pass this number.</p>
-      </div>
+    <SettingRow
+      icon={<CopiesIcon />}
+      title="Backups to keep"
+      titleFor={id}
+      help={BACKUP_COPY.keepHelp}
+    >
       <input
         id={id}
         type="number"
@@ -70,7 +80,7 @@ function KeepField({
           if (event.key === "Enter") save();
         }}
       />
-    </div>
+    </SettingRow>
   );
 }
 
@@ -113,8 +123,9 @@ function useRestore() {
 }
 
 /**
- * Backups of the database, restoring one, and exporting everything. A backup is kepler.db only;
- * the copy says so, so nobody counts on it for their documents or transcripts.
+ * Backups of the database, restoring one, and exporting everything. A backup holds the memories,
+ * projects, sessions and summaries only; the copy says so, so nobody counts on it for their
+ * documents or transcripts. No file names or paths are shown: the list is by date.
  */
 export function BackupSection() {
   const backups = useBackups();
@@ -149,23 +160,18 @@ export function BackupSection() {
 
   return (
     <Section id="backup">
-      <p className={styles.lead}>
-        A backup is a copy of Kepler's database, kepler.db: your memories, projects, sessions and
-        summaries. It does not hold project documents or transcripts; back up the data folder for
-        those.
-      </p>
+      <p className={styles.lead}>{BACKUP_COPY.lead}</p>
 
       <ReadError what="the backup settings" queries={[settings, backups]} />
-      <div className={styles.rows}>
+      <Rows>
         {settings.data && (
           <>
-            <div className={styles.row}>
-              <div className={styles.rowText}>
-                <label className={styles.rowLabel} htmlFor={dailyId}>
-                  Back up every day
-                </label>
-                <p className={styles.rowHelp}>A copy of kepler.db, once a day.</p>
-              </div>
+            <SettingRow
+              icon={<BackupIcon />}
+              title="Back up every day"
+              titleFor={dailyId}
+              help={BACKUP_COPY.dailyHelp}
+            >
               <input
                 id={dailyId}
                 type="checkbox"
@@ -174,7 +180,7 @@ export function BackupSection() {
                 disabled={setSettings.isPending}
                 onChange={(event) => save({ daily: event.target.checked })}
               />
-            </div>
+            </SettingRow>
             <KeepField
               keep={settings.data.keep}
               saving={setSettings.isPending}
@@ -182,19 +188,19 @@ export function BackupSection() {
             />
           </>
         )}
-        <div className={styles.row}>
-          <div className={styles.rowText}>
-            <p className={styles.rowLabel}>Latest backup</p>
-            <p className={styles.rowHelp}>
-              {list[0]
-                ? formatWhen(list[0].time)
-                : backups.isSuccess
-                  ? "None yet."
-                  : backups.isPending
-                    ? "Checking…"
-                    : "Unknown."}
-            </p>
-          </div>
+        <SettingRow
+          icon={<ClockIcon />}
+          title="Latest backup"
+          help={
+            list[0]
+              ? formatWhen(list[0].time)
+              : backups.isSuccess
+                ? "None yet."
+                : backups.isPending
+                  ? "Checking…"
+                  : "Unknown."
+          }
+        >
           <button
             type="button"
             className={controls.secondary}
@@ -203,27 +209,27 @@ export function BackupSection() {
           >
             {backupNow.isPending ? "Backing up…" : "Back up now"}
           </button>
-        </div>
-      </div>
+        </SettingRow>
+      </Rows>
       <ErrorText error={setSettings.error} />
-      <Result>{backupNow.data ? `Backed up to ${fileName(backupNow.data.path)}.` : ""}</Result>
-      <ErrorText
-        error={backupNow.error}
-        stillRunning="This backup may still be running. When it's done, it shows in the list below."
-      />
+      <Result>{backupNow.data ? BACKUP_COPY.backedUp : ""}</Result>
+      <ErrorText error={backupNow.error} stillRunning={BACKUP_COPY.backupStillRunning} />
 
       <h3 className={styles.subheading}>Backups</h3>
-      {backups.isSuccess && list.length === 0 && <p className={styles.empty}>No backups yet.</p>}
+      {backups.isSuccess && list.length === 0 && <p className={styles.empty}>{BACKUP_COPY.none}</p>}
       {list.length > 0 && (
         <ul className={styles.list}>
           {list.map((b) => (
             <li key={b.path}>
+              <span className={styles.tile} aria-hidden="true">
+                <BackupIcon />
+              </span>
               <span className={styles.what}>
                 {formatWhen(b.time)} <span className={styles.size}>{megabytes(b.size)}</span>
               </span>
               <button
                 type="button"
-                className={controls.button}
+                className={controls.secondary}
                 aria-label={`Restore the backup from ${formatWhen(b.time)}`}
                 disabled={restore.running}
                 onClick={() => setRestoring(b)}
@@ -236,17 +242,17 @@ export function BackupSection() {
       )}
       <Result>
         {restore.running
-          ? "Restoring. Everything else waits until it's done."
+          ? BACKUP_COPY.restoring
           : restore.last?.status === "success" && restore.last.data
-            ? `Restored. What you had before is kept as ${fileName(restore.last.data.safetyBackup)}.`
+            ? BACKUP_COPY.restored
             : restore.finishedLate
-              ? "The restore is done. What you had before is kept as the newest backup."
+              ? BACKUP_COPY.restoredLate
               : ""}
       </Result>
       {!restore.running && (
         <ErrorText
           error={restore.last?.status === "error" ? restore.last.error : null}
-          stillRunning="The restore is taking long and may still be running. Check the backups list in a few minutes: when it's done, the backup of what you had before is at the top."
+          stillRunning={BACKUP_COPY.restoreStillRunning}
         />
       )}
 
@@ -260,28 +266,27 @@ export function BackupSection() {
             restore.start({ path: restoring.path });
           }}
         >
-          <p>
-            Your memories, projects and sessions go back to how they were then. Kepler backs up what
-            you have now first, so you can come back to it.
-          </p>
+          <p>{BACKUP_COPY.restoreAsk}</p>
         </ConfirmDialog>
       )}
 
       <h3 className={styles.subheading}>Export</h3>
-      <p className={styles.text}>
-        One Markdown file per memory, plus kepler-export.json with everything, into a folder you
-        choose.
-      </p>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={controls.secondary}
-          disabled={exportAll.isPending}
-          onClick={exportEverything}
+      <Rows>
+        <SettingRow
+          icon={<ExportIcon />}
+          title={BACKUP_COPY.exportTitle}
+          help={BACKUP_COPY.exportHelp}
         >
-          {exportAll.isPending ? "Exporting…" : "Export everything…"}
-        </button>
-      </div>
+          <button
+            type="button"
+            className={controls.secondary}
+            disabled={exportAll.isPending}
+            onClick={exportEverything}
+          >
+            {exportAll.isPending ? "Exporting…" : "Export everything…"}
+          </button>
+        </SettingRow>
+      </Rows>
       <Result>
         {exportAll.data && exportedTo
           ? `Exported ${plural(exportAll.data.files, "file", "files")} to ${exportedTo}.`
@@ -289,7 +294,7 @@ export function BackupSection() {
       </Result>
       <ErrorText
         error={pickError ?? exportAll.error}
-        stillRunning={`The export may still be running. Check ${exportedTo ?? "the folder"}: kepler-export.json is written last.`}
+        stillRunning={BACKUP_COPY.exportStillRunning}
       />
     </Section>
   );

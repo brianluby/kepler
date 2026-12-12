@@ -16,6 +16,12 @@ function sentence(error: unknown): never {
 
 type GraphicsQuality = "auto" | "high" | "balanced" | "low";
 
+interface Onboarding {
+  setupFinishedAt?: string;
+  checklistDismissed?: boolean;
+  checklistTicks?: string[];
+}
+
 contextBridge.exposeInMainWorld("kepler", {
   /** "win32" or "darwin": the renderer says PowerShell or Terminal, claude.exe or claude, and so on. */
   platform: process.platform,
@@ -31,6 +37,11 @@ contextBridge.exposeInMainWorld("kepler", {
   getFirstRunDone: (): Promise<boolean> => ipcRenderer.invoke("kepler:first-run:get"),
   /** Records that setup is over. Rejects, with a sentence, when config.json can't be written. */
   setFirstRunDone: (): Promise<void> => ipcRenderer.invoke("kepler:first-run:set").catch(sentence),
+  /** The onboarding's object in config.json ({} when missing or broken). */
+  getOnboarding: (): Promise<Onboarding> => ipcRenderer.invoke("kepler:onboarding:get"),
+  /** Merges a patch into it (ticks are a union). Resolves with what is stored now. */
+  setOnboarding: (patch: Onboarding): Promise<Onboarding> =>
+    ipcRenderer.invoke("kepler:onboarding:set", patch).catch(sentence),
   /** The app version and the data and logs folders. */
   appInfo: () => ipcRenderer.invoke("kepler:app:info"),
   /** Opens the folder picker. The chosen folder, or null if cancelled. Rejects for a network folder. */

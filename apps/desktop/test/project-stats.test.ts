@@ -48,7 +48,12 @@ describe("addedSeries", () => {
     const series = addedSeries(rows, new Map(), 7, NOW);
     expect(series).toHaveLength(7);
     expect(series[6]?.total).toBe(2);
-    expect(series[6]?.counts).toEqual({ "claude-code": 1, "claude-desktop": 0, codex: 1 });
+    expect(series[6]?.counts).toEqual({
+      "claude-code": 1,
+      "claude-desktop": 0,
+      codex: 1,
+      other: 0,
+    });
     expect(series[0]?.total).toBe(1); // six days ago
     expect(series[0]?.from.getDate()).toBe(5);
   });

@@ -1,4 +1,4 @@
-/* The recovery and crash screens: one column on the void, a sentence, the path, the actions.
+/* The recovery and crash screens: one column on the void, a sentence, the actions.
    Nothing else is drawn: these screens show when the rest of the app can't. */
 
 .screen {
@@ -40,18 +40,6 @@
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.55;
-}
-
-.path {
-  margin: 14px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-small);
-  background: var(--panel);
-  font-family: var(--font-mono);
-  font-stretch: var(--mono-stretch);
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
 }
 
 .actions {

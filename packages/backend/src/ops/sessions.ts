@@ -14,22 +14,19 @@ import { KeplerError } from "../errors.js";
 import { enqueue } from "../jobs/queue.js";
 import { claudeNotReadyUntil, summariesPaused } from "../jobs/state.js";
 import { condense, pageOf } from "../transcripts/condense.js";
-import type {
-  Caller,
-  Memory,
-  Session,
-  SessionClient,
-  SessionDetail,
-  SessionTranscript,
+import {
+  type Caller,
+  CONNECT_CLIENTS,
+  type Memory,
+  type Session,
+  type SessionClient,
+  type SessionDetail,
+  type SessionTranscript,
 } from "../types.js";
 import { applyMemoryUpdate, saveMemoryRow } from "./memory.js";
 import { resolveProject } from "./projects.js";
 
-const CLIENTS = [
-  "claude-code",
-  "claude-desktop",
-  "codex",
-] as const satisfies readonly SessionClient[];
+const CLIENTS = CONNECT_CLIENTS as readonly [SessionClient, ...SessionClient[]];
 const SUMMARY_HINT =
   "This created a new session record. To revise it later, call session_update with the session id.";
 const NO_TRANSCRIPT = "No transcript captured for this session.";
@@ -161,11 +158,8 @@ export function saveSessionSummary(
 ): { session: Session; summary: Memory; hint: string } {
   const input = saveSessionSummaryInput.parse(raw);
   input.title = oneLine(input.title);
-  if (caller !== "claude-code" && caller !== "claude-desktop" && caller !== "codex") {
-    throw new KeplerError(
-      "invalid",
-      "Only Claude Code, Claude Desktop or Codex can save a session summary.",
-    );
+  if (!(CONNECT_CLIENTS as readonly string[]).includes(caller)) {
+    throw new KeplerError("invalid", "Only a connected agent can save a session summary.");
   }
   return writeTx(store, () => {
     const projectId = input.project ? resolveProject(store, input.project).id : null;

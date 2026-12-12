@@ -52,8 +52,13 @@ export interface FileChange {
   after: string;
   /** What is written: the same JSON in the file's own layout (BOM, indentation, line ends). */
   text: string;
-  /** Not JSON (Codex's config.toml): `before`, `after` and `text` are the file's own text. */
+  /** Not JSON (Codex's config.toml), or JSON edited as text (connect/agents.ts): `before`, `after` and `text` are the file's own text. */
   raw?: true;
+  /**
+   * A JSON-with-comments file edited in place (connect/agents.ts): the keys down to its servers
+   * object, so a silent repair can tell that only Kepler's entry changed.
+   */
+  servers?: readonly string[];
 }
 
 export interface McpEntry {

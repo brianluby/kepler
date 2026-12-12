@@ -23,6 +23,13 @@ import {
 } from "../claude-paths.js";
 import { readConfig } from "../config.js";
 import {
+  agentPresent,
+  CONFIG_AGENT_SPECS,
+  isConfigAgent,
+  readAgentEntry,
+  withoutKeplerEntry,
+} from "../connect/agents.js";
+import {
   type ApplyResult,
   applyChanges,
   type Change,
@@ -52,8 +59,10 @@ import {
   isTemporaryMacApp,
   planChanges,
   readSettingsEnv,
+  unreachable,
 } from "../connect/plan.js";
 import {
+  agentState,
   type ConnectionState,
   claudeCodeState,
   claudeDesktopState,
@@ -62,6 +71,7 @@ import {
 import {
   type VerifyOptions,
   type VerifyResult,
+  verifyAgent,
   verifyClaudeCode,
   verifyCodex,
   verifyDesktop,
@@ -72,11 +82,14 @@ import { devCheckoutDataDir } from "../db/paths.js";
 import { KeplerError } from "../errors.js";
 import { appendLog } from "../logs.js";
 import { hookCommandParts } from "../platform.js";
+import { CONFIG_AGENTS, CONNECT_CLIENTS, type ConfigAgent } from "../types.js";
 
 type Env = Record<string, string | undefined>;
 
+const clientEnum = z.enum(CONNECT_CLIENTS as [ConnectClient, ...ConnectClient[]]);
+
 export const connectInput = z.object({
-  client: z.enum(["claude-code", "claude-desktop", "codex"]),
+  client: clientEnum,
   action: z.enum(["connect", "disconnect"]),
 });
 /** What the renderer chooses. Where the files are and which program to run come from the host. */
@@ -87,7 +100,7 @@ export type ApplyConnectionInput = z.input<typeof applyConnectionInput>;
 
 export const connectAllInput = z.object({
   /** Which clients to connect. Default: Claude Code and Claude Desktop, each when it is on this PC. */
-  clients: z.array(z.enum(["claude-code", "claude-desktop", "codex"])).optional(),
+  clients: z.array(clientEnum).optional(),
 });
 export type ConnectAllInput = z.input<typeof connectAllInput>;
 
@@ -238,10 +251,13 @@ async function gitBashMissing(
  * test). `claude` too: Kepler points the real one at KEPLER_CLAUDE_HOME with CLAUDE_CONFIG_DIR, but a
  * redirected `claude` is the safety net if anything ever runs it without that.
  */
-function refuseDevelopmentBuild(keplerJs: string, env: Env | undefined) {
+function refuseDevelopmentBuild(keplerJs: string, env: Env | undefined, client: ConnectClient) {
   // Whatever the data folder is (KEPLER_DATA_DIR included), a kepler.js in a checkout is unfrozen and in flux.
   if (devCheckoutDataDir(keplerJs) === null) return;
+  // The other coding agents' files all live under KEPLER_AGENTS_HOME when it is set (connect/agents.ts).
+  if (isConfigAgent(client) && env?.KEPLER_AGENTS_HOME?.trim()) return;
   if (
+    !isConfigAgent(client) &&
     env?.KEPLER_CLAUDE_HOME?.trim() &&
     env.KEPLER_DESKTOP_CONFIG?.trim() &&
     env.KEPLER_CODEX_HOME?.trim() &&
@@ -251,7 +267,7 @@ function refuseDevelopmentBuild(keplerJs: string, env: Env | undefined) {
   }
   throw new KeplerError(
     "invalid",
-    "Connecting from a development build is not allowed unless KEPLER_CLAUDE_HOME, KEPLER_DESKTOP_CONFIG, KEPLER_CODEX_HOME and KEPLER_CLAUDE_BIN all point at a sandbox. Run `kepler connect` from a terminal.",
+    "Connecting from a development build is not allowed unless KEPLER_CLAUDE_HOME, KEPLER_DESKTOP_CONFIG, KEPLER_CODEX_HOME and KEPLER_CLAUDE_BIN all point at a sandbox (KEPLER_AGENTS_HOME for the other coding agents). Run `kepler connect` from a terminal.",
     { code: "dev_build", action: CONNECT_ACTIONS.dev_build },
   );
 }
@@ -285,14 +301,19 @@ function desktopConfigFor(env: Env): string {
 
 /** The changes a client needs. Throws a ConnectFailure (a config can't be read) or KeplerError (dev build). */
 function plannedChanges(opts: PlanConnectionOptions, env: Env): Change[] {
-  refuseDevelopmentBuild(opts.keplerJs, env);
+  refuseDevelopmentBuild(opts.keplerJs, env, opts.client);
   const desktopConfig = opts.client === "claude-desktop" ? desktopConfigFor(env) : undefined;
   try {
     return planChanges({ ...opts, desktopConfig, env });
   } catch (error) {
     if (error instanceof ConnectFailure) throw error;
     // An unexpected shape (`mcpServers` not an object, say): the file needs a look.
-    const path = opts.client === "claude-desktop" ? desktopConfig : undefined;
+    const path =
+      opts.client === "claude-desktop"
+        ? desktopConfig
+        : isConfigAgent(opts.client)
+          ? CONFIG_AGENT_SPECS[opts.client].configPath(env)
+          : undefined;
     throw new ConnectFailure("config_invalid", (error as Error).message, path ? { path } : {});
   }
 }
@@ -419,6 +440,8 @@ export type ConnectNext =
   | "new_session"
   /** Claude Desktop is running: offer Restart Claude Desktop. */
   | "restart_desktop"
+  /** An editor (Cursor, Copilot in VS Code, Zed): restart it if it is open, so it reads the change. */
+  | "restart_app"
   /** Nothing: Claude Desktop isn't running, so it reads the change when it next starts. */
   | null;
 
@@ -476,6 +499,11 @@ export interface ConnectionStatus {
   };
   claudeDesktop: ClientStatus & { needsFirstStart: boolean; running: boolean };
   codex: ClientStatus;
+  /**
+   * The other coding agents (connect/agents.ts), each by its id. Optional: a back end from before
+   * them has none, and the window then lists them as not on this PC.
+   */
+  agents?: Partial<Record<ConfigAgent, ClientStatus>>;
   /** The run in progress, or the last one, in this app session. */
   run: ConnectRun | null;
 }
@@ -512,6 +540,18 @@ const sameDir = (a: string, b: string) => {
 /** A file change that touches nothing but Kepler's own entries (`mcpServers.kepler`, Kepler's hooks). */
 function onlyKeplerEntries(change: Change): boolean {
   if (change.kind !== "file") return true; // the plugin is Kepler's own (an `mcp` change is refused before)
+  if (change.raw && change.servers) {
+    // A config agent's file, edited in place: the same once Kepler's entry is taken out of both.
+    if (change.before === null) return false;
+    try {
+      return (
+        withoutKeplerEntry(change.before, change.servers) ===
+        withoutKeplerEntry(change.after, change.servers)
+      );
+    } catch {
+      return false;
+    }
+  }
   if (change.raw) return false; // Codex's TOML: not judged here, so never silent
   const strip = (text: string | null) => {
     if (text === null) return null;
@@ -640,6 +680,8 @@ export function keplerEntryPaths(client: ConnectClient, env: Env): string[] {
       return [];
     }
   }
+  if (isConfigAgent(client)) return fromEntry(readAgentEntry(client, env));
+  if (client !== "codex") return unreachable(client);
   try {
     const script = codexKeplerScript(readFileSync(codexConfigPath(env), "utf8"));
     return script ? [script] : [];
@@ -694,6 +736,11 @@ export function keplerEntryDataDirs(client: ConnectClient, env: Env): string[] {
       return [];
     }
   }
+  if (isConfigAgent(client)) {
+    const entry = readAgentEntry(client, env);
+    return entry ? [fromEntry(entry)] : [];
+  }
+  if (client !== "codex") return unreachable(client);
   // Codex's TOML is never repaired silently (onlyKeplerEntries), so its folder isn't read here.
   return [""];
 }
@@ -709,6 +756,8 @@ export interface ConnectRunnerOptions {
     claudeCode?: (claudeHome: string, o: VerifyOptions) => Promise<VerifyResult>;
     desktop?: (configPath: string, o: VerifyOptions) => Promise<VerifyResult>;
     codex?: typeof verifyCodex;
+    /** A config agent's check (Cursor, Copilot, Gemini CLI, Antigravity, Zed). */
+    agent?: (agent: ConfigAgent, env: Env, o: VerifyOptions) => Promise<VerifyResult>;
   };
   /** Whether Claude Desktop is running (by its executable's path). Default: never. */
   desktopRunning?: () => Promise<boolean>;
@@ -739,6 +788,10 @@ const CLIENT_NAMES: Record<ConnectClient, string> = {
   "claude-code": "Claude Code",
   "claude-desktop": "Claude Desktop",
   codex: "Codex",
+  ...(Object.fromEntries(CONFIG_AGENTS.map((a) => [a, CONFIG_AGENT_SPECS[a].name])) as Record<
+    ConfigAgent,
+    string
+  >),
 };
 
 export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
@@ -750,6 +803,7 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
     "claude-code": opts.verify?.claudeCode ?? verifyClaudeCode,
     "claude-desktop": opts.verify?.desktop ?? verifyDesktop,
     codex: opts.verify?.codex ?? verifyCodex,
+    agent: opts.verify?.agent ?? verifyAgent,
   };
   const log = (line: string) => appendLog(store.dataDir, "connect.log", line);
   const lastVerify = new Map<ConnectClient, boolean>();
@@ -774,6 +828,8 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
     if (client === "claude-code") return verifiers["claude-code"](claudeHome(env), {});
     if (client === "claude-desktop")
       return verifiers["claude-desktop"](desktopConfig as string, {});
+    if (isConfigAgent(client)) return verifiers.agent(client, env, {});
+    if (client !== "codex") return unreachable(client);
     // Codex: config.toml is TOML; the command checked is the one this build just wrote there.
     const t = opts.target as ConnectTargetLike;
     const entry = keplerMcpEntry({
@@ -880,7 +936,9 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
           ? (await (opts.desktopRunning ?? (async () => false))())
             ? "restart_desktop"
             : null
-          : "new_session";
+          : isConfigAgent(client)
+            ? CONFIG_AGENT_SPECS[client].next
+            : "new_session";
       log(`${client} connected${entry.unchanged ? " (already)" : ""}`);
     } catch (error) {
       fail(entry, error);
@@ -933,6 +991,24 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
   const claudeCodePresent = (claude: ClaudeLocation | null) =>
     claude !== null || existsSync(claudeHome(env));
 
+  /** Whether a client is on this PC (Claude Code's answer needs `claude` looked up first). */
+  const presentOn = (client: ConnectClient, claude: ClaudeLocation | null): boolean => {
+    if (client === "claude-code") return claudeCodePresent(claude);
+    if (client === "claude-desktop") return desktopPresence(env).found;
+    if (client === "codex") return existsSync(codexHome(env));
+    if (isConfigAgent(client)) return agentPresent(client, env);
+    return unreachable(client);
+  };
+
+  /** What a client's files say, before this session's checks. */
+  const baseState = (client: ConnectClient, installed: string | undefined): ConnectionState => {
+    if (client === "claude-code") return claudeCodeState(store.dataDir, env, installed);
+    if (client === "claude-desktop") return claudeDesktopState(store.dataDir, env, installed);
+    if (client === "codex") return codexState(store.dataDir, env, installed);
+    if (isConfigAgent(client)) return agentState(client, store.dataDir, env, installed);
+    return unreachable(client);
+  };
+
   return {
     start(input = {}) {
       if (run && run.state === "running") return structuredClone(run);
@@ -944,12 +1020,7 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
       return begin("connect", clients, async () => {
         const claude = await locate(env, readConfig(store.dataDir).summarizer);
         for (const entry of clients) {
-          const present =
-            entry.client === "claude-code"
-              ? claudeCodePresent(claude)
-              : entry.client === "claude-desktop"
-                ? desktopPresence(env).found
-                : existsSync(codexHome(env));
+          const present = presentOn(entry.client, claude);
           // Only the default clients are skipped when absent; one asked for by name is tried.
           if (!present && !parsed.clients) {
             entry.state = "skipped";
@@ -1039,6 +1110,12 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
           running: desktopRunning,
         },
         codex: one("codex", existsSync(codexHome(env)), codexState(store.dataDir, env, installed)),
+        agents: Object.fromEntries(
+          CONFIG_AGENTS.map((agent) => [
+            agent,
+            one(agent, presentOn(agent, claude), baseState(agent, installed)),
+          ]),
+        ) as Record<ConfigAgent, ClientStatus>,
         run: run ? structuredClone(run) : null,
       };
     },
@@ -1049,12 +1126,7 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
       /** Whether `client` may be repaired silently, judged on its config as it is right now. */
       const allowed = (client: ConnectClient): boolean => {
         const installed = target.electronAsNode ? target.keplerJs : undefined;
-        const base =
-          client === "claude-code"
-            ? claudeCodeState(store.dataDir, env, installed)
-            : client === "claude-desktop"
-              ? claudeDesktopState(store.dataDir, env, installed)
-              : codexState(store.dataDir, env, installed);
+        const base = baseState(client, installed);
         if (base === "not_connected") return false;
         if (client === "claude-code" && !claude) return false;
         let changes: Change[];
@@ -1091,7 +1163,7 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
         log(`repair ${client}: ${decision.allowed ? "yes" : `no (${decision.reason})`}`);
         return decision.allowed;
       };
-      const due = (["claude-code", "claude-desktop", "codex"] as const).filter(allowed);
+      const due = CONNECT_CLIENTS.filter(allowed);
       if (due.length === 0) return null;
       const clients = due.map(entryFor);
       begin("repair", clients, async () => {

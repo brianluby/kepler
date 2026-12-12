@@ -182,9 +182,12 @@ export function cameraPosition(c: CameraState): [number, number, number] {
 
 /**
  * How far the picture is shifted sideways, in pixels: a body in view moves left of the side list
- * (or the reading panel) on the right; the whole system moves a little right of the legend.
+ * (or the reading panel) on the right; the whole system moves a little right of the legend. Under
+ * first run's welcome the system moves right of the welcome's text column, by half the room the
+ * home view already leaves on the left (`usableShare`), so it sits centred in what is left.
  */
-export function viewShift(focused: boolean, width: number, panel: number): number {
+export function viewShift(focused: boolean, width: number, panel: number, welcome = false): number {
+  if (welcome && !focused) return width > 1100 ? -260 : width > 760 ? -220 : 0;
   if (focused) return width > 760 ? panel / 2 : 0;
   return width > 1100 ? -30 : 0;
 }

@@ -239,7 +239,9 @@ for (const webgl of [true, false]) {
       if (/aria-hidden/i.test(m.text())) blocked.push(`${m.type()}: ${m.text()}`);
     });
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { level: 1, name: "Connect to Claude" })).toBeVisible({
+    await expect(
+      dialog.getByRole("heading", { level: 1, name: "Connect your agents" }),
+    ).toBeVisible({
       timeout: 20_000,
     });
     const log: string[] = [];
@@ -252,9 +254,9 @@ for (const webgl of [true, false]) {
       expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("H1");
       await run?.shot(`a11y-first-run-${webgl ? "" : "flat-"}${log.length}`);
     };
-    await oneH1("Connect to Claude");
+    await oneH1("Connect your agents");
     // Import shows only with Claude Code on this PC, so it may be left out.
-    let prev = "Connect to Claude";
+    let prev = "Connect your agents";
     while (prev !== "You're set up") {
       await dialog
         .getByRole("button", { name: /^(Skip|Next|Not now)$/ })

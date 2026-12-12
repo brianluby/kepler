@@ -1,7 +1,7 @@
-/* The Settings pages. Everything here is the app talking, so it is all sans; paths, diffs
-   and commands are mono because they are text to copy exactly. Each section is its own page:
-   a title and one line of what it is for, then its settings in framed groups, one setting per
-   row with its control on the right, like a form you can scan down. */
+/* The Settings pages. Everything here is the app talking, so it is all sans. Each section is its
+   own page: a title and one line of what it is for, then its settings in framed groups. Every
+   setting is a row of the same shape: a small icon tile, a title, one plain line, and one control
+   on the right. Rarely used options sit in a quiet "More options" row that opens in place. */
 .section {
   padding: 4px 0 0;
 }
@@ -145,13 +145,6 @@
   line-height: 1.5;
 }
 
-.label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-}
-
 .check {
   width: 15px;
   height: 15px;
@@ -169,133 +162,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 24px;
-}
-
-/* ---- Facts: counts and states, label on the left ---- */
-
-/* Counts side by side in one frame, each with its name under it. */
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
-  font-size: 13px;
-}
-
-.facts div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 4px;
-  padding: 14px 16px;
-  box-shadow: -1px 0 0 var(--divider);
-}
-
-.facts dt {
-  color: var(--text-secondary);
-  font-size: 12.5px;
-}
-
-.facts dd {
-  margin: 0;
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-/* ---- Connection state ---- */
-
-.state {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 4px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.state::before {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-  content: "";
-}
-
-.state[data-state="connected"]::before {
-  background: var(--success);
-}
-
-.state[data-state="out_of_date"]::before {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--text);
-}
-
-/* ---- The plan: what connecting would change ---- */
-
-.plan {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 16px;
-}
-
-.change {
-  margin: 0;
-}
-
-.changeLabel {
-  margin: 0 0 2px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.changePath {
-  margin: 0 0 6px;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.diff {
-  max-height: 260px;
-  margin: 0;
-  padding: 10px 12px;
-  overflow: auto;
-  border-radius: var(--radius-button);
-  background: var(--raised);
-  box-shadow: var(--ring-hairline);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.6;
-  white-space: pre;
-}
-
-.line {
-  display: block;
-}
-
-.line[data-sign="+"] {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.line[data-sign="-"] {
-  text-decoration: line-through;
-  text-decoration-color: var(--muted);
-}
-
 /* Something to know before confirming. A full hairline frame, not a side bar. */
 .notice {
   max-width: 62ch;
@@ -307,29 +173,7 @@
   line-height: 1.5;
 }
 
-.notices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 /* ---- Text to copy ---- */
-
-.code {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-button);
-  background: var(--raised);
-  box-shadow: var(--ring-hairline);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 
 .quote {
   max-width: 62ch;
@@ -342,27 +186,30 @@
   line-height: 1.6;
 }
 
-.path {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
-}
+/* ---- Lists: backups, ignored folders, recent calls. A list is a group of rows too. ---- */
 
-.rowHelp.path {
-  font-size: 12px;
-}
-
-/* ---- Lists: ignored folders, backups, outbound calls ---- */
-
-.list {
+/* The same rows, inside a frame that is already drawn (under More options). */
+.listInside {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.listInside li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--divider);
+  font-size: 13px;
+}
+
 .list {
+  margin: 0;
+  padding: 0;
   overflow: hidden;
+  list-style: none;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
   background: var(--sheet);
@@ -371,20 +218,15 @@
 .list li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-  padding: 6px 8px 6px 16px;
+  gap: 14px;
+  min-height: 60px;
+  padding: 12px 16px;
   border-top: 1px solid var(--divider);
   font-size: 13px;
 }
 
 .list li:first-child {
   border-top: 0;
-}
-
-.list .path {
-  min-width: 0;
 }
 
 .when {
@@ -419,22 +261,6 @@
   font-size: 13px;
 }
 
-.sources {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 62ch;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.sources strong {
-  font-weight: 500;
-}
-
 /* The title of a group further down the page. */
 .subheading {
   margin: 32px 0 10px;
@@ -462,61 +288,14 @@
   border-radius: 2px;
 }
 
-.fonts {
-  margin-bottom: 14px;
-}
-
 /* Starts a new part of a section. */
 .block {
   margin-top: 16px;
 }
 
-/* ---- The Claude apps, one row each, under one Connect to Claude ---- */
+/* ---- Rows: an icon tile, a setting's name and one line of help, and its control on the right ---- */
 
-.clients {
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 4px;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
-}
-
-.client {
-  display: grid;
-  grid-template-columns: minmax(120px, 160px) 1fr auto;
-  align-items: center;
-  column-gap: 12px;
-  min-height: 48px;
-  padding: 8px 10px 8px 16px;
-  border-top: 1px solid var(--divider);
-}
-
-.client:first-child {
-  border-top: 0;
-}
-
-.clientName {
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.client .state {
-  margin: 0;
-  font-weight: 400;
-  color: var(--text-secondary);
-}
-
-.client .state[data-state="connected"] {
-  color: var(--text);
-}
-
-/* ---- Rows: a setting's name and one line of help on the left, its control on the right ---- */
-
-/* A group of settings in one frame, a quiet line between rows. */
+/* A group of settings in one frame, a quiet line between rows. Groups sit a clear gap apart. */
 .rows {
   margin: 0;
   overflow: hidden;
@@ -525,12 +304,17 @@
   background: var(--sheet);
 }
 
+.rows + .rows,
+.moreGroup {
+  margin-top: 20px;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 24px;
-  min-height: 60px;
+  gap: 10px 14px;
+  min-height: 64px;
   padding: 14px 16px;
   border-top: 1px solid var(--divider);
 }
@@ -543,28 +327,43 @@
   flex: none;
 }
 
+/* The small tile every row starts with: what the setting is about, never the only word for it. */
+.tile {
+  display: grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: var(--radius-row);
+  background: var(--raised);
+  color: var(--tertiary);
+}
+
+/* A row whose idea has no fitting glyph: the tile's room stays, so the rows still line up. */
+.tile[data-empty] {
+  background: transparent;
+}
+
 .rowText {
   flex: 1 1 240px;
   min-width: 0;
 }
 
 .rowLabel {
+  display: block;
   margin: 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 
 .rowHelp {
-  margin: 3px 0 0;
+  display: block;
+  margin: 2px 0 0;
   color: var(--text-secondary);
   font-size: 12.5px;
   line-height: 1.45;
-}
-
-/* Settings → Updates: the usage count's row, under the update button and its answer. */
-.usageCount {
-  margin-top: 20px;
+  overflow-wrap: anywhere;
 }
 
 .rowValue {
@@ -572,7 +371,79 @@
   font-size: 13px;
 }
 
-/* ---- Connect to Claude: the lines under each client, the disclosure, the busy buttons ---- */
+/* A count on the right of its row. */
+.rowNumber {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- More options: a quiet row that opens in place (height from 0fr to 1fr, so nothing jumps) ---- */
+
+.moreToggle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.moreToggle:hover {
+  background: var(--raised);
+}
+
+.moreToggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.moreChevron {
+  display: grid;
+  flex: none;
+  color: var(--tertiary);
+  transition: transform var(--dur) var(--ease);
+}
+
+.moreToggle[aria-expanded="true"] .moreChevron {
+  transform: rotate(90deg);
+}
+
+.more {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--glide) var(--ease);
+}
+
+.more[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.more > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.quoteRow {
+  padding: 14px 16px;
+}
+
+/* The first row inside is set off from the toggle by the same line as every other row. */
+.more .row:first-child,
+.more .quoteRow {
+  border-top: 1px solid var(--divider);
+}
+
+/* ---- Connect to Claude: the section's focus holder, the disclosure, the busy buttons ---- */
 
 /* Holds focus only when nothing else in the section can (a control that took it went away), and
    then shows the ring like anything else Kepler moves focus to. A click on plain text inside the
@@ -587,130 +458,12 @@
   outline: none;
 }
 
-/* Each client's progress or result, under its row, with at most one thing to do per line. Kept
-   in the DOM when empty so it is a live region before the first line arrives. */
-.clientNotes {
-  display: flex;
-  grid-column: 1 / -1;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.clientNotes:not(:empty) {
-  padding: 2px 0 6px;
-}
-
-.note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.block > .note + .note {
-  margin-top: 8px;
-}
-
-.noteText {
-  flex: 1 1 280px;
-  max-width: 62ch;
-  margin: 0;
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 /* A line that holds focus when the control that had it went away (useKeepFocus): only Kepler moves
    focus there, never Tab, so it always shows the ring. */
 .holder:focus {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 2px;
-}
-
-/* A result line takes focus only from Kepler (after a run or a Disconnect, never by Tab): it always
-   shows the ring, even after a click, so the person sees where focus went. */
-.noteText:focus {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-/* Still going: quieter than a result. A failure reads by its words, not a colour. */
-.note[data-tone="progress"] .noteText {
-  color: var(--text-secondary);
-}
-
-.notePath {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.noteActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* A page to open in the browser, dressed as a button among buttons. */
-.linkButton {
-  text-decoration: none;
-}
-
-.linkButton:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-/* "See what changes": quiet text under the button, not a second button (CF-31). */
-.disclosure {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 3px;
-  background: none;
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease);
-}
-
-.disclosure:hover {
-  color: var(--text);
-}
-
-.disclosure:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.disclosure[aria-expanded="true"] svg {
-  transform: rotate(90deg);
-}
-
-.plan[hidden] {
-  display: none;
-}
-
-.planClient {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.planClientName {
-  margin: 0;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
 }
 
 /* Busy: aria-disabled keeps the button focusable (focus stays put); it looks and acts disabled. */
@@ -730,86 +483,16 @@
   background: var(--raised);
 }
 
-/* The Claude Desktop paragraph, shown only on request. */
-.instructionsText {
-  margin-top: 12px;
-}
-
-.instructionsText[hidden] {
-  display: none;
-}
-
-/* Import history (2026-12-11): one framed panel of label and value rows, an action beside the
-   value it changes, the summaries' state as the footer. */
-.panel {
-  margin-top: 20px;
-  border-radius: var(--radius-card);
-  box-shadow: var(--ring-hairline);
-  overflow: hidden;
-}
-
-.panelList {
-  margin: 0;
-}
-
-.panelRow {
-  display: grid;
-  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  min-height: 52px;
-  padding: 8px 12px 8px 18px;
-}
-
-.panelRow + .panelRow {
-  border-top: 1px solid var(--divider);
-}
-
-.panelRow dt {
-  color: var(--text-secondary);
-  font-size: 13.5px;
-}
-
-.panelRow dd {
-  margin: 0;
-  color: var(--text);
-  font-size: 14px;
-}
-
-.panelNumber {
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-variant-numeric: tabular-nums;
-}
-
-.panelFoot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
-  padding: 10px 12px 10px 18px;
-  border-top: 1px solid var(--divider);
-  background: var(--panel);
-}
-
-.panelFoot p {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13.5px;
-}
-
 /* Done: a filled dot beside the words that say so, never colour alone. */
 .doneDot {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 4px;
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--success);
+  background: var(--accent);
 }
 
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
@@ -825,22 +508,9 @@
     outline-offset: -2px;
   }
 
-  .diff:not(:focus-visible),
   .notice:not(:focus-visible),
-  .code:not(:focus-visible),
-  .quote:not(:focus-visible),
-  .panel:not(:focus-visible) {
+  .quote:not(:focus-visible) {
     outline: 1px solid ButtonText;
-  }
-
-  .state::before {
-    background: CanvasText;
-  }
-
-  .state[data-state="out_of_date"]::before {
-    box-sizing: border-box;
-    border: 1.5px solid CanvasText;
-    background: Canvas;
   }
 
   .option input:checked:focus-visible + span {

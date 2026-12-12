@@ -1,10 +1,15 @@
 import { useState } from "react";
 import controls from "../../components/controls.module.css";
-import { ErrorText, Section } from "./Section";
+import { DataFolderIcon } from "../../components/icons";
+import { ErrorText, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
+import { DATA_FOLDER_COPY } from "./settings-copy";
 import { openFolderOrSay, useAppInfo } from "./useAppInfo";
 
-/** Where Kepler keeps everything: the database, transcript copies, documents, backups and logs. */
+/**
+ * Where Kepler keeps everything. The page says so in a sentence and offers to open the folder: the
+ * location itself is Kepler's own, not something to read, so it is never printed.
+ */
 export function DataFolderSection() {
   const info = useAppInfo();
   const [error, setError] = useState<unknown>(null);
@@ -12,16 +17,13 @@ export function DataFolderSection() {
 
   return (
     <Section id="data-folder">
-      <p className={styles.lead}>
-        Everything Kepler knows lives in this folder on this PC: the database, transcript copies,
-        project documents, backups and logs.
-      </p>
-      <div className={styles.rows}>
-        <div className={styles.row}>
-          <div className={styles.rowText}>
-            <p className={styles.rowLabel}>Location</p>
-            <p className={`${styles.rowHelp} ${styles.path}`}>{dir ?? "…"}</p>
-          </div>
+      <p className={styles.lead}>{DATA_FOLDER_COPY.lead}</p>
+      <Rows>
+        <SettingRow
+          icon={<DataFolderIcon />}
+          title={DATA_FOLDER_COPY.title}
+          help={DATA_FOLDER_COPY.help}
+        >
           <button
             type="button"
             className={controls.secondary}
@@ -31,10 +33,10 @@ export function DataFolderSection() {
               if (dir) openFolderOrSay(dir, setError);
             }}
           >
-            Open in Explorer
+            {DATA_FOLDER_COPY.open}
           </button>
-        </div>
-      </div>
+        </SettingRow>
+      </Rows>
       <ErrorText error={error} />
     </Section>
   );

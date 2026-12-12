@@ -153,7 +153,7 @@ describe("the chip's connection message comes from the store (CF-15)", () => {
       chipMessage(idle, snap({ status: status(desktop({ state: "not_connected" })) })),
     ).toEqual({
       text: "Claude isn't connected",
-      target: "claude",
+      target: "agents",
     });
     expect(
       chipMessage(idle, snap({ status: status(code({ state: "not_connected" })) }))?.text,
@@ -177,7 +177,7 @@ describe("the chip's connection message comes from the store (CF-15)", () => {
   it("Codex: out of date shows, not connected doesn't (it has its own button)", () => {
     expect(
       chipMessage(idle, snap({ status: status(codex({ present: true, state: "out_of_date" })) })),
-    ).toEqual({ text: "Codex needs reconnecting", target: "claude" });
+    ).toEqual({ text: "Codex needs reconnecting", target: "agents" });
     expect(
       chipMessage(idle, snap({ status: status(codex({ present: true, state: "not_connected" })) })),
     ).toBeNull();
@@ -186,12 +186,12 @@ describe("the chip's connection message comes from the store (CF-15)", () => {
   it("says what is going: the repair, then a run", () => {
     expect(chipMessage(idle, snap({ repairing: true }))).toEqual({
       text: "Updating Kepler's connection…",
-      target: "claude",
+      target: "agents",
       busy: true,
     });
     expect(chipMessage(idle, snap({ run: RUN, busy: true }))).toEqual({
       text: "Connecting to Claude…",
-      target: "claude",
+      target: "agents",
       busy: true,
     });
   });
@@ -279,7 +279,7 @@ describe("Activity's Connect is the one tap, and shows its progress (CF-16)", ()
     expect(called("connectAll")[0]?.params).toEqual({});
     expect(shown()).toMatchObject({
       sheet: "settings",
-      sheetTarget: "claude",
+      sheetTarget: "agents",
       activityOpen: false,
     });
   });
@@ -302,7 +302,7 @@ describe("Activity's Connect is the one tap, and shows its progress (CF-16)", ()
     await user.click(screen.getByRole("button", { name: "Reconnect" }));
     await waitFor(() => expect(called("connectAll")).toHaveLength(1));
     expect(called("connectAll")[0]?.params).toEqual({ clients: ["codex"] });
-    expect(shown()).toMatchObject({ sheet: "settings", sheetTarget: "claude" });
+    expect(shown()).toMatchObject({ sheet: "settings", sheetTarget: "agents" });
   });
 
   it("shows a run going as it goes, with no second Connect", async () => {
@@ -344,7 +344,7 @@ describe("Claude Code's folder without its program (fix round 1)", () => {
   it("the chip says Kepler can't find Claude Code, and nothing implies Desktop is disconnected", () => {
     expect(chipMessage(idle, snap({ status: unfound() }))).toEqual({
       text: "Kepler can't find Claude Code",
-      target: "claude",
+      target: "agents",
     });
     expect(chipMessage(idle, snap({ status: unfound() }))?.text).not.toMatch(/isn't connected/);
   });
@@ -375,7 +375,7 @@ describe("Claude Code's folder without its program (fix round 1)", () => {
     expect(called("connectAll")).toHaveLength(0);
     expect(shown()).toMatchObject({
       sheet: "settings",
-      sheetTarget: "claude",
+      sheetTarget: "agents",
       activityOpen: false,
     });
   });
@@ -386,14 +386,14 @@ describe("Claude Code's folder without its program (fix round 1)", () => {
     getConnectStore().start();
     await waitFor(() => expect(getConnectStore().getSnapshot().status).not.toBeNull());
     const dispatch = vi.fn();
-    const found = COMMANDS.find((c) => c.id === "connect-claude");
+    const found = COMMANDS.find((c) => c.id === "connect-agents");
     found?.run(dispatch, { call: vi.fn() });
     await act(async () => {});
     expect(called("connectAll")).toHaveLength(0);
     expect(dispatch).toHaveBeenCalledWith({
       type: "openSheet",
       sheet: "settings",
-      target: "claude",
+      target: "agents",
     });
   });
 
@@ -402,14 +402,14 @@ describe("Claude Code's folder without its program (fix round 1)", () => {
   });
 });
 
-describe("Ctrl+K's Connect to Claude (CF-40)", () => {
+describe("Ctrl+K's Connect your agents (CF-40)", () => {
   const command = () => {
-    const found = COMMANDS.find((c) => c.id === "connect-claude");
-    if (!found) throw new Error("no connect-claude command");
+    const found = COMMANDS.find((c) => c.id === "connect-agents");
+    if (!found) throw new Error("no connect-agents command");
     return found;
   };
 
-  it("runs the one tap and opens Settings → Claude", async () => {
+  it("connects every installed agent that isn't connected and opens Settings → Connected agents", async () => {
     host.handlers.connectionStatus = () => status(code({ state: "not_connected" }));
     const { getConnectStore } = await import("../src/renderer/src/data/connect");
     getConnectStore().start();
@@ -417,11 +417,12 @@ describe("Ctrl+K's Connect to Claude (CF-40)", () => {
     const dispatch = vi.fn();
     command().run(dispatch, { call: vi.fn() });
     await waitFor(() => expect(called("connectAll")).toHaveLength(1));
-    expect(called("connectAll")[0]?.params).toEqual({});
+    // Settings' "Connect all installed": the agents on this PC that aren't connected, by name.
+    expect(called("connectAll")[0]?.params).toEqual({ clients: ["claude-code"] });
     expect(dispatch).toHaveBeenCalledWith({
       type: "openSheet",
       sheet: "settings",
-      target: "claude",
+      target: "agents",
     });
   });
 
@@ -436,7 +437,7 @@ describe("Ctrl+K's Connect to Claude (CF-40)", () => {
     expect(dispatch).toHaveBeenCalledWith({
       type: "openSheet",
       sheet: "settings",
-      target: "claude",
+      target: "agents",
     });
   });
 
@@ -459,7 +460,7 @@ describe("Ctrl+K's Connect to Claude (CF-40)", () => {
     expect(dispatch).toHaveBeenCalledWith({
       type: "openSheet",
       sheet: "settings",
-      target: "claude",
+      target: "agents",
     });
   });
 
@@ -474,7 +475,7 @@ describe("Ctrl+K's Connect to Claude (CF-40)", () => {
     expect(dispatch).toHaveBeenCalledWith({
       type: "openSheet",
       sheet: "settings",
-      target: "claude",
+      target: "agents",
     });
   });
 });

@@ -1,4 +1,4 @@
-// `kepler connect claude-code|claude-desktop|codex` and `kepler disconnect …`.
+// `kepler connect claude-code|claude-desktop|codex|cursor|copilot|gemini-cli|antigravity|zed` and `kepler disconnect …`.
 // Shows the exact change, asks y/N, backs up, then writes. Nothing is written on "n".
 import { existsSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -14,6 +14,8 @@ import { setMetaIfMissing } from "../db/meta.js";
 import { openStore, writeTx } from "../db/open.js";
 import { migrateLegacyDataDir } from "../db/previous-name.js";
 import { appExecutableBeside, homeDir, posixQuote } from "../platform.js";
+import { CONFIG_AGENTS, CONNECT_CLIENTS, type ConnectClient } from "../types.js";
+import { CONFIG_AGENT_SPECS, isConfigAgent } from "./agents.js";
 import { applyChanges, type Change, manualMcpCommand, manualPluginCommands } from "./apply.js";
 import { installedPluginFiles, pluginFiles, pluginMarketplaceDir } from "./claude-plugin.js";
 import { codexConfigPath } from "./codex.js";
@@ -61,11 +63,10 @@ export interface ConnectDeps {
   where?: () => string[];
 }
 
-export const CONNECT_USAGE =
-  "Usage: kepler connect|disconnect <claude-code | claude-desktop | codex> [--yes] [--config <path>] [--data-dir <path>] [--app-root <path>]\n";
+export const CONNECT_USAGE = `Usage: kepler connect|disconnect <${CONNECT_CLIENTS.join(" | ")}> [--yes] [--config <path>] [--data-dir <path>] [--app-root <path>]\n`;
 
 interface Args {
-  target: "claude-code" | "claude-desktop" | "codex";
+  target: ConnectClient;
   yes: boolean;
   config?: string;
   dataDir?: string;
@@ -87,11 +88,11 @@ function parseArgs(argv: string[]): Args | string {
       const value = argv[++i];
       if (!value) return `${arg} needs a value.`;
       args[key] = value;
-    } else if (arg === "claude-code" || arg === "claude-desktop" || arg === "codex")
-      args.target = arg;
+    } else if ((CONNECT_CLIENTS as readonly string[]).includes(arg))
+      args.target = arg as ConnectClient;
     else return `Unknown argument "${arg}".`;
   }
-  if (!args.target) return "Say which client: claude-code, claude-desktop or codex.";
+  if (!args.target) return `Say which client: ${CONNECT_CLIENTS.join(", ")}.`;
   return args as Args;
 }
 
@@ -237,11 +238,13 @@ export async function runConnectCommand(
     return 1;
   }
 
-  const clientName = {
-    "claude-code": "Claude Code",
-    "claude-desktop": "Claude Desktop",
-    codex: "Codex",
-  }[parsed.target];
+  const clientName = isConfigAgent(parsed.target)
+    ? CONFIG_AGENT_SPECS[parsed.target].name
+    : {
+        "claude-code": "Claude Code",
+        "claude-desktop": "Claude Desktop",
+        codex: "Codex",
+      }[parsed.target];
   if (changes.length === 0) {
     out(
       mode === "connect"
@@ -329,6 +332,7 @@ export async function runConnectCommand(
       ...pluginFiles(pluginMarketplaceDir(dataDir)),
       ...installedPluginFiles(claudeDir),
       codexConfigPath(env, home),
+      ...CONFIG_AGENTS.map((agent) => CONFIG_AGENT_SPECS[agent].configPath(env)),
       ...desktopConfigCandidates(env, home, platform)
         .filter((c) => c.exists)
         .map((c) => c.path),
@@ -339,11 +343,15 @@ export async function runConnectCommand(
       out(`Removed ${removed.length} older cop${removed.length === 1 ? "y" : "ies"}.\n`);
   }
   out(
-    parsed.target === "claude-desktop"
-      ? "Restart Claude Desktop for the change to take effect.\n"
-      : parsed.target === "codex"
-        ? "New Codex sessions use the change. Restart the Codex app if it is open.\n"
-        : "New Claude Code sessions use the change. Sessions that are already open keep the old one.\n",
+    isConfigAgent(parsed.target)
+      ? CONFIG_AGENT_SPECS[parsed.target].next === "new_session"
+        ? `New ${clientName} sessions use the change.\n`
+        : `Restart ${clientName} if it is open, so it picks up the change.\n`
+      : parsed.target === "claude-desktop"
+        ? "Restart Claude Desktop for the change to take effect.\n"
+        : parsed.target === "codex"
+          ? "New Codex sessions use the change. Restart the Codex app if it is open.\n"
+          : "New Claude Code sessions use the change. Sessions that are already open keep the old one.\n",
   );
   if (mode === "connect" && frozen && parsed.target === "claude-code") {
     // From the checkout `kepler import` would use the dev data folder, so name the copy's own command.

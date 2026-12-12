@@ -40,6 +40,15 @@ describe("platform words", () => {
     const copy = await import("../src/renderer/src/data/connect-copy");
     expect(copy.ACTION_LABELS.locate_claude).toBe("Locate claude…");
     expect(copy.SECTION_TEXT.codeMissing).toContain("this Mac");
-    expect(copy.SECTION_TEXT.codeMissing).toContain(".local/bin");
+    expect(copy.SECTION_TEXT.notHere).toBe("Not on this Mac.");
+  });
+
+  it("first-run and Settings copy say Mac words on a Mac", async () => {
+    vi.stubGlobal("window", { kepler: { platform: "darwin" } });
+    const firstRun = await import("../src/renderer/src/first-run/first-run-copy");
+    expect(firstRun.WELCOME_COPY.sub).toBe("Everything stays on this Mac.");
+    expect(firstRun.SUMMARIES_COPY.locate).toBe("Locate claude…");
+    const settings = await import("../src/renderer/src/sheets/settings/settings-copy");
+    expect(settings.SUMMARIES_COPY.locateButton).toBe("Locate claude…");
   });
 });
