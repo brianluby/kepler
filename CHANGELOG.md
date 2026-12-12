@@ -8,20 +8,15 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
-### Fixed
-
-- **On a Mac, Kepler finds Zed, VS Code and Antigravity.** It now looks for Zed's settings in
-  `~/.config/zed` and for VS Code and Antigravity in Application Support, where a Mac keeps them,
-  instead of in Windows folders. Connecting Zed on a Mac writes to the settings file Zed reads.
-
 ## 0.1.0-beta.2.3 (2026-12-12)
 
 ### New
 
 - **Connect Cursor, GitHub Copilot, Gemini CLI, Antigravity and Zed.** Kepler's memory now works
-  in five more coding agents. Settings → Connected agents lists each agent on your PC with Connect,
-  Reconnect or Disconnect, and Connect all connects every one at once. Kepler keeps your other
-  servers and comments in their settings files and backs each file up first.
+  in five more coding agents, on Windows and on a Mac. Settings → Connected agents lists each agent
+  on your PC with Connect, Reconnect or Disconnect, and Connect all connects every one at once.
+  Kepler keeps your other servers and comments in their settings files and backs each file up
+  first.
 - **A guided first run.** Kepler opens with a short welcome over your space, then connects your AI
   apps, turns on summaries and the search model, and tells you where things stand. Nothing on these
   screens shows code, file paths or settings files.
@@ -56,12 +51,6 @@ those headings into coloured tags. A tag with no section here makes no release.
   its history and still opens from the list. A pinned memory is never hidden; it shows which memory
   replaced it. If the newer memory is archived or the link is removed, the old one comes back.
   Claude can still ask for replaced memories when it needs them (`include_superseded`).
-
-### Known issues
-
-- **On a Mac, Zed is not found, and Copilot and Antigravity skip their app checks.** The new agents
-  look in Windows folders for these. Cursor, Gemini CLI and the Copilot and Antigravity settings
-  files work as on Windows.
 
 ## 0.1.0-beta.2.2 (2026-12-11)
 
