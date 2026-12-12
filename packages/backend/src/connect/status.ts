@@ -3,6 +3,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { claudeHome, claudeJsonFile, desktopConfigCandidates } from "../claude-paths.js";
 import { hookScriptOf } from "../platform.js";
+import type { ConfigAgent } from "../types.js";
+import { readAgentEntry } from "./agents.js";
 import { isPlainObject, type JsonObject, readJsonObject } from "./apply.js";
 import { isKeplerHookCommand, readKeplerMcpEntry } from "./claude-code.js";
 import { readInstalledPlugin } from "./claude-plugin.js";
@@ -141,6 +143,18 @@ export function claudeDesktopState(
   const servers = config && isPlainObject(config.mcpServers) ? config.mcpServers : {};
   if (!isPlainObject(servers.kepler)) return "not_connected";
   return combine([scriptOfMcp(servers.kepler) ?? ""], join(dataDir, "app"), installedKeplerJs);
+}
+
+/** A config agent (Cursor, Copilot, Gemini CLI, Antigravity, Zed): its `kepler` entry runs a current kepler.js. */
+export function agentState(
+  agent: ConfigAgent,
+  dataDir: string,
+  env: Env = process.env,
+  installedKeplerJs?: string,
+): ConnectionState {
+  const entry = readAgentEntry(agent, env);
+  if (!entry) return "not_connected";
+  return combine([scriptOfMcp(entry) ?? ""], join(dataDir, "app"), installedKeplerJs);
 }
 
 /**

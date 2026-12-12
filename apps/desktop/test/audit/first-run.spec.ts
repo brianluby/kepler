@@ -1,6 +1,5 @@
-// Matrix E: first-run setup in its four steps (Connect to Claude, Search by meaning, Import your
-// Claude Code history when Claude Code is here, You're set up), walked for every branch the
-// sandbox can make. Each step's accessibility tree (what a person and a screen reader get, with
+// Matrix E: first-run setup in its four steps (the welcome, Connect your AI apps, Make it smarter,
+// You're all set), walked for every branch the sandbox can make. Each step's accessibility tree (what a person and a screen reader get, with
 // each button's state) goes to <shots>/first-run-<branch>.txt with a screenshot beside it. The run
 // fails on errors in the console, the main process or the host, on a step that comes back, and
 // on the fake's own error text reaching the window; the rest is there to be read.
@@ -21,7 +20,7 @@ interface Branch {
   name: string;
   claude: ClaudeMode;
   options?: LaunchOptions;
-  /** Tap Connect to Claude (or Reconnect) on the Connect step. */
+  /** Tap Connect all N (or the one agent's Connect) on the Connect step. */
   connect?: boolean;
   /** Then tap Connect Codex. */
   codex?: boolean;
@@ -162,7 +161,9 @@ for (const branch of BRANCHES) {
     }
     run = await launch({ firstRun: true, claude: branch.claude, box, ...branch.options });
     const r = run;
-    const dialog = r.page.getByRole("dialog");
+    // The welcome and the card are each a dialog; "What does connecting change?" opens another
+    // inside the card, so the walk reads the first.
+    const dialog = r.page.getByRole("dialog").first();
     await expect(dialog).toBeVisible();
     const log: string[] = [];
     const seen = new Set<string>();
@@ -185,23 +186,29 @@ for (const branch of BRANCHES) {
       if (seen.has(title)) throw new Error(`Stuck on "${title}"`);
       seen.add(title);
       // Let the step's checks answer: on Connect, the status read and the sign-in check (8 s).
-      if (title === "Connect to Claude") {
-        await expect(dialog.getByText("Checking your Claude apps…"))
+      if (title === "Connect your AI apps") {
+        await expect(dialog.getByText("Checking your agents…"))
           .toHaveCount(0, { timeout: 20_000 })
           .catch(() => {});
         await r.page.waitForTimeout(9_500);
       } else await r.page.waitForTimeout(1_800);
       await record(`=== ${title}`, `first-run-${branch.name}-${i + 1}`);
 
-      if (title === "Connect to Claude" && branch.connect) {
-        const connect = dialog.getByRole("button", { name: /^(Connect|Reconnect) to Claude$/ });
+      if (title === "Connect your AI apps" && branch.connect) {
+        const all = dialog.getByRole("button", { name: /^Connect all \d/ });
+        const connect = (await all.isVisible())
+          ? all
+          : dialog.getByRole("button", { name: /^Connect (Claude Code|Claude Desktop)$/ }).first();
         if (await connect.isVisible()) {
-          const see = dialog.getByRole("button", { name: "See what changes" });
+          const see = dialog.getByRole("button", { name: "What does connecting change?" });
           if (await see.isVisible()) {
             await see.click();
             await r.page.waitForTimeout(1_500);
-            await record("--- See what changes, open", `first-run-${branch.name}-${i + 1}-see`);
-            await see.click();
+            await record(
+              "--- What does connecting change?, open",
+              `first-run-${branch.name}-${i + 1}-see`,
+            );
+            await r.page.keyboard.press("Escape");
           }
           const started = Date.now();
           await connect.click();
@@ -210,13 +217,13 @@ for (const branch of BRANCHES) {
             await record("--- while the run goes", `first-run-${branch.name}-${i + 1}-running`);
           }
           const ended = await settled(dialog, branch.runLimit ?? 90_000);
-          if (!ended) stuck.push("Connect to Claude");
+          if (!ended) stuck.push("Connect your AI apps");
           await r.page.waitForTimeout(2_500);
           await record(
-            `--- after Connect to Claude (${ended ? "ended" : "STILL WAITING"} after ${Math.round((Date.now() - started) / 1000)} s)`,
+            `--- after Connect your AI apps (${ended ? "ended" : "STILL WAITING"} after ${Math.round((Date.now() - started) / 1000)} s)`,
             `first-run-${branch.name}-${i + 1}-connected`,
           );
-        } else log.push("--- no Connect to Claude button on this step");
+        } else log.push("--- no Connect button on this step");
         if (branch.codex) {
           const codex = dialog.getByRole("button", { name: /^(Connect|Reconnect) Codex$/ });
           if (await codex.isVisible()) {
@@ -232,7 +239,9 @@ for (const branch of BRANCHES) {
         }
       }
 
-      const forward = dialog.getByRole("button", { name: /^(Next|Skip|Not now|Done)$/ });
+      const forward = dialog.getByRole("button", {
+        name: /^(Get started|Next|I'll explore on my own)$/,
+      });
       await forward.first().click();
       await r.page.waitForTimeout(400);
     }
@@ -266,7 +275,7 @@ for (const branch of BRANCHES) {
       await r.shot(`first-run-${branch.name}-activity`);
       const open = activity.getByRole("button", { name: "Open Settings" });
       if (await open.isVisible()) {
-        // Kepler can't find Claude Code: its action opens Settings → Claude and runs nothing.
+        // Kepler can't find Claude Code: its action opens Settings → Connected agents and runs nothing.
         const before = readRuns();
         await open.click();
         await r.page.waitForTimeout(2_500);

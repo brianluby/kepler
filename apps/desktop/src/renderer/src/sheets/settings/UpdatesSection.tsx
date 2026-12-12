@@ -1,14 +1,17 @@
 import { useEffect, useId, useState } from "react";
 import { describeUpdate } from "../../../../shared/updates";
 import controls from "../../components/controls.module.css";
+import { PrivacyIcon, UpdateIcon } from "../../components/icons";
 import { useUpdates } from "../../updates/useUpdates";
-import { ErrorText, Section } from "./Section";
+import { ErrorText, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
+import { UPDATES_COPY } from "./settings-copy";
 
 /**
- * Updates: one button. Check for updates, or Restart to update once a version is ready. The line
- * under it answers the check in words (state is never colour alone), and only once there is
- * something to say. Below it, the opt-in anonymous usage count (main/usage-ping.ts).
+ * Updates: one row and one button. Check for updates, Download on a Mac once a version is found
+ * (it opens the release page), or Restart to update once a version is ready. The line under the
+ * title answers the check in words (state is never colour alone). Below it, the opt-in anonymous
+ * usage count (main/usage-ping.ts).
  */
 export function UpdatesSection() {
   const { snapshot, check, restart, download } = useUpdates();
@@ -18,50 +21,52 @@ export function UpdatesSection() {
 
   return (
     <Section id="updates">
-      {snapshot && status !== "unavailable" && (
-        <div className={styles.actions}>
-          {status === "available" ? (
-            <button
-              type="button"
-              className={controls.primary}
-              onClick={() => {
-                setError(null);
-                download().catch(setError);
-              }}
-            >
-              Download
-            </button>
-          ) : status === "ready" ? (
-            <button
-              type="button"
-              className={controls.primary}
-              onClick={() => {
-                setError(null);
-                restart().catch(setError);
-              }}
-            >
-              Restart to update
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={controls.secondary}
-              disabled={busy}
-              onClick={() => {
-                setError(null);
-                check().catch(setError);
-              }}
-            >
-              Check for updates
-            </button>
-          )}
-        </div>
-      )}
-      {snapshot && status !== "idle" && (
-        <p className={styles.result} role="status">
-          {describeUpdate(snapshot)}
-        </p>
-      )}
+      <Rows>
+        <SettingRow
+          icon={<UpdateIcon />}
+          title={UPDATES_COPY.title}
+          help={snapshot && status !== "idle" ? describeUpdate(snapshot) : UPDATES_COPY.idle}
+          helpProps={{ role: snapshot && status !== "idle" ? "status" : undefined }}
+        >
+          {snapshot &&
+            status !== "unavailable" &&
+            (status === "available" ? (
+              <button
+                type="button"
+                className={controls.primary}
+                onClick={() => {
+                  setError(null);
+                  download().catch(setError);
+                }}
+              >
+                Download
+              </button>
+            ) : status === "ready" ? (
+              <button
+                type="button"
+                className={controls.primary}
+                onClick={() => {
+                  setError(null);
+                  restart().catch(setError);
+                }}
+              >
+                Restart to update
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={controls.secondary}
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  check().catch(setError);
+                }}
+              >
+                Check for updates
+              </button>
+            ))}
+        </SettingRow>
+      </Rows>
       <ErrorText error={error} />
       <UsageCountRow />
     </Section>
@@ -105,17 +110,14 @@ function UsageCountRow() {
   return (
     <>
       {enabled !== null && (
-        <div className={`${styles.rows} ${styles.usageCount}`}>
-          <div className={styles.row}>
-            <div className={styles.rowText}>
-              <label className={styles.rowLabel} htmlFor={id}>
-                Share an anonymous daily usage count
-              </label>
-              <p id={`${id}-help`} className={styles.rowHelp}>
-                Once a day, sends only the app version and Windows/Mac, so we can count active
-                users. No ID, nothing about you.
-              </p>
-            </div>
+        <Rows>
+          <SettingRow
+            icon={<PrivacyIcon />}
+            title={UPDATES_COPY.usageTitle}
+            titleFor={id}
+            help={UPDATES_COPY.usageHelp}
+            helpProps={{ id: `${id}-help` }}
+          >
             <input
               id={id}
               type="checkbox"
@@ -125,8 +127,8 @@ function UsageCountRow() {
               disabled={saving}
               onChange={(event) => change(event.target.checked)}
             />
-          </div>
-        </div>
+          </SettingRow>
+        </Rows>
       )}
       <ErrorText error={error} />
     </>

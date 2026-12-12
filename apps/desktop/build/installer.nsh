@@ -6,10 +6,11 @@
 ;    from the install folder counts: one with a window is the Kepler window; the others mean a Claude
 ;    app (Claude Desktop, a Claude Code or Codex session) is using Kepler, or a summary is finishing.
 ; 2. Uninstalling first runs the app's own `kepler disconnect <client> --yes` for Claude Code, Claude
-;    Desktop and Codex, so none of them is left pointing at a deleted Kepler.exe. Silent and best
+;    Desktop, Codex, Cursor, GitHub Copilot, Gemini CLI, Antigravity and Zed, so none of them is left pointing at
+;    a deleted Kepler.exe. Silent and best
 ;    effort: a failure never blocks the uninstall. Not when the uninstall is part of an update.
-;    The disconnect honours KEPLER_CLAUDE_HOME, KEPLER_DESKTOP_CONFIG, KEPLER_CODEX_HOME, KEPLER_CLAUDE_BIN
-;    and KEPLER_DATA_DIR from the environment, like the app.
+;    The disconnect honours KEPLER_CLAUDE_HOME, KEPLER_DESKTOP_CONFIG, KEPLER_CODEX_HOME, KEPLER_CLAUDE_BIN,
+;    KEPLER_AGENTS_HOME and KEPLER_DATA_DIR from the environment, like the app.
 ; 3. The data folder (memories, projects, documents, backups) is kept, unless the person says yes
 ;    to "Also delete my memories?", which starts on No.
 ;
@@ -58,12 +59,22 @@
     ; best effort: its exit code is read and dropped.
     System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")i'
     ${If} ${FileExists} "$INSTDIR\resources\kepler\kepler.js"
-      DetailPrint "Disconnecting Kepler from Claude Code, Claude Desktop and Codex"
+      DetailPrint "Disconnecting Kepler from your coding agents"
       nsExec::Exec `"$INSTDIR\Kepler.exe" "$INSTDIR\resources\kepler\kepler.js" disconnect claude-code --yes$R9`
       Pop $R8
       nsExec::Exec `"$INSTDIR\Kepler.exe" "$INSTDIR\resources\kepler\kepler.js" disconnect claude-desktop --yes$R9`
       Pop $R8
       nsExec::Exec `"$INSTDIR\Kepler.exe" "$INSTDIR\resources\kepler\kepler.js" disconnect codex --yes$R9`
+      Pop $R8
+      nsExec::Exec `"$INSTDIR\Kepler.exe" "$INSTDIR\resources\kepler\kepler.js" disconnect cursor --yes$R9`
+      Pop $R8
+      nsExec::Exec `"$INSTDIR\Kepler.exe" "$INSTDIR\resources\kepler\kepler.js" disconnect copilot --yes$R9`
+      Pop $R8
+      nsExec::Exec `"$INSTDIR\Kepler.exe" "$INSTDIR\resources\kepler\kepler.js" disconnect gemini-cli --yes$R9`
+      Pop $R8
+      nsExec::Exec `"$INSTDIR\Kepler.exe" "$INSTDIR\resources\kepler\kepler.js" disconnect antigravity --yes$R9`
+      Pop $R8
+      nsExec::Exec `"$INSTDIR\Kepler.exe" "$INSTDIR\resources\kepler\kepler.js" disconnect zed --yes$R9`
       Pop $R8
     ${EndIf}
     System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "")i'

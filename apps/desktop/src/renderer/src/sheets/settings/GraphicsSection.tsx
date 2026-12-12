@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { GraphicsIcon } from "../../components/icons";
 import { quality, useQuality } from "../../space/quality-store";
 import { useAppState } from "../../state/app-state";
-import { ErrorText, Section } from "./Section";
+import { ErrorText, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
 
 /** The space's quality tiers (space spec §11). The space reads the setting; it is only stored here. */
@@ -55,16 +56,16 @@ export function GraphicsSection() {
   return (
     <Section id="graphics">
       <p className={styles.lead}>How the space is drawn on this PC.</p>
-      <div className={styles.rows}>
-        <div className={styles.row}>
-          <div className={styles.rowText}>
-            <p className={styles.rowLabel}>Quality</p>
-            <p className={styles.rowHelp}>
-              {webgl
-                ? current?.draws
-                : "3D isn't available on this PC, so Kepler shows the List instead of the space."}
-            </p>
-          </div>
+      <Rows>
+        <SettingRow
+          icon={<GraphicsIcon />}
+          title="Quality"
+          help={
+            webgl
+              ? current?.draws
+              : "3D isn't available on this PC, so Kepler shows the List instead of the space."
+          }
+        >
           <fieldset className={styles.segmented} aria-label="Graphics quality" disabled={!webgl}>
             {TIERS.map((t) => (
               <label key={t.value} className={styles.option}>
@@ -79,19 +80,15 @@ export function GraphicsSection() {
               </label>
             ))}
           </fieldset>
-        </div>
+        </SettingRow>
         {webgl && setting === "auto" && (
-          <div className={styles.row}>
-            <div className={styles.rowText}>
-              <p className={styles.rowLabel}>Drawing now</p>
-              <p className={styles.rowHelp}>The tier Auto picked for this PC.</p>
-            </div>
+          <SettingRow title="Drawing now" help="The tier Auto picked for this PC.">
             <span className={styles.rowValue} role="status">
               Auto is using {auto}.
             </span>
-          </div>
+          </SettingRow>
         )}
-      </div>
+      </Rows>
       <ErrorText error={error} />
     </Section>
   );

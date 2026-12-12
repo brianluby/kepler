@@ -1,11 +1,22 @@
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
+import { HistoryIcon, ImportIcon, SummarizedIcon, UpdateIcon } from "../../components/icons";
 import { useKeepFocus } from "../../components/keep-focus";
 import { useLongCall } from "../../data/mutations";
 import { useImportStatus, useRefreshSettings, useSummaryModel } from "../../data/queries";
-import { ErrorText, formatWhen, plural, ReadError, Result, Section } from "./Section";
+import {
+  ErrorText,
+  formatWhen,
+  plural,
+  ReadError,
+  Result,
+  Rows,
+  Section,
+  SettingRow,
+} from "./Section";
 import styles from "./settings.module.css";
+import { IMPORT_COPY, modelName } from "./settings-copy";
 
 /**
  * Claude Code's history: Kepler keeps a copy of every transcript (free, automatic); summarizing the
@@ -34,48 +45,47 @@ export function ImportSection() {
 
   return (
     <Section id="import" onFocus={keep.onFocus}>
-      <p className={styles.lead}>
-        Kepler keeps a copy of every Claude Code transcript. It looks for new ones when a session
-        ends, and at most every 15 minutes while background work runs. Scan now looks at once.
-      </p>
+      <p className={styles.lead}>{IMPORT_COPY.lead}</p>
       <ReadError what="the import status" queries={[status]} />
       {status.isPending && (
         <p className={`${styles.hint} ${styles.block}`} role="status">
           Checking…
         </p>
       )}
-      {/* One panel: the copy's state as label and value rows, Scan now beside the time it
-          changes, and the summaries' state as the footer. */}
-      <div className={styles.panel}>
-        <dl className={styles.panelList}>
-          <div className={styles.panelRow}>
-            <dt>Last checked</dt>
-            <dd>{s ? (s.lastSweepAt ? formatWhen(s.lastSweepAt) : "Not yet") : "…"}</dd>
-            <button
-              type="button"
-              className={controls.secondary}
-              disabled={scan.isPending}
-              onClick={() => scan.mutate({})}
-            >
-              {scan.isPending ? "Scanning…" : "Scan now"}
-            </button>
-          </div>
-          <div className={styles.panelRow}>
-            <dt>Sessions imported</dt>
-            <dd className={styles.panelNumber}>{s ? s.sessionsImported.toLocaleString() : "…"}</dd>
-          </div>
-          <div className={styles.panelRow}>
-            <dt>Summarized</dt>
-            <dd className={styles.panelNumber}>
-              {s ? s.sessionsSummarized.toLocaleString() : "…"}
-            </dd>
-          </div>
-        </dl>
+      {/* The copy's state as rows: Scan now beside the time it changes, the counts, and the
+          summaries' state as the last row. */}
+      <Rows>
+        <SettingRow
+          icon={<UpdateIcon />}
+          title="Last checked"
+          help={s ? (s.lastSweepAt ? formatWhen(s.lastSweepAt) : "Not yet") : "…"}
+        >
+          <button
+            type="button"
+            className={controls.secondary}
+            disabled={scan.isPending}
+            onClick={() => scan.mutate({})}
+          >
+            {scan.isPending ? "Scanning…" : "Scan now"}
+          </button>
+        </SettingRow>
+        <SettingRow icon={<ImportIcon />} title="Sessions imported" help={IMPORT_COPY.importedHelp}>
+          <span className={styles.rowNumber}>{s ? s.sessionsImported.toLocaleString() : "…"}</span>
+        </SettingRow>
+        <SettingRow icon={<SummarizedIcon />} title="Summarized" help={IMPORT_COPY.summarizedHelp}>
+          <span className={styles.rowNumber}>
+            {s ? s.sessionsSummarized.toLocaleString() : "…"}
+          </span>
+        </SettingRow>
         {s && s.backlog > 0 && (
-          <div className={styles.panelFoot}>
-            <p>
-              {`${plural(s.backlog, "finished session", "finished sessions")} from the last 30 days ${s.backlog === 1 ? "has" : "have"} no summary yet.`}
-            </p>
+          <SettingRow
+            icon={<HistoryIcon />}
+            title={IMPORT_COPY.backlogTitle}
+            help={IMPORT_COPY.backlog(
+              plural(s.backlog, "finished session", "finished sessions"),
+              s.backlog === 1,
+            )}
+          >
             <button
               type="button"
               className={controls.secondary}
@@ -84,17 +94,20 @@ export function ImportSection() {
             >
               {backlog.isPending ? "Queuing summaries…" : "Summarize older sessions"}
             </button>
-          </div>
+          </SettingRow>
         )}
         {s && s.backlog === 0 && !backlog.data && (
-          <div className={styles.panelFoot}>
-            <p>
-              <span className={styles.doneDot} aria-hidden="true" />
-              Every finished session from the last 30 days has a summary.
-            </p>
-          </div>
+          <SettingRow
+            icon={<HistoryIcon />}
+            title={IMPORT_COPY.backlogTitle}
+            help={
+              <>
+                <span className={styles.doneDot} aria-hidden="true" /> {IMPORT_COPY.allDone}
+              </>
+            }
+          />
         )}
-      </div>
+      </Rows>
       <Result>{scanned}</Result>
       <ErrorText
         error={scan.error}
@@ -120,7 +133,7 @@ export function ImportSection() {
           }}
         >
           <p>
-            {`Claude Code writes them one at a time in the background, on your Claude subscription${model.data ? ` with ${model.data.model}` : ""}. Older sessions are summarized when you open them.`}
+            {`Claude Code writes them one at a time in the background, on your Claude subscription${model.data ? ` with ${modelName(model.data.model)}` : ""}. Older sessions are summarized when you open them.`}
           </p>
         </ConfirmDialog>
       )}

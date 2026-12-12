@@ -129,6 +129,7 @@ describe("focus is always visible", () => {
     const ALLOWED = new Set([
       // Landing places the code focuses on open; the heading or the sheet says where you are.
       "first-run/FirstRun.module.css: .title:focus-visible",
+      "tour/Tour.module.css: .title:focus-visible",
       "sheets/SheetFrame.module.css: .sheet:focus-visible",
       "panel/ReadingPanel.module.css: .panel:focus",
       "sheets/settings/settings.module.css: .heading:focus:not(:focus-visible)",

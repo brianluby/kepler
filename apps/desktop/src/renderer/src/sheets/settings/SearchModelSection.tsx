@@ -1,29 +1,26 @@
-import { Fragment, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import controls from "../../components/controls.module.css";
+import { SearchIcon } from "../../components/icons";
 import { useKeepFocus } from "../../components/keep-focus";
 import { useHostMutation } from "../../data/mutations";
 import { useModelDownloadProgress, useModelStatus, useRefreshSettings } from "../../data/queries";
-import { ErrorText, Result, Section } from "./Section";
+import { ErrorText, Result, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
-
-const STATE = {
-  ok: "The model is downloaded.",
-  missing: "The model isn't downloaded",
-  corrupt: "The model on disk is damaged: a file is cut short or changed",
-} as const;
+import { SEARCH_MODEL_COPY } from "./settings-copy";
 
 const MB = 1024 * 1024;
 
 /** "40 MB of 120 MB", or a plain line before the first file reports its size. */
 function progressLine(loaded: number, total: number): string {
-  if (total <= 0) return "Starting the download…";
-  return `Downloading: ${Math.floor(loaded / MB)} MB of ${Math.ceil(total / MB)} MB.`;
+  if (total <= 0) return SEARCH_MODEL_COPY.starting;
+  return SEARCH_MODEL_COPY.progress(Math.floor(loaded / MB), Math.ceil(total / MB));
 }
 
 /**
  * The local model that finds memories by meaning. Without it search still finds words, and new
  * memories wait in the queue for their meaning-vectors. Downloading asks nothing more: the button
- * says what goes where, and the download is logged under "What leaves this PC".
+ * says what goes where, and the download is logged under "What leaves this PC". There is nothing
+ * to choose between: one model, downloaded or not, so no More options here.
  *
  * The download runs in the host, so leaving this page doesn't stop it: coming back shows how far
  * it is from the host's own count (G-18), with Cancel. Every failure is one sentence (G-20).
@@ -49,60 +46,48 @@ export function SearchModelSection({ bare = false }: { bare?: boolean }) {
     wasRunning.current = running;
   }, [running, refresh]);
 
+  // The one line under the title says what is going on; the one control beside it is what to do.
+  // Download, Cancel and the state line are keyed apart, so Download is never reused as Cancel
+  // under a second Enter.
+  let line: string | null = null;
+  if (running) {
+    line = `${progressLine(progress.data?.loaded ?? 0, progress.data?.total ?? 0)} ${SEARCH_MODEL_COPY.canLeave}`;
+  } else if (status.isPending && !health) {
+    line = SEARCH_MODEL_COPY.checking;
+  } else if (health) {
+    line = SEARCH_MODEL_COPY.state[health] + (health !== "ok" ? SEARCH_MODEL_COPY.size : "");
+  }
+
   return (
     <Section id="search-model" bare={bare} onFocus={keep.onFocus}>
-      <p className={styles.lead}>
-        Kepler finds memories by meaning with a small model that runs on this PC. Without it, search
-        only matches words, and new memories wait in Background work.
-      </p>
-      {status.isPending && !running && (
-        <p
-          ref={keep.holder}
-          className={`${styles.text} ${styles.block} ${styles.holder}`}
-          role="status"
-          tabIndex={-1}
+      <p className={styles.lead}>{SEARCH_MODEL_COPY.lead}</p>
+      <Rows>
+        <SettingRow
+          icon={<SearchIcon />}
+          title={SEARCH_MODEL_COPY.title}
+          help={line ?? ""}
+          helpProps={{
+            ref: keep.holder,
+            tabIndex: -1,
+            role: running || status.isPending ? "status" : undefined,
+            className: styles.holder,
+          }}
         >
-          Checking the model…
-        </p>
-      )}
-      {/* Keyed apart, so Download is never reused as Cancel under a second Enter. */}
-      {running ? (
-        <Fragment key="running">
-          <p
-            ref={keep.holder}
-            className={`${styles.text} ${styles.block} ${styles.holder}`}
-            role="status"
-            tabIndex={-1}
-          >
-            {progressLine(progress.data?.loaded ?? 0, progress.data?.total ?? 0)} You can leave this
-            page; it goes on.
-          </p>
-          <div className={styles.actions}>
+          {running ? (
             <button
+              key="running"
               type="button"
-              className={controls.button}
+              className={controls.secondary}
               disabled={cancel.isPending}
               onClick={() => cancel.mutate({})}
             >
               Cancel
             </button>
-          </div>
-        </Fragment>
-      ) : (
-        <Fragment key="idle">
-          {health && (
-            <p
-              ref={keep.holder}
-              className={`${styles.text} ${styles.block} ${styles.holder}`}
-              tabIndex={-1}
-            >
-              {STATE[health]}
-              {health !== "ok" && ". The download is about 130 MB, from Hugging Face."}
-            </p>
-          )}
-          {health && health !== "ok" && (
-            <div className={styles.actions}>
+          ) : (
+            health &&
+            health !== "ok" && (
               <button
+                key="idle"
                 type="button"
                 className={controls.primary}
                 onClick={() =>
@@ -118,14 +103,14 @@ export function SearchModelSection({ bare = false }: { bare?: boolean }) {
                     ? "Download again"
                     : "Download model"}
               </button>
-            </div>
+            )
           )}
-        </Fragment>
-      )}
-      {download.isSuccess && <Result>Downloaded. Waiting memories are being indexed now.</Result>}
+        </SettingRow>
+      </Rows>
+      {download.isSuccess && <Result>{SEARCH_MODEL_COPY.done}</Result>}
       <ErrorText
         error={running ? null : (download.error ?? status.error ?? cancel.error)}
-        stillRunning="The download is taking a while. It goes on in the background: check back here later."
+        stillRunning={SEARCH_MODEL_COPY.stillRunning}
       />
     </Section>
   );

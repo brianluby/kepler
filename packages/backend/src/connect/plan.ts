@@ -9,6 +9,8 @@ import {
   desktopConfigCandidates,
   findGitBash,
 } from "../claude-paths.js";
+import type { ConnectClient } from "../types.js";
+import { isConfigAgent, planAgent, planAgentDisconnect } from "./agents.js";
 import { type Change, idsOf, isPlainObject, pretty, readJsonObject } from "./apply.js";
 import { planClaudeCode, planClaudeCodeDisconnect, readKeplerMcpEntry } from "./claude-code.js";
 import { planDesktop, planDesktopDisconnect } from "./claude-desktop.js";
@@ -16,7 +18,7 @@ import { knownMarketplacePath, readInstalledPlugin } from "./claude-plugin.js";
 import { codexConfigPath, planCodex, planCodexDisconnect } from "./codex.js";
 import { renderDiff } from "./diff.js";
 
-export type ConnectClient = "claude-code" | "claude-desktop" | "codex";
+export type { ConnectClient };
 export type ConnectAction = "connect" | "disconnect";
 
 type Env = Record<string, string | undefined>;
@@ -152,11 +154,25 @@ export function planChanges(input: PlanChangesInput): Change[] {
       ? planCodex({ configPath, nodeExe, electronAsNode, keplerJs, dataDir })
       : planCodexDisconnect({ configPath });
   }
-  const configPath = input.desktopConfig;
-  if (!configPath) throw new Error("Claude Desktop's config file is not known.");
-  return action === "connect"
-    ? planDesktop({ configPath, nodeExe, electronAsNode, keplerJs, dataDir })
-    : planDesktopDisconnect({ configPath });
+  if (client === "claude-desktop") {
+    const configPath = input.desktopConfig;
+    if (!configPath) throw new Error("Claude Desktop's config file is not known.");
+    return action === "connect"
+      ? planDesktop({ configPath, nodeExe, electronAsNode, keplerJs, dataDir })
+      : planDesktopDisconnect({ configPath });
+  }
+  if (isConfigAgent(client)) {
+    const env = input.env ?? process.env;
+    return action === "connect"
+      ? planAgent({ agent: client, env, nodeExe, electronAsNode, keplerJs, dataDir })
+      : planAgentDisconnect({ agent: client, env });
+  }
+  return unreachable(client);
+}
+
+/** A client no branch above handles: a type error when one is added without its own branch. */
+export function unreachable(client: never): never {
+  throw new Error(`Unknown client ${String(client)}.`);
 }
 
 /** The diff the user confirms: what goes in and what comes out, with a little context. */

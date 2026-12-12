@@ -29,11 +29,14 @@ import { createLog } from "./log";
 import { type AppPaths, resolvePaths } from "./paths";
 import {
   isGraphicsQuality,
+  isOnboardingPatch,
   readFirstRunDone,
   readGraphicsQuality,
+  readOnboarding,
   readUsagePing,
   writeFirstRunDone,
   writeGraphicsQuality,
+  writeOnboarding,
   writeUsagePing,
 } from "./settings";
 import { startUpdates } from "./updates";
@@ -193,6 +196,13 @@ app.whenReady().then(async () => {
 
   ipcMain.handle("kepler:first-run:get", () => readFirstRunDone(paths.dataDir));
   ipcMain.handle("kepler:first-run:set", () => writeFirstRunDone(paths.dataDir));
+
+  // The onboarding's own small object in config.json: when setup ended, the Get started card.
+  ipcMain.handle("kepler:onboarding:get", () => readOnboarding(paths.dataDir));
+  ipcMain.handle("kepler:onboarding:set", (_event, patch: unknown) => {
+    if (!isOnboardingPatch(patch)) throw new Error("Unknown onboarding setting");
+    return writeOnboarding(paths.dataDir, patch);
+  });
 
   // What Settings shows: the version (package.json) and where things are on disk. The logs folder
   // is made here, so Open log folder works before anything was logged.

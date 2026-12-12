@@ -3,7 +3,8 @@
 // straight to the DOM node, so React is not involved while things move. It decides which labels
 // get a place (label-layout.ts) and tells Labels.tsx when the scene or the window changes, a
 // moment after the camera stops, and every so often while frames keep coming (the planets go
-// round). It also places the hover card (HoverCard.tsx). It never asks for a frame.
+// round). It also places the hover card (HoverCard.tsx), and writes where the sun and each planet
+// are drawn (screen-rects.ts) for the tour's spotlight. It never asks for a frame.
 import type { SpaceScene } from "@kepler/backend/protocol";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -26,6 +27,13 @@ import {
 } from "./label-layout";
 import { type LabelRegistry, shownLabels } from "./label-registry";
 import { orbitClock } from "./orbit-motion";
+import {
+  clearSpaceRects,
+  notify as notifyRects,
+  SUN,
+  setBodyRect,
+  setPlanetIds,
+} from "./screen-rects";
 
 const sameSides = (a: ReadonlyMap<string, LabelSide>, b: ReadonlyMap<string, LabelSide>) =>
   a.size === b.size && [...a].every(([id, side]) => b.get(id) === side);
@@ -87,10 +95,33 @@ export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: 
     [camera, size, point],
   );
 
+  /** Where the window's canvas starts: the bodies' screen discs are in window pixels. */
+  const top = size.top ?? 0;
+  const left = size.left ?? 0;
+  /** The planets' ids in scene order, for screen-rects. */
+  const projectIds = useMemo(() => scene.planets.map((p) => p.projectId), [scene]);
+  useEffect(() => setPlanetIds(projectIds), [projectIds]);
+  useEffect(() => clearSpaceRects, []);
+
+  /** Writes where the sun and each planet are drawn (the boost included). */
+  const publishBodies = useCallback(() => {
+    const boost = bodyScale.get();
+    const sun = project(0, 0, 0);
+    if (sun) setBodyRect(SUN, left + sun.x, top + sun.y, scene.sun.radius * boost * sun.scale);
+    for (const id of planetIds) {
+      const anchor = anchors.get(id);
+      const p = anchor && project(anchor.x, 0, anchor.z);
+      if (!anchor?.orbit || !p) continue;
+      setBodyRect(anchor.orbit, left + p.x, top + p.y, anchor.radius * boost * p.scale);
+    }
+    notifyRects();
+  }, [anchors, planetIds, project, scene, left, top]);
+
   /** Writes each rendered label's position. */
   const place = useCallback(() => {
     camera.updateMatrixWorld();
     follow();
+    publishBodies();
     for (const [id, node] of registry.nodes) {
       const anchor: LabelAnchor | undefined = anchors.get(id);
       const p = anchor && project(anchor.x, 0, anchor.z);
@@ -120,7 +151,7 @@ export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: 
         card.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
       }
     }
-  }, [camera, anchors, registry, project, follow, size]);
+  }, [camera, anchors, registry, project, follow, size, publishBodies]);
 
   useEffect(() => {
     registry.refresh = place;

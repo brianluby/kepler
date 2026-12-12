@@ -2,6 +2,7 @@
 // MCP server never imports this folder): Claude does not manage the queue.
 import { z } from "zod";
 import {
+  agentState,
   type ConnectionState,
   claudeCodeState,
   claudeDesktopState,
@@ -17,6 +18,7 @@ import {
   workerAlive,
   writeSummariesPaused,
 } from "../jobs/state.js";
+import { CONFIG_AGENTS, type ConfigAgent } from "../types.js";
 
 export interface JobStatus {
   /** Jobs queued and not blocked on Claude (due now, delayed, or waiting for a retry). */
@@ -36,6 +38,8 @@ export interface JobStatus {
   claudeCode: ConnectionState;
   claudeDesktop: ConnectionState;
   codex: ConnectionState;
+  /** The other coding agents (connect/agents.ts). Optional: a back end from before them has none. */
+  agents?: Partial<Record<ConfigAgent, ConnectionState>>;
 }
 
 export interface JobStatusOptions {
@@ -155,6 +159,12 @@ export function jobStatus(store: Store, options: JobStatusOptions = {}): JobStat
     claudeCode: claudeCodeState(store.dataDir, env, options.installedKeplerJs),
     claudeDesktop: claudeDesktopState(store.dataDir, env, options.installedKeplerJs),
     codex: codexState(store.dataDir, env, options.installedKeplerJs),
+    agents: Object.fromEntries(
+      CONFIG_AGENTS.map((agent) => [
+        agent,
+        agentState(agent, store.dataDir, env, options.installedKeplerJs),
+      ]),
+    ),
   };
 }
 

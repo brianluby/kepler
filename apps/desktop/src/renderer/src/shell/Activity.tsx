@@ -1,7 +1,7 @@
 import type { JobStatus } from "@kepler/backend/protocol";
 import { type ReactNode, useEffect } from "react";
-import { connectAndShow, oneTap, useConnect } from "../data/connect";
-import { CHIP_TEXT, type ConnectClient, runningText } from "../data/connect-copy";
+import { connectAndShow, oneTap, staleAgents, useConnect } from "../data/connect";
+import { CHIP_TEXT, CLIENT_NAMES, type ConnectClient, runningText } from "../data/connect-copy";
 import { useHostMutation } from "../data/mutations";
 import { useRefreshSettings } from "../data/queries";
 import { errorSentence } from "../rpc";
@@ -77,7 +77,7 @@ export function Activity({
       aria-disabled={connect.busy || undefined}
       onClick={() => {
         if (connect.busy) return;
-        connectAndShow(() => settings("claude"), clients);
+        connectAndShow(() => settings("agents"), clients);
       }}
     >
       {label}
@@ -128,7 +128,7 @@ export function Activity({
     });
   }
   const openSettings = (
-    <button type="button" className={styles.action} onClick={() => settings("claude")}>
+    <button type="button" className={styles.action} onClick={() => settings("agents")}>
       {CHIP_TEXT.openSettings}
     </button>
   );
@@ -211,12 +211,12 @@ function connectionRows(
       text: CHIP_TEXT.codeUnfound,
       end: openSettings,
     });
-  if (status.codex.present && status.codex.state === "out_of_date")
+  for (const client of staleAgents(status))
     rows.push({
-      key: "codex",
+      key: client,
       mark: "waiting",
-      text: CHIP_TEXT.codexOutOfDate,
-      end: connectAction(CHIP_TEXT.reconnect, ["codex"]),
+      text: CHIP_TEXT.agentOutOfDate(CLIENT_NAMES[client]),
+      end: connectAction(CHIP_TEXT.reconnect, [client]),
     });
   return rows;
 }

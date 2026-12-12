@@ -127,6 +127,10 @@ describe("the camera's views", () => {
     expect(viewShift(true, 700, 436)).toBe(0);
     expect(viewShift(false, 1600, 436)).toBe(-30);
     expect(viewShift(false, 1000, 436)).toBe(0);
+    // First run's welcome: the system moves right of the welcome's text column.
+    expect(viewShift(false, 1600, 436, true)).toBe(-260);
+    expect(viewShift(false, 1000, 436, true)).toBe(-220);
+    expect(viewShift(false, 700, 436, true)).toBe(0);
   });
 });
 

@@ -12,6 +12,8 @@ export async function connectBridge(base: string, rpc: RpcClient): Promise<void>
     .then((r) => r.json() as Promise<{ dataDir: string }>)
     .catch(() => ({ dataDir: "" }));
   let quality: GraphicsQuality = "auto";
+  // Kept for the tab's life only: the browser preview never writes config.json.
+  let onboarding: Onboarding = {};
   window.kepler = {
     getGraphicsQuality: async () => quality,
     setGraphicsQuality: async (value) => {
@@ -19,6 +21,14 @@ export async function connectBridge(base: string, rpc: RpcClient): Promise<void>
     },
     getFirstRunDone: async () => true,
     setFirstRunDone: async () => {},
+    getOnboarding: async () => onboarding,
+    setOnboarding: async (patch) => {
+      const ticks = [
+        ...new Set([...(onboarding.checklistTicks ?? []), ...(patch.checklistTicks ?? [])]),
+      ];
+      onboarding = { ...onboarding, ...patch, checklistTicks: ticks };
+      return onboarding;
+    },
     appInfo: async () => ({ version: "dev (browser)", dataDir: info.dataDir, logsDir: "" }),
     pickFolder: () => Promise.reject(new Error(NOT_HERE)),
     pickClaudeExe: () => Promise.reject(new Error(NOT_HERE)),

@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from "react";
+import { GetStarted } from "../checklist/GetStarted";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useSetupFinishedMark } from "../data/onboarding";
 import { useDockCounts } from "../data/queries";
 import { FirstRun } from "../first-run/FirstRun";
 import { Palette } from "../palette/Palette";
@@ -7,7 +9,8 @@ import { clearDraft } from "../panel/drafts";
 import { ReadingPanel } from "../panel/ReadingPanel";
 import { MoonMenu } from "../space/MoonMenu";
 import { PlanetList } from "../space/PlanetList";
-import { useAppState } from "../state/app-state";
+import { tourOpen, useAppState } from "../state/app-state";
+import { Tour } from "../tour/Tour";
 import { UpdateNotice } from "../updates/UpdateNotice";
 import { SettingsWindow } from "./SettingsWindow";
 import styles from "./Shell.module.css";
@@ -20,9 +23,8 @@ import { useShortcuts } from "./useShortcuts";
  * The window: the space behind (`space`: the canvas, or nothing without WebGL), and over it,
  * bottom to top (the --layer-* tokens): the dim and the Settings window, the planet view's list
  * and the reading panel, the top bar and the dock's stage (List, Sessions and Projects unfold from
- * the dock), the Activity popover, the undo toast and the update notice, first-run setup, the
- * palette, and confirm dialogs. While setup shows, everything under it is inert: no Tab or click
- * reaches the dock or a sheet.
+ * the dock), the Activity popover, the undo toast and the update notice, the Get started card, first-run setup, the tour, the palette, and confirm dialogs. While setup or the
+ * tour shows, everything under it is inert: no Tab or click reaches the dock or a sheet.
  */
 export function Shell({ space }: { space?: ReactNode }) {
   const [state, dispatch] = useAppState();
@@ -30,16 +32,14 @@ export function Shell({ space }: { space?: ReactNode }) {
   // Bumped when a new memory's draft is thrown away, so the next new memory starts empty.
   const [discards, setDiscards] = useState(0);
   useShortcuts();
+  useSetupFinishedMark();
+  const covered = state.firstRun !== null || tourOpen(state);
 
   return (
     <div className={styles.window}>
-      {/* Under setup the window is inert and hidden from screen readers: the dialog's title is the
-          one h1 (aria-hidden too, since not every reader of the page takes inert as hidden). */}
-      <div
-        className={styles.base}
-        inert={state.firstRun !== null}
-        aria-hidden={state.firstRun !== null || undefined}
-      >
+      {/* Under setup or the tour the window is inert and hidden from screen readers: the dialog is
+          what is read (aria-hidden too, since not every reader of the page takes inert as hidden). */}
+      <div className={styles.base} inert={covered} aria-hidden={covered || undefined}>
         {space}
         {/* The screen's one h1 while no sheet is open (a sheet has its own): the space, the planet
             view and the reading panel are all parts of this one screen, whatever the camera shows. */}
@@ -66,11 +66,15 @@ export function Shell({ space }: { space?: ReactNode }) {
         <div className={styles.toastSlot}>
           <Toast />
         </div>
+        <div className={styles.startSlot}>
+          <GetStarted />
+        </div>
         <div className={styles.updateSlot}>
           <UpdateNotice />
         </div>
       </div>
       {state.firstRun && <FirstRun />}
+      <Tour />
       {state.confirmDiscard && (
         <ConfirmDialog
           title={

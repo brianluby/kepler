@@ -6,7 +6,7 @@ import { type FocusEvent, useEffect, useRef } from "react";
  * keyboard or screen-reader user would be lost. This keeps it: put `onFocus` on the block's
  * wrapper and `holder` on a line with tabIndex -1 that stays (a status line). After each render,
  * if the last focused element in the block is gone and nothing else has focus, the line takes it.
- * Focus the person moved elsewhere is never taken back. The same pattern as ClaudeSection's and
+ * Focus the person moved elsewhere is never taken back. The same pattern as AgentsSection's and
  * first run's summaries line (B-I1).
  */
 export function useKeepFocus<T extends HTMLElement>() {

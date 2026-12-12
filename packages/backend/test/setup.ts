@@ -43,3 +43,5 @@ process.env.KEPLER_CLAUDE_BIN = join(root, "no-such-claude", "claude.exe");
 process.env.KEPLER_DESKTOP_CONFIG = join(root, "desktop", "claude_desktop_config.json");
 // The same for Codex: its config.toml and its session files (the sweep reads them).
 process.env.KEPLER_CODEX_HOME = mkdtempSync(join(root, "codex-home-"));
+// And for the other coding agents (Cursor, Copilot, Gemini CLI, Antigravity, Zed): their files live under it.
+process.env.KEPLER_AGENTS_HOME = mkdtempSync(join(root, "agents-home-"));

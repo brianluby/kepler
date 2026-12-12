@@ -1,21 +1,32 @@
 // What the project page's Overview works out from rows it already has: who saved each memory,
 // how many were added per day or week, and the shares by agent and kind. No drawing here.
 import type { MemoryListRow, SessionView } from "@kepler/backend/protocol";
+import { AGENT_INFO, CONNECT_CLIENTS, type ConnectClient, isConfigAgent } from "../data/agents";
 
 /** The agents the page names. The summarizer counts as the agent whose session it summarized. */
-export type Agent = "claude-code" | "claude-desktop" | "codex" | "you";
+export type Agent = ConnectClient | "you";
 
-export const AGENTS: readonly Agent[] = ["claude-code", "claude-desktop", "codex", "you"];
+export const AGENTS: readonly Agent[] = [...CONNECT_CLIENTS, "you"];
 
-/** The agents drawn in the chart, bottom of the stack first. "You" is too rare to stack. */
-export const CHART_AGENTS = ["claude-code", "claude-desktop", "codex"] as const;
+/**
+ * The bands drawn in the chart, bottom of the stack first. "You" is too rare to stack. The other
+ * coding agents (Cursor, Copilot…) share one band: the agreed agent colours cover only the Claude
+ * apps and Codex (decisions, 2026-12-11), and no new colours are added for them.
+ */
+export const CHART_AGENTS = ["claude-code", "claude-desktop", "codex", "other"] as const;
 export type ChartAgent = (typeof CHART_AGENTS)[number];
 
-export const AGENT_NAME: Record<Agent, string> = {
-  "claude-code": "Claude Code",
-  "claude-desktop": "Claude Desktop",
-  codex: "Codex",
+/** The chart band an agent's memories are counted in. */
+export function chartBand(agent: ConnectClient): ChartAgent {
+  return isConfigAgent(agent) ? "other" : agent;
+}
+
+export const AGENT_NAME: Record<Agent | "other", string> = {
+  ...(Object.fromEntries(
+    Object.entries(AGENT_INFO).map(([client, info]) => [client, info.name]),
+  ) as Record<ConnectClient, string>),
   you: "You",
+  other: "Other agents",
 };
 
 export type Range = 7 | 30 | 90;
@@ -26,14 +37,12 @@ type SessionRow = Pick<SessionView, "id" | "client">;
 /** Who saved a memory. A summary written by the summarizer belongs to its session's client. */
 export function agentOf(row: Row, clientOf: ReadonlyMap<string, SessionRow["client"]>): Agent {
   switch (row.source) {
-    case "claude-code":
-    case "claude-desktop":
-    case "codex":
-      return row.source;
     case "user":
       return "you";
     case "summarizer":
       return (row.sessionId ? clientOf.get(row.sessionId) : undefined) ?? "claude-code";
+    default:
+      return row.source;
   }
 }
 
@@ -66,6 +75,7 @@ const empty = (): Record<ChartAgent, number> => ({
   "claude-code": 0,
   "claude-desktop": 0,
   codex: 0,
+  other: 0,
 });
 
 /**
@@ -97,7 +107,7 @@ export function addedSeries(
     if (agent === "you") continue;
     const bucket = buckets[Math.floor((range - 1 - back) / per)];
     if (!bucket) continue;
-    bucket.counts[agent] += 1;
+    bucket.counts[chartBand(agent)] += 1;
     bucket.total += 1;
   }
   return buckets;

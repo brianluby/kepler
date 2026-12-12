@@ -4,9 +4,11 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// First-run setup in four steps (area 1, part 2, task 3): Connect with the welcome line and the
-// Claude Code summaries line, Search by meaning, Import only when it applies, and Done built from
-// the real status. Back on every step after the first; Esc does nothing; the end is the space.
+// First-run setup in four steps: the welcome over the live space (three beats), Connect your AI
+// apps (the agents list and the Claude Code summaries line), Make it smarter (two switches that
+// start background work and never block Next), and You're all set, built from the real status.
+// Skip setup on every step, Back on every step after the first, Esc does nothing; the end is the
+// space, or the tour with Show me around.
 
 const host = vi.hoisted(() => ({
   calls: [] as { method: string; params: Record<string, unknown> }[],
@@ -34,7 +36,7 @@ vi.mock("../src/renderer/src/host", () => ({
 import { resetConnectStore } from "../src/renderer/src/data/connect";
 import { createQueryClient } from "../src/renderer/src/data/queries";
 import { FirstRunGate } from "../src/renderer/src/first-run/FirstRun";
-import { ClaudeSection } from "../src/renderer/src/sheets/settings/ClaudeSection";
+import { AgentsSection } from "../src/renderer/src/sheets/settings/AgentsSection";
 import { Shell } from "../src/renderer/src/shell/Shell";
 import { AppStateProvider } from "../src/renderer/src/state/AppStateProvider";
 import { type AppState, initialState, useAppState } from "../src/renderer/src/state/app-state";
@@ -125,7 +127,8 @@ function serve() {
       return { copied: 214, waiting: 0 };
     },
     importBacklog: () => {
-      imported = { ...imported, autoSummarizeSince: "2026-12-09T10:00:00.000Z" };
+      // As the back end does: queued sessions leave the backlog.
+      imported = { ...imported, autoSummarizeSince: "2026-12-09T10:00:00.000Z", backlog: 0 };
       return 38;
     },
     countAll: () => ({ memories: 0, sessions: 0, projects: 0 }),
@@ -168,6 +171,7 @@ const kepler = {
   getGraphicsQuality: vi.fn(),
   appInfo: vi.fn(),
   pickClaudeExe: vi.fn(),
+  openFolder: vi.fn<(path: string) => Promise<void>>(),
 };
 
 function Probe() {
@@ -191,28 +195,43 @@ function renderApp(webgl = false) {
   );
 }
 
-const dialog = () => screen.findByRole("dialog");
+const dialog = () => screen.findByRole("dialog", { name: /./ });
 const setup = async () => within(await dialog());
 const title = async () =>
   (await setup()).getByRole("heading", { level: 1 }).textContent ?? "(no h1)";
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Goes on from the current step with its own Skip, Next or Not now. */
+const WELCOME = "One shared memory for your AI apps";
+const CONNECT = "Connect your AI apps";
+const SMARTER = "Make it smarter";
+const DONE = "You're all set";
+
+/** Waits for this step's heading (the welcome and the card are different dialogs). */
+const at = (name: string) => screen.findByRole("heading", { name, level: 1 }, { timeout: 2000 });
+
+/** From the welcome, Get started; from a card step, Next. */
 async function goOn(user: User) {
   const step = await setup();
-  await user.click(
-    await step.findByRole("button", { name: /^(Skip|Next|Not now)$/ }, { timeout: 2000 }),
-  );
+  const button =
+    step.queryByRole("button", { name: "Get started" }) ??
+    step.getByRole("button", { name: "Next" });
+  await user.click(button);
 }
 
-/** Walks from the Connect step through the steps named, leaving each with Skip, Next or Not now. */
-async function goTo(user: User, through: string[]) {
-  for (const name of through) {
-    await (await setup()).findByRole("heading", { name, level: 1 });
+/** Walks from the welcome to the step named. */
+async function goTo(user: User, name: string) {
+  const order = [WELCOME, CONNECT, SMARTER, DONE];
+  await at(WELCOME);
+  for (const step of order.slice(1, order.indexOf(name) + 1)) {
     await goOn(user);
+    await at(step);
   }
+  return setup();
 }
+
+const switchFor = async (name: string) =>
+  (await setup()).findByRole("switch", { name }, { timeout: 2000 });
 
 beforeEach(() => {
   host.calls = [];
@@ -224,6 +243,7 @@ beforeEach(() => {
   kepler.getGraphicsQuality.mockResolvedValue("auto");
   kepler.appInfo.mockResolvedValue({ version: "0.1.0", dataDir: DATA_DIR, logsDir: DATA_DIR });
   kepler.pickClaudeExe.mockResolvedValue(null);
+  kepler.openFolder.mockResolvedValue();
   Object.assign(window, { kepler });
 });
 afterEach(() => {
@@ -231,17 +251,19 @@ afterEach(() => {
   resetConnectStore();
 });
 
-describe("first-run setup", () => {
-  it("opens on Connect to Claude with the welcome line, and not when setup was done", async () => {
+describe("the welcome", () => {
+  it("opens on the welcome, with its heading focused, and not when setup was done", async () => {
     renderApp();
     const step = await setup();
-    expect(await title()).toBe("Connect to Claude");
-    expect(
-      step.getByText(
-        "Kepler gives your Claude apps one shared memory. Everything stays on this PC.",
-      ),
-    ).toBeTruthy();
-    expect(step.getByRole("region", { name: "Connections" })).toBeTruthy();
+    const h1 = await at(WELCOME);
+    await waitFor(() => expect(document.activeElement).toBe(h1));
+    expect(step.getByText("Everything stays on this PC.")).toBeTruthy();
+    // The welcome has no count; the card's steps do.
+    expect(step.queryByText(/^Step \d of 4$/)).toBeNull();
+    // Exactly one h1 on the whole screen: the window under it is inert and hidden.
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      WELCOME,
+    ]);
     cleanup();
 
     kepler.getFirstRunDone.mockResolvedValue(true);
@@ -257,101 +279,152 @@ describe("first-run setup", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("the dialog has exactly one h1, its title, and it takes focus on each step", async () => {
+  it("lists three beats as buttons; the active one is the current step, and a click moves it", async () => {
     const user = userEvent.setup();
     renderApp();
     const step = await setup();
-    const h1s = step.getAllByRole("heading", { level: 1 });
-    expect(h1s.map((h) => h.textContent)).toEqual(["Connect to Claude"]);
-    // The window under it (the List's own h1 here) is inert and hidden: one h1 on the whole screen.
-    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
-      "Connect to Claude",
+    const list = step.getByRole("list", { name: "How the space works" });
+    const beats = within(list).getAllByRole("button");
+    expect(beats.map((b) => b.textContent)).toEqual([
+      "The sun is youAbout me holds what every AI app should know about you.",
+      "Each planet is a projectOne orbit per project, oldest closest to the sun.",
+      "Moons are memoriesFacts, decisions and notes your apps save, with their full history.",
     ]);
-    expect(screen.getByRole("dialog").getAttribute("aria-labelledby")).toBe(h1s[0]?.id);
-    await waitFor(() => expect(document.activeElement).toBe(h1s[0]));
-    await goOn(user);
-    const search = await step.findByRole("heading", { name: "Search by meaning", level: 1 });
-    await waitFor(() => expect(document.activeElement).toBe(search));
-    expect(step.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(beats[0]?.getAttribute("aria-current")).toBe("step");
+    await user.click(beats[2] as HTMLElement);
+    expect(beats[2]?.getAttribute("aria-current")).toBe("step");
+    expect(beats[0]?.hasAttribute("aria-current")).toBe(false);
   });
 
-  it("goes through four steps in order, with Back on every step after the first (CF-11)", async () => {
+  it("plays the beats once: on the moons they stop, and a beat picked after that has no timer", async () => {
     const user = userEvent.setup();
     renderApp();
     const step = await setup();
-    await waitFor(() => expect(step.getByText("Step 1 of 4")).toBeTruthy());
-    expect(step.queryByRole("button", { name: "Back" })).toBeNull();
-    const seen = [await title()];
-    for (let i = 0; i < 3; i++) {
+    const list = step.getByRole("list", { name: "How the space works" });
+    const beats = within(list).getAllByRole("button");
+    const timer = (b: HTMLElement | undefined) =>
+      b?.querySelector('span[aria-hidden="true"] > span');
+    expect(timer(beats[0])).not.toBeNull();
+    await user.click(beats[2] as HTMLElement);
+    expect(timer(beats[2])).toBeNull();
+    await user.click(beats[0] as HTMLElement);
+    expect(beats[0]?.getAttribute("aria-current")).toBe("step");
+    expect(timer(beats[0])).toBeNull();
+  });
+
+  it("Get started goes to the Connect card, with its heading focused", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await at(WELCOME);
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+    const h1 = await at(CONNECT);
+    await waitFor(() => expect(document.activeElement).toBe(h1));
+    expect((await setup()).getByText("Step 2 of 4")).toBeTruthy();
+  });
+});
+
+describe("first-run setup", () => {
+  it("goes through four steps, focusing each heading, with Back on every card step", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await at(WELCOME);
+    for (const [name, n] of [
+      [CONNECT, 2],
+      [SMARTER, 3],
+      [DONE, 4],
+    ] as const) {
       await goOn(user);
-      await waitFor(async () => expect(await title()).not.toBe(seen.at(-1)));
-      seen.push(await title());
-      expect(step.getByText(`Step ${i + 2} of 4`)).toBeTruthy();
+      const h1 = await at(name);
+      await waitFor(() => expect(document.activeElement).toBe(h1));
+      const step = await setup();
+      expect(step.getByText(`Step ${n} of 4`)).toBeTruthy();
       expect(step.getByRole("button", { name: "Back" })).toBeTruthy();
+      expect(step.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     }
-    expect(seen).toEqual([
-      "Connect to Claude",
-      "Search by meaning",
-      "Import your Claude Code history",
-      "You're set up",
-    ]);
-    for (const back of [
-      "Import your Claude Code history",
-      "Search by meaning",
-      "Connect to Claude",
-    ]) {
-      await user.click(step.getByRole("button", { name: "Back" }));
-      expect(await step.findByRole("heading", { name: back, level: 1 })).toBeTruthy();
+    for (const back of [SMARTER, CONNECT, WELCOME]) {
+      await user.click((await setup()).getByRole("button", { name: "Back" }));
+      const h1 = await at(back);
+      await waitFor(() => expect(document.activeElement).toBe(h1));
+    }
+  });
+
+  it("Skip setup on every step records it and ends setup", async () => {
+    for (const name of [WELCOME, CONNECT, SMARTER]) {
+      const user = userEvent.setup();
+      kepler.setFirstRunDone.mockClear();
+      renderApp();
+      const step = await goTo(user, name);
+      await user.click(step.getByRole("button", { name: "Skip setup" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(kepler.setFirstRunDone, name).toHaveBeenCalledTimes(1);
+      expect(appState().firstRun).toBeNull();
+      cleanup();
+      resetConnectStore();
     }
   });
 
   it("Esc does nothing on any step (CF-10)", async () => {
     const user = userEvent.setup();
     renderApp();
-    for (const name of [
-      "Connect to Claude",
-      "Search by meaning",
-      "Import your Claude Code history",
-      "You're set up",
-    ]) {
-      await (await setup()).findByRole("heading", { name, level: 1 });
+    for (const name of [WELCOME, CONNECT, SMARTER, DONE]) {
+      await at(name);
       await user.keyboard("{Escape}{Escape}");
       expect(await title()).toBe(name);
-      if (name !== "You're set up") await goOn(user);
+      if (name !== DONE) await goOn(user);
     }
     expect(kepler.setFirstRunDone).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  it("Skip setup records it, and ends on the List at All memories with focus on the top bar's search (no WebGL)", async () => {
+  it("Skip setup ends on the List at All memories with focus on the top bar's search (no WebGL)", async () => {
     const user = userEvent.setup();
     renderApp(false);
-    await user.click(await screen.findByRole("button", { name: "Skip setup" }));
+    await at(WELCOME);
+    await user.click(screen.getByRole("button", { name: "Skip setup" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(kepler.setFirstRunDone).toHaveBeenCalledTimes(1);
     expect(appState()).toMatchObject({ firstRun: null, sheet: "list", sheetTarget: "all" });
     expect(screen.getByRole("main", { name: "Memories" })).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Search everything/ }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: /Search everything/ }),
+      ),
+    );
   });
 
-  it("Done records it and ends on the space, with focus on the top bar's search (CF-34, UI-28)", async () => {
+  it("I'll explore on my own records it and ends on the space, focus on the search (CF-34)", async () => {
     const user = userEvent.setup();
-    imported = { ...FRESH_IMPORT, autoSummarizeSince: "2026-12-01T00:00:00.000Z" };
     renderApp(true);
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    await (await setup()).findByRole("heading", { name: "You're set up", level: 1 });
-    expect(screen.queryByRole("button", { name: "Skip setup" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Done" }));
+    const step = await goTo(user, DONE);
+    expect(step.queryByRole("button", { name: "Skip setup" })).toBeNull();
+    await user.click(step.getByRole("button", { name: "I'll explore on my own" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(kepler.setFirstRunDone).toHaveBeenCalledTimes(1);
-    expect(appState().sheet).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Search everything/ }));
+    expect(appState()).toMatchObject({ firstRun: null, sheet: null });
+    expect(appState().tour ?? null).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: /Search everything/ }),
+      ),
+    );
+  });
+
+  it("Show me around ends setup, records it, and starts the tour", async () => {
+    const user = userEvent.setup();
+    renderApp(true);
+    const step = await goTo(user, DONE);
+    await user.click(step.getByRole("button", { name: "Show me around" }));
+    await waitFor(() => expect(appState().firstRun).toBeNull());
+    expect(kepler.setFirstRunDone).toHaveBeenCalledTimes(1);
+    expect(appState().tour).toBe(0);
+    const tour = await screen.findByRole("dialog", { name: "About me" });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(tour).getByRole("heading", { name: "About me" })),
+    );
   });
 
   it("keeps the palette and the other sheets shut while it shows", async () => {
     const user = userEvent.setup();
     renderApp();
-    await screen.findByRole("dialog");
+    await at(WELCOME);
     await user.keyboard("{Control>}k{/Control}");
     await user.keyboard("{Control>},{/Control}");
     await user.keyboard("{Control>}n{/Control}");
@@ -359,29 +432,59 @@ describe("first-run setup", () => {
     expect(state.paletteOpen).toBe(false);
     expect(state.sheet).toBe("list");
     expect(state.editing).toBe("none");
-    expect(screen.queryByRole("dialog", { name: /Search/ })).toBeNull();
-    // What is behind can't take focus: the dock and the List are inert.
     const dock = screen.getByRole("navigation", { hidden: true });
     expect(dock.closest("[inert]")).not.toBeNull();
+  });
+
+  it("no step shows code, a path or a file name", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    for (const name of [WELCOME, CONNECT, SMARTER, DONE]) {
+      await at(name);
+      const box = screen.getByRole("dialog", { name });
+      await waitFor(() => expect(box.textContent).not.toMatch(/Checking|Counting/));
+      expect(box.querySelector("pre, code"), name).toBeNull();
+      expect(box.textContent, name).not.toMatch(/[A-Za-z]:\\|\\Users|\.json|\/Users\//);
+      if (name !== DONE) await goOn(user);
+    }
+  });
+});
+
+describe("the status chip while setup shows", () => {
+  it("says nothing over the welcome or the card, and comes back once setup ends", async () => {
+    // Something the chip would say: a failed job.
+    status = { ...status, failed: 2 };
+    const user = userEvent.setup();
+    renderApp();
+    await at(WELCOME);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("button", { name: /2 jobs failed/, hidden: true })).toBeNull();
+    await goOn(user);
+    await at(CONNECT);
+    expect(screen.queryByRole("button", { name: /2 jobs failed/, hidden: true })).toBeNull();
+    await user.click((await setup()).getByRole("button", { name: "Skip setup" }));
+    expect(await screen.findByRole("button", { name: /2 jobs failed/ })).toBeTruthy();
   });
 });
 
 describe("when setup can't be recorded (CF-23)", () => {
-  it("names the file plainly, never the raw error, and offers Try again and Close", async () => {
+  it("says so in one sentence with no path, focuses Try again, and Try again works", async () => {
     const user = userEvent.setup();
     kepler.setFirstRunDone.mockRejectedValue(
       new Error("EPERM: operation not permitted, rename 'config.json.1.tmp' -> 'config.json'"),
     );
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "Skip setup" }));
+    await at(WELCOME);
+    await user.click(screen.getByRole("button", { name: "Skip setup" }));
     const step = await setup();
     const alert = await step.findByRole("alert");
-    expect(alert.textContent).toMatch(/config\.json/);
-    expect(alert.textContent).not.toMatch(/EPERM|rename|tmp/);
-    expect(await step.findByText(`${DATA_DIR}\\config.json`)).toBeTruthy();
+    expect(alert.textContent).toBe(
+      "Kepler couldn't save your settings, so setup will show again next time.",
+    );
+    const box = screen.getByRole("dialog", { name: WELCOME });
+    expect(box.textContent).not.toMatch(/EPERM|rename|tmp|config\.json|Users/);
+    expect(box.querySelector("pre, code")).toBeNull();
     const again = step.getByRole("button", { name: "Try again" });
-    expect(step.getByRole("button", { name: "Close" })).toBeTruthy();
-    // The button that was pressed went away: focus goes to Try again, never <body>.
     await waitFor(() => expect(document.activeElement).toBe(again));
 
     kepler.setFirstRunDone.mockResolvedValue();
@@ -390,23 +493,38 @@ describe("when setup can't be recorded (CF-23)", () => {
     expect(kepler.setFirstRunDone).toHaveBeenCalledTimes(2);
   });
 
-  it("Close shuts it for now without recording", async () => {
+  it("Open data folder opens it, without ever showing where it is", async () => {
+    const user = userEvent.setup();
+    kepler.setFirstRunDone.mockRejectedValue(new Error("EPERM"));
+    renderApp();
+    const step = await goTo(user, CONNECT);
+    await user.click(step.getByRole("button", { name: "Skip setup" }));
+    await user.click(await step.findByRole("button", { name: "Open data folder" }));
+    expect(kepler.openFolder).toHaveBeenCalledWith(DATA_DIR);
+    expect(screen.getByRole("dialog", { name: CONNECT }).textContent).not.toContain(DATA_DIR);
+  });
+
+  it("Try again after Show me around still starts the tour", async () => {
+    const user = userEvent.setup();
+    kepler.setFirstRunDone.mockRejectedValueOnce(new Error("EPERM"));
+    renderApp(true);
+    const step = await goTo(user, DONE);
+    await user.click(step.getByRole("button", { name: "Show me around" }));
+    await user.click(await step.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(appState().tour).toBe(0));
+    expect(appState().firstRun).toBeNull();
+  });
+
+  it("Close shuts it for now without recording, focus on the top bar's search (CF-45)", async () => {
     const user = userEvent.setup();
     kepler.setFirstRunDone.mockRejectedValue(new Error("config.json isn't a valid settings file."));
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "Skip setup" }));
+    await at(WELCOME);
+    await user.click(screen.getByRole("button", { name: "Skip setup" }));
     await user.click(await screen.findByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(appState()).toMatchObject({ firstRun: null, sheet: "list" });
     expect(kepler.setFirstRunDone).toHaveBeenCalledTimes(1);
-  });
-
-  it("Close puts focus on the top bar's search, never <body> (CF-45)", async () => {
-    const user = userEvent.setup();
-    kepler.setFirstRunDone.mockRejectedValue(new Error("EPERM"));
-    renderApp();
-    await user.click(await screen.findByRole("button", { name: "Skip setup" }));
-    await user.click(await screen.findByRole("button", { name: "Close" }));
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole("button", { name: /Search everything/ }),
@@ -415,36 +533,18 @@ describe("when setup can't be recorded (CF-23)", () => {
   });
 });
 
-describe("Esc while something on the Connect step is going (CF-10, CF-45)", () => {
-  it("leaves setup and the run alone: the result shows when the run ends", async () => {
+describe("Connect your AI apps", () => {
+  it("leads with one line, then the agents list: Connect all N connects every agent found", async () => {
     const user = userEvent.setup();
     renderApp();
-    const step = await setup();
-    await user.click(await step.findByRole("button", { name: "Connect to Claude" }));
-    await user.keyboard("{Escape}{Escape}");
-    expect(await title()).toBe("Connect to Claude");
-    status = { ...status, claudeCode: "connected", claudeDesktop: "connected" };
-    await act(async () =>
-      host.runListener?.(
-        connectRun("done", [
-          { state: "connected", next: "new_session" },
-          { state: "connected", next: null },
-        ]),
-      ),
-    );
-    expect(await step.findByText("Claude Code is connected and answering.")).toBeTruthy();
-    expect(called("connectAll")).toHaveLength(1);
-    expect(kepler.setFirstRunDone).not.toHaveBeenCalled();
-  });
-});
-
-describe("the Connect to Claude step", () => {
-  it("reuses the Settings section: one click connects every Claude app found", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    const step = await setup();
-    await user.click(await step.findByRole("button", { name: "Connect to Claude" }));
-    expect(called("connectAll").map((c) => c.params)).toEqual([{}]);
+    const step = await goTo(user, CONNECT);
+    expect(
+      step.getByText("Kepler adds itself to each app, so they all share one memory."),
+    ).toBeTruthy();
+    await user.click(await step.findByRole("button", { name: /^Connect all \d/ }));
+    expect(called("connectAll").map((c) => c.params)).toEqual([
+      { clients: ["claude-code", "claude-desktop"] },
+    ]);
     status = { ...status, claudeCode: "connected", claudeDesktop: "connected" };
     await act(async () =>
       host.runListener?.(
@@ -454,42 +554,59 @@ describe("the Connect to Claude step", () => {
         ]),
       ),
     );
-    expect(await step.findByText("Claude Code is connected and answering.")).toBeTruthy();
-    expect(step.getByText("Claude Desktop is connected and answering.")).toBeTruthy();
-    // Focus stayed in the step: never <body> after Connect finishes.
+    expect(await step.findByText("Claude Code and Claude Desktop are connected")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).not.toBe(document.body));
   });
 
-  it("a run's result is still there after going on and coming Back (CF-16)", async () => {
+  it("names one agent in the singular when it alone was connected", async () => {
+    claude = { ...claude, desktopFound: false, codexFound: true };
     const user = userEvent.setup();
     renderApp();
-    const step = await setup();
-    await user.click(await step.findByRole("button", { name: "Connect to Claude" }));
-    await goOn(user);
-    await step.findByRole("heading", { name: "Search by meaning", level: 1 });
+    const step = await goTo(user, CONNECT);
+    await user.click(await step.findByRole("button", { name: /^Connect all \d/ }));
+    status = { ...status, claudeCode: "connected" };
+    await act(async () =>
+      host.runListener?.(connectRun("done", [{ state: "connected" }, { state: "skipped" }])),
+    );
+    expect(await step.findByText("Claude Code is connected")).toBeTruthy();
+  });
+
+  it("Next is always there and never blocked, connected or not", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const step = await goTo(user, CONNECT);
+    const next = step.getByRole("button", { name: "Next" });
+    expect(next.hasAttribute("disabled")).toBe(false);
+    expect(next.getAttribute("aria-disabled")).toBeNull();
+    await user.click(next);
+    await at(SMARTER);
+  });
+
+  it("Esc while a run is going leaves setup and the run alone (CF-10, CF-45)", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const step = await goTo(user, CONNECT);
+    await user.click(await step.findByRole("button", { name: /^Connect all \d/ }));
+    await user.keyboard("{Escape}{Escape}");
+    expect(await title()).toBe(CONNECT);
     status = { ...status, claudeCode: "connected", claudeDesktop: "connected" };
     await act(async () =>
       host.runListener?.(
         connectRun("done", [{ state: "connected" }, { state: "connected", next: null }]),
       ),
     );
-    await user.click(step.getByRole("button", { name: "Back" }));
-    expect(await step.findByText("Claude Code is connected and answering.")).toBeTruthy();
+    expect(await step.findByText("Claude Code and Claude Desktop are connected")).toBeTruthy();
+    expect(called("connectAll")).toHaveLength(1);
+    expect(kepler.setFirstRunDone).not.toHaveBeenCalled();
   });
 
-  it("offers Next once every Claude app found is connected, and Skip until then", async () => {
-    claude = { ...claude, desktopFound: false };
+  it("says what connecting changes, ending with Settings for later", async () => {
     const user = userEvent.setup();
     renderApp();
-    const step = await setup();
-    expect(await step.findByRole("button", { name: "Skip" })).toBeTruthy();
-    expect(step.queryByRole("button", { name: "Next" })).toBeNull();
-    status = { ...status, claudeCode: "connected" };
-    await user.click(await step.findByRole("button", { name: "Connect to Claude" }));
-    await act(async () =>
-      host.runListener?.(connectRun("done", [{ state: "connected" }, { state: "skipped" }])),
-    );
-    expect(await step.findByRole("button", { name: "Next" })).toBeTruthy();
+    const step = await goTo(user, CONNECT);
+    await user.click(await step.findByRole("button", { name: "What does connecting change?" }));
+    expect(await screen.findByText("You can disconnect any app later in Settings.")).toBeTruthy();
+    expect(screen.queryByText("You can disconnect any app here in Settings.")).toBeNull();
   });
 
   it("once Claude Desktop is connected, carries its preferences paragraph with Copy", async () => {
@@ -501,7 +618,7 @@ describe("the Connect to Claude step", () => {
     });
     status = { ...status, claudeDesktop: "connected" };
     renderApp();
-    const step = await setup();
+    const step = await goTo(user, CONNECT);
     expect(await step.findByRole("button", { name: "Show the text" })).toBeTruthy();
     await waitFor(() =>
       expect(step.getByRole("button", { name: "Copy" }).hasAttribute("disabled")).toBe(false),
@@ -510,39 +627,41 @@ describe("the Connect to Claude step", () => {
     expect(copy).toHaveBeenCalledWith("I keep my memory in Kepler.");
   });
 
-  it("ClaudeSection keeps its own heading in Settings", async () => {
+  it("AgentsSection keeps its own heading and wording in Settings", async () => {
+    const user = userEvent.setup();
     render(
       <QueryClientProvider client={client}>
-        <ClaudeSection />
+        <AgentsSection />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "Connections", level: 2 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Connected agents", level: 2 })).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "What does connecting change?" }));
+    expect(await screen.findByText("You can disconnect any app here in Settings.")).toBeTruthy();
   });
 });
 
 describe("the Claude Code summaries line on the Connect step", () => {
-  const summaries = async () => {
-    const step = await setup();
+  const summaries = async (user: User) => {
+    const step = await goTo(user, CONNECT);
     return step.findByTestId("summaries-line");
   };
 
   it("says Claude Code is ready", async () => {
     renderApp();
-    const line = await summaries();
+    const line = await summaries(userEvent.setup());
     await waitFor(() =>
       expect(line.textContent).toBe("Claude Code is ready to write your session summaries."),
     );
     expect(within(line).queryByRole("button")).toBeNull();
   });
 
-  it("not signed in: says so, with Check again, and never a command (CF-13)", async () => {
+  it("not signed in: says so, with Check again, and focus stays on the line after (CF-13)", async () => {
     claude = { ...claude, signedIn: false };
     const user = userEvent.setup();
     renderApp();
-    const line = await summaries();
+    const line = await summaries(user);
     await waitFor(() => expect(line.textContent).toMatch(/isn't signed in/));
     expect(line.textContent).not.toMatch(/terminal|run claude|config\.json/);
-    const before = called("claudeStatus").length;
     claude = { ...claude, signedIn: true };
     const check = within(line).getByRole("button", { name: "Check again" });
     check.focus();
@@ -550,386 +669,293 @@ describe("the Claude Code summaries line on the Connect step", () => {
     await waitFor(() =>
       expect(line.textContent).toBe("Claude Code is ready to write your session summaries."),
     );
-    expect(called("claudeStatus").length).toBeGreaterThan(before);
-    // Check again went away with the answer: focus is on the line, never <body> (fix round 1).
     await waitFor(() => expect(document.activeElement).toBe(within(line).getByRole("status")));
   });
 
-  it("can't tell: says so, with Check again", async () => {
-    claude = { ...claude, signedIn: null };
-    renderApp();
-    const line = await summaries();
-    await waitFor(() => expect(line.textContent).toMatch(/couldn't tell/));
-    expect(within(line).getByRole("button", { name: "Check again" })).toBeTruthy();
-  });
-
-  it("Claude Code's folder is here but its program isn't found: says so, with Locate (CF-14)", async () => {
-    claude = { ...claude, found: false, signedIn: null };
-    // The back end counts Claude Code as on this PC when its folder exists, even with no `claude`.
-    const base = host.handlers.connectionStatus as () => {
-      claudeCode: Record<string, unknown>;
-    };
-    host.handlers.connectionStatus = () => {
-      const s = base();
-      return { ...s, claudeCode: { ...s.claudeCode, present: true } };
-    };
-    kepler.pickClaudeExe.mockResolvedValue(String.raw`D:\tools\claude.exe`);
-    host.handlers.setClaudePath = () => {
-      claude = { ...claude, found: true, signedIn: true };
-      return undefined;
-    };
-    const user = userEvent.setup();
-    renderApp();
-    const line = await summaries();
-    await waitFor(() => expect(line.textContent).toMatch(/can't find Claude Code's program/));
-    const step = await setup();
-    // One Locate in the step: the line's.
-    expect(step.getAllByRole("button", { name: "Locate claude.exe…" })).toHaveLength(1);
-    await user.click(within(line).getByRole("button", { name: "Locate claude.exe…" }));
-    expect(called("setClaudePath").map((c) => c.params)).toEqual([
-      { path: String.raw`D:\tools\claude.exe` },
-    ]);
-    await waitFor(() =>
-      expect(line.textContent).toBe("Claude Code is ready to write your session summaries."),
-    );
-    // Locate went away once Claude Code was found: focus is on the line, never <body>.
-    await waitFor(() => expect(document.activeElement).toBe(within(line).getByRole("status")));
-  });
-
-  it("after a run that couldn't find Claude Code, Locate is offered once, by its row", async () => {
-    claude = { ...claude, found: false, signedIn: null };
-    const base = host.handlers.connectionStatus as () => {
-      claudeCode: Record<string, unknown>;
-    };
-    host.handlers.connectionStatus = () => {
-      const s = base();
-      return { ...s, claudeCode: { ...s.claudeCode, present: true } };
-    };
-    const user = userEvent.setup();
-    renderApp();
-    await summaries();
-    const step = await setup();
-    await user.click(await step.findByRole("button", { name: "Connect to Claude" }));
-    await act(async () =>
-      host.runListener?.(
-        connectRun("done", [
-          { state: "failed", failure: { code: "claude_not_found", action: "locate_claude" } },
-          { state: "skipped" },
-        ]),
-      ),
-    );
-    await step.findByText("Kepler can't find Claude Code on this PC.");
-    await waitFor(() =>
-      expect(step.getAllByRole("button", { name: "Locate claude.exe…" })).toHaveLength(1),
-    );
-    expect(step.queryByTestId("summaries-line")).toBeNull();
-  });
-  it("Claude Code not found: no summaries line, and Locate is offered once, by the section (CF-14, CF-36)", async () => {
+  it("Claude Code not found: no summaries line, and Locate is offered once (CF-14, CF-36)", async () => {
     claude = { ...claude, found: false, signedIn: null };
     renderApp();
-    const step = await setup();
+    const step = await goTo(userEvent.setup(), CONNECT);
     expect(await step.findByRole("button", { name: "Locate claude.exe…" })).toBeTruthy();
     expect(step.getAllByRole("button", { name: "Locate claude.exe…" })).toHaveLength(1);
     expect(step.queryByTestId("summaries-line")).toBeNull();
   });
 });
 
-describe("the Search by meaning step", () => {
-  it("downloads the model on request, then offers Next", async () => {
+describe("Make it smarter: Search by meaning", () => {
+  it("is off until turned on; on starts the download, which ends Ready", async () => {
     const user = userEvent.setup();
     renderApp();
-    await goTo(user, ["Connect to Claude"]);
-    const step = await setup();
-    expect(await step.findByText(/isn't downloaded/)).toBeTruthy();
-    expect(step.getByRole("button", { name: "Skip" })).toBeTruthy();
-    await user.click(step.getByRole("button", { name: "Download model" }));
+    await goTo(user, SMARTER);
+    expect(
+      (await setup()).getByText("Both run in the background. You can carry on while they work."),
+    ).toBeTruthy();
+    const toggle = await switchFor("Search by meaning");
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    await user.click(toggle);
     expect(called("downloadModel")).toHaveLength(1);
-    expect(await step.findByText("The model is downloaded.")).toBeTruthy();
-    expect(await step.findByRole("button", { name: "Next" })).toBeTruthy();
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    expect((await (await setup()).findByRole("status")).textContent).toBe("Ready");
+    expect(toggle.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("offers Next at once when the model is already there", async () => {
+  it("shows on and Ready at once when the model is already there", async () => {
     model = "ok";
     const user = userEvent.setup();
     renderApp();
-    await goTo(user, ["Connect to Claude"]);
+    await goTo(user, SMARTER);
+    const toggle = await switchFor("Search by meaning");
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    await user.click(toggle);
+    expect(called("downloadModel")).toHaveLength(0);
+  });
+
+  it("shows the download's numbers, and turning it off cancels the download", async () => {
+    host.handlers.modelDownloadProgress = () => ({
+      running: true,
+      loaded: 40 * 1024 * 1024,
+      total: 130 * 1024 * 1024,
+    });
+    const user = userEvent.setup();
+    renderApp();
+    await goTo(user, SMARTER);
+    const toggle = await switchFor("Search by meaning");
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    expect(await (await setup()).findByText("40 of 130 MB")).toBeTruthy();
+    await user.click(toggle);
+    expect(called("cancelModelDownload")).toHaveLength(1);
+  });
+
+  it("never blocks Next while the download runs, and the last step says it is downloading", async () => {
+    host.handlers.downloadModel = () => new Promise(() => {});
+    const user = userEvent.setup();
+    renderApp();
+    await goTo(user, SMARTER);
+    await user.click(await switchFor("Search by meaning"));
+    await user.click((await setup()).getByRole("button", { name: "Next" }));
     const step = await setup();
-    expect(await step.findByRole("button", { name: "Next" })).toBeTruthy();
-    expect(step.queryByRole("button", { name: "Download model" })).toBeNull();
+    await at(DONE);
+    expect(await step.findByText("Search by meaning is downloading")).toBeTruthy();
   });
 });
 
-describe("the Import step", () => {
-  it("is left out when the import already ran (auto_summarize_since is set)", async () => {
-    imported = { ...FRESH_IMPORT, autoSummarizeSince: "2026-12-01T00:00:00.000Z", backlog: 5 };
+describe("Make it smarter: Import your Claude Code history", () => {
+  it("copies the transcripts, offers the real counts, and on queues the backlog", async () => {
     const user = userEvent.setup();
     renderApp();
-    await waitFor(async () => expect((await setup()).getByText("Step 1 of 3")).toBeTruthy());
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    expect(await (await setup()).findByRole("heading", { name: "You're set up" })).toBeTruthy();
+    const step = await goTo(user, SMARTER);
+    expect(
+      await step.findByText("Found 214 sessions. Summarize the 38 from the last 30 days."),
+    ).toBeTruthy();
+    expect(called("scanNow")).toHaveLength(1);
+    // The card's content slid in from the right, and still does after the counts came in.
+    expect(
+      step
+        .getByRole("heading", { name: SMARTER })
+        .closest("[data-from]")
+        ?.getAttribute("data-from"),
+    ).toBe("next");
+    const toggle = await switchFor("Import your Claude Code history");
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await user.click(toggle);
+    expect(called("importBacklog")).toHaveLength(1);
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    expect(await step.findByText("0 of 38")).toBeTruthy();
+    // The queued sessions left the backlog, but the offer keeps the counts it made.
+    await waitFor(() => expect(called("importStatus").length).toBeGreaterThan(2));
+    expect(
+      step.getByText("Found 214 sessions. Summarize the 38 from the last 30 days."),
+    ).toBeTruthy();
+    expect(step.getByText(/Summarizing/).closest('[role="status"]')).not.toBeNull();
+    // Once queued it can't be turned off, and the line says so.
+    expect(toggle.getAttribute("aria-disabled")).toBe("true");
+    expect(step.getByText(/can't be turned off here/)).toBeTruthy();
+    await user.click(toggle);
+    expect(called("importBacklog")).toHaveLength(1);
+    // Going on and back keeps it on; the scan isn't run again.
+    await user.click(step.getByRole("button", { name: "Next" }));
+    await at(DONE);
+    expect(
+      await step.findByText("Your recent Claude Code sessions are being summarized"),
+    ).toBeTruthy();
+    await user.click(step.getByRole("button", { name: "Back" }));
+    await at(SMARTER);
+    expect((await switchFor("Import your Claude Code history")).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(called("scanNow")).toHaveLength(1);
+  });
+
+  it("is left out when the import already ran (auto_summarize_since is set)", async () => {
+    imported = { ...FRESH_IMPORT, autoSummarizeSince: "2026-12-01T00:00:00.000Z", backlog: 5 };
+    renderApp();
+    const step = await goTo(userEvent.setup(), SMARTER);
+    await switchFor("Search by meaning");
+    expect(step.queryByRole("switch", { name: "Import your Claude Code history" })).toBeNull();
     expect(called("scanNow")).toHaveLength(0);
+  });
+
+  it("stays off when connecting Claude Code sets auto_summarize_since with nothing queued", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const step = await goTo(user, SMARTER);
+    await step.findByText(/^Found 214 sessions/);
+    imported = { ...imported, autoSummarizeSince: "2026-12-09T10:00:00.000Z" };
+    await act(() => client.invalidateQueries({ queryKey: ["importStatus"] }));
+    const toggle = await switchFor("Import your Claude Code history");
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await user.click(toggle);
+    expect(called("importBacklog")).toHaveLength(1);
   });
 
   it("is left out when Claude Code isn't on this PC (CF-36)", async () => {
     claude = { ...claude, found: false, signedIn: null };
-    const user = userEvent.setup();
     renderApp();
-    await waitFor(async () => expect((await setup()).getByText("Step 1 of 3")).toBeTruthy());
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    expect(await (await setup()).findByRole("heading", { name: "You're set up" })).toBeTruthy();
+    const user = userEvent.setup();
+    const step = await goTo(user, CONNECT);
+    await step.findByRole("button", { name: "Locate claude.exe…" });
+    await goOn(user);
+    await switchFor("Search by meaning");
+    expect(step.queryByRole("switch", { name: "Import your Claude Code history" })).toBeNull();
     expect(called("scanNow")).toHaveLength(0);
   });
 
-  it("comes in when Claude Code is found on the Connect step", async () => {
-    claude = { ...claude, found: false, signedIn: null };
-    const user = userEvent.setup();
-    renderApp();
-    const step = await setup();
-    await waitFor(() => expect(step.getByText("Step 1 of 3")).toBeTruthy());
-    claude = { ...claude, found: true, signedIn: true };
-    await user.click(step.getByRole("button", { name: "Check again" }));
-    await waitFor(() => expect(step.getByText("Step 1 of 4")).toBeTruthy());
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    expect(
-      await step.findByRole("heading", { name: "Import your Claude Code history", level: 1 }),
-    ).toBeTruthy();
-  });
-
-  it("is kept for this run even when Summarize sets auto_summarize_since", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    const step = await setup();
-    await step.findByRole("heading", { name: "Import your Claude Code history" });
-    imported = { ...imported, autoSummarizeSince: "2026-12-04T10:00:00.000Z" };
-    await act(() => client.invalidateQueries({ queryKey: ["importStatus"] }));
-    expect(step.getByRole("heading", { name: "Import your Claude Code history" })).toBeTruthy();
-  });
-
-  it("copies the transcripts first, then asks with the real counts; Summarize queues the backlog", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    const step = await setup();
-    expect(
-      await step.findByText(
-        "Found 214 sessions. Summarize the 38 from the last 30 days, one at a time in the background?",
-      ),
-    ).toBeTruthy();
-    expect(step.getByText(/either way/)).toBeTruthy();
-    expect(called("importBacklog")).toHaveLength(0);
-    await user.click(step.getByRole("button", { name: "Summarize" }));
-    await step.findByRole("heading", { name: "You're set up" });
-    expect(called("scanNow")).toHaveLength(1);
-    expect(called("importBacklog")).toHaveLength(1);
-  });
-
-  it("Esc while Summarize is going changes nothing, and the step goes on when it ends (CF-10, CF-45)", async () => {
-    let finish: (n: number) => void = () => {};
-    host.handlers.importBacklog = () => new Promise((resolve) => (finish = resolve));
-    const user = userEvent.setup();
-    renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    const step = await setup();
-    await user.click(await step.findByRole("button", { name: "Summarize" }));
-    await user.keyboard("{Escape}{Escape}");
-    expect(await title()).toBe("Import your Claude Code history");
-    expect(called("importBacklog")).toHaveLength(1);
-    await act(async () => finish(38));
-    await step.findByRole("heading", { name: "You're set up" });
-    expect(kepler.setFirstRunDone).not.toHaveBeenCalled();
-  });
-
-  it("counts one session in the singular (CF-33)", async () => {
+  it("counts one session in the singular, and offers nothing when none is recent", async () => {
     host.handlers.scanNow = () => {
       imported = { ...imported, sessionsImported: 1, backlog: 1 };
       return { copied: 1, waiting: 0 };
     };
-    const user = userEvent.setup();
     renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    expect(
-      await (await setup()).findByText("Found 1 session. Summarize it in the background?"),
-    ).toBeTruthy();
-  });
+    const step = await goTo(userEvent.setup(), SMARTER);
+    expect(await step.findByText("Found 1 session. Summarize it.")).toBeTruthy();
+    cleanup();
+    resetConnectStore();
+    client = createQueryClient();
 
-  it("a refetch never flips the counts back to Counting (CF-33)", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    const step = await setup();
-    await step.findByText(/^Found 214 sessions/);
-    host.handlers.importStatus = () => new Promise(() => {});
-    void client.invalidateQueries({ queryKey: ["importStatus"] });
-    await new Promise((r) => setTimeout(r, 20));
-    expect(step.queryByText(/Counting/)).toBeNull();
-    expect(step.getByText(/^Found 214 sessions/)).toBeTruthy();
-  });
-
-  it("a focused Skip keeps focus when the counts arrive and it becomes Not now (fix round 1)", async () => {
-    let finishScan = () => {};
-    host.handlers.scanNow = () =>
-      new Promise((resolve) => {
-        finishScan = () => {
-          imported = { ...imported, sessionsImported: 214, backlog: 38 };
-          resolve({ copied: 214, waiting: 0 });
-        };
-      });
-    const user = userEvent.setup();
-    renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    const step = await setup();
-    await step.findByText("Counting your Claude Code sessions…");
-    const skip = step.getByRole("button", { name: "Skip" });
-    skip.focus();
-    await act(async () => finishScan());
-    await step.findByText(/^Found 214 sessions/);
-    const notNow = step.getByRole("button", { name: "Not now" });
-    expect(document.activeElement).toBe(notNow);
-  });
-  it("counts that can't be read say so, with Try again, never Counting for good (B-M5)", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await goTo(user, ["Connect to Claude"]);
-    // From here on the counts can't be read, and nothing is cached.
-    const good = host.handlers.importStatus;
-    host.handlers.importStatus = () => {
-      throw new Error("Kepler's back end didn't answer. It may be restarting.");
-    };
-    client.removeQueries({ queryKey: ["importStatus"] });
-    await goTo(user, ["Search by meaning"]);
-    const step = await setup();
-    expect(await step.findByText(/couldn't count your Claude Code sessions/)).toBeTruthy();
-    expect(step.queryByText(/Counting/)).toBeNull();
-    // The step's own button still goes on.
-    expect(step.getByRole("button", { name: "Next" })).toBeTruthy();
-    host.handlers.importStatus = good as (typeof host.handlers)["importStatus"];
-    await user.click(step.getByRole("button", { name: "Try again" }));
-    const counts = await step.findByText(/^Found 214 sessions/);
-    // Try again went away with the counts: focus went to them, never <body>.
-    await waitFor(() => expect(document.activeElement).toBe(counts));
-  });
-
-  it("Not now queues nothing", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    await user.click(await screen.findByRole("button", { name: "Not now" }));
-    await (await setup()).findByRole("heading", { name: "You're set up" });
-    expect(called("importBacklog")).toHaveLength(0);
-  });
-
-  it("says so when nothing from the last 30 days needs a summary", async () => {
     host.handlers.scanNow = () => {
       imported = { ...imported, sessionsImported: 12, backlog: 0 };
       return { copied: 12, waiting: 0 };
     };
-    const user = userEvent.setup();
     renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    const step = await setup();
-    expect(await step.findByText(/Found 12 sessions\. None from the last 30 days/)).toBeTruthy();
-    expect(step.queryByRole("button", { name: "Summarize" })).toBeNull();
-    expect(step.getByRole("button", { name: "Next" })).toBeTruthy();
+    const again = await goTo(userEvent.setup(), SMARTER);
+    expect(
+      await again.findByText("Found 12 sessions. None from the last 30 days need a summary."),
+    ).toBeTruthy();
+    expect((await switchFor("Import your Claude Code history")).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
   });
 
-  it("a scan that outlasts the long limit says it may still be running, not that it failed", async () => {
-    const { RpcError } = await import("../src/renderer/src/rpc");
+  it("is left out when Claude Code has no session to import at all", async () => {
+    host.handlers.scanNow = () => ({ copied: 0, waiting: 0 });
+    renderApp();
+    const step = await goTo(userEvent.setup(), SMARTER);
+    await switchFor("Search by meaning");
+    await waitFor(() => expect(called("importStatus").length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(step.queryByRole("switch", { name: "Import your Claude Code history" })).toBeNull();
+  });
+
+  it("nothing recent to summarize: the switch is unavailable and its line says why", async () => {
     host.handlers.scanNow = () => {
-      throw new RpcError(
-        "Kepler's back end hasn't answered yet. It may still be working.",
-        "still_running",
-      );
+      imported = { ...imported, sessionsImported: 12, backlog: 0 };
+      return { copied: 12, waiting: 0 };
     };
-    const user = userEvent.setup();
     renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    const step = await setup();
-    const said = await step.findByText(/Copying your sessions may still be running/);
-    expect(said.getAttribute("role")).toBe("status");
-    expect(step.queryByRole("alert")).toBeNull();
+    const step = await goTo(userEvent.setup(), SMARTER);
+    const toggle = await switchFor("Import your Claude Code history");
+    await waitFor(() => expect(toggle.getAttribute("aria-disabled")).toBe("true"));
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    const why = step.getByText("Found 12 sessions. None from the last 30 days need a summary.");
+    expect(toggle.getAttribute("aria-describedby")).toBe(why.closest("[id]")?.id);
   });
 
-  it("shows a failed Summarize and lets the person try again or go on", async () => {
+  it("the live status says what the job does, never its numbers as they change", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const step = await goTo(user, SMARTER);
+    await step.findByText(/^Found 214 sessions/);
+    await user.click(await switchFor("Import your Claude Code history"));
+    const numbers = await step.findByText("0 of 38");
+    expect(numbers.closest('[role="status"]')).toBeNull();
+    expect(step.getByText("Summarizing").getAttribute("role")).toBe("status");
+  });
+
+  it("counts that can't be read say so, with Try again, and focus goes to the counts after", async () => {
+    const user = userEvent.setup();
+    const good = host.handlers.importStatus;
+    renderApp();
+    await goTo(user, CONNECT);
+    host.handlers.importStatus = () => {
+      throw new Error("Kepler's back end didn't answer. It may be restarting.");
+    };
+    client.removeQueries({ queryKey: ["importStatus"] });
+    await goOn(user);
+    const step = await at(SMARTER).then(() => setup());
+    expect(await step.findByText(/couldn't count your Claude Code sessions/)).toBeTruthy();
+    expect(step.getByRole("button", { name: "Next" })).toBeTruthy();
+    host.handlers.importStatus = good as (typeof host.handlers)["importStatus"];
+    await user.click(step.getByRole("button", { name: "Try again" }));
+    const counts = await step.findByText(/^Found 214 sessions/);
+    await waitFor(() => expect(document.activeElement).toBe(counts));
+  });
+
+  it("a failed queue says so, and the person can go on", async () => {
     host.handlers.importBacklog = () => {
       throw new Error("The database is busy.");
     };
     const user = userEvent.setup();
     renderApp();
-    await goTo(user, ["Connect to Claude", "Search by meaning"]);
-    const step = await setup();
-    await user.click(await step.findByRole("button", { name: "Summarize" }));
+    const step = await goTo(user, SMARTER);
+    await step.findByText(/^Found 214 sessions/);
+    await user.click(await switchFor("Import your Claude Code history"));
     expect((await step.findByRole("alert")).textContent).toContain("The database is busy.");
-    expect(step.getByRole("button", { name: "Not now" })).toBeTruthy();
+    expect(step.getByRole("button", { name: "Next" })).toBeTruthy();
   });
 });
 
-describe("the last step, built from the real status (CF-12, CF-35)", () => {
-  /** Skips to the last step and gives its text. */
-  async function atDone(user: User) {
-    renderApp();
-    const step = await setup();
-    while ((await title()) !== "You're set up") {
-      const before = await title();
-      await goOn(user);
-      await waitFor(async () => expect(await title()).not.toBe(before));
-    }
-    return step;
-  }
+describe("You're all set, built from the real status (CF-12, CF-35)", () => {
+  const standing = async (user: User) => {
+    const step = await goTo(user, DONE);
+    const list = await waitFor(() => {
+      const ul = step.getByRole("list");
+      expect(within(ul).getAllByRole("listitem").length).toBeGreaterThan(0);
+      return ul;
+    });
+    return {
+      step,
+      items: () =>
+        within(list)
+          .getAllByRole("listitem")
+          .map((li) => li.textContent),
+    };
+  };
 
-  it("names every app that is connected, and says nothing is left", async () => {
+  it("names every app that is connected, and what is ready", async () => {
     status = { ...status, claudeCode: "connected", claudeDesktop: "connected" };
     model = "ok";
     imported = { ...FRESH_IMPORT, autoSummarizeSince: "2026-12-01T00:00:00.000Z" };
-    const step = await atDone(userEvent.setup());
-    expect(await step.findByText("Claude Code and Claude Desktop share your memory.")).toBeTruthy();
-    expect(step.queryByRole("list", { name: "Left to do" })).toBeNull();
-    expect(step.getByText(/can change any of this in Settings/)).toBeTruthy();
+    renderApp();
+    const { step, items } = await standing(userEvent.setup());
+    await waitFor(() =>
+      expect(items()).toEqual([
+        "Claude Code and Claude Desktop are connected",
+        "Search by meaning is ready",
+      ]),
+    );
+    expect(step.getByText("Here's where things stand. Anything left can wait.")).toBeTruthy();
+    expect(step.getByText("Ctrl K").tagName).toBe("KBD");
   });
 
-  it("counts Codex when it is connected", async () => {
-    claude = { ...claude, codexFound: true, desktopFound: false };
-    status = { ...status, claudeCode: "connected", codex: "connected" };
-    model = "ok";
-    imported = { ...FRESH_IMPORT, autoSummarizeSince: "2026-12-01T00:00:00.000Z" };
-    const step = await atDone(userEvent.setup());
-    expect(await step.findByText("Claude Code and Codex share your memory.")).toBeTruthy();
-  });
-
-  it("with everything skipped, says nothing is connected and where each is in Settings", async () => {
-    const step = await atDone(userEvent.setup());
-    expect(await step.findByText("No Claude app is connected yet.")).toBeTruthy();
-    const left = step.getByRole("list", { name: "Left to do" });
-    const items = within(left)
-      .getAllByRole("listitem")
-      .map((li) => li.textContent);
-    expect(items).toEqual([
-      "Connect Claude Code and Claude Desktop in Settings, under Connections.",
-      "Download the search model in Settings, under Search model, so search finds memories by meaning.",
-      "Summarize your recent Claude Code sessions in Settings, under Import history.",
-    ]);
-    expect(step.queryByText(/now share one memory/)).toBeNull();
-  });
-
-  it("with only Claude Desktop on this PC, names it and nothing about Claude Code's history", async () => {
-    claude = { ...claude, found: false, signedIn: null };
-    status = { ...status, claudeDesktop: "connected" };
-    model = "ok";
-    const step = await atDone(userEvent.setup());
-    expect(await step.findByText("Claude Desktop shares your memory.")).toBeTruthy();
-    expect(step.queryByRole("list", { name: "Left to do" })).toBeNull();
-  });
-
-  it("when no Claude app was found, says so and where to connect later", async () => {
-    claude = { ...claude, found: false, signedIn: null, desktopFound: false };
-    model = "ok";
-    const step = await atDone(userEvent.setup());
-    expect(
-      await step.findByText("Kepler didn't find Claude Code or Claude Desktop on this PC."),
-    ).toBeTruthy();
-    const left = step.getByRole("list", { name: "Left to do" });
-    expect(left.textContent).toBe(
-      "Connect them in Settings, under Connections, once they're installed.",
+  it("with everything skipped, says what is off and where each is in Settings", async () => {
+    renderApp();
+    const { items } = await standing(userEvent.setup());
+    await waitFor(() =>
+      expect(items()).toEqual([
+        "No AI app is connected yet. Connect one in Settings, under Connected agents.",
+        "Search by meaning is off. Turn it on in Settings, under Search model.",
+        "Your Claude Code history isn't imported. Import it in Settings, under Import history.",
+      ]),
     );
   });
 
@@ -938,9 +964,15 @@ describe("the last step, built from the real status (CF-12, CF-35)", () => {
     status = { ...status, claudeCode: "connected" };
     model = "ok";
     imported = { ...FRESH_IMPORT, autoSummarizeSince: "2026-12-01T00:00:00.000Z" };
-    const step = await atDone(userEvent.setup());
-    const left = await step.findByRole("list", { name: "Left to do" });
-    expect(left.textContent).toBe("Sign in to Claude Code so it can write your session summaries.");
+    renderApp();
+    const { items } = await standing(userEvent.setup());
+    await waitFor(() =>
+      expect(items()).toEqual([
+        "Claude Code is connected",
+        "Sign in to Claude Code so it can write your session summaries.",
+        "Search by meaning is ready",
+      ]),
+    );
   });
 
   it("when the status can't be read, doesn't claim anything is connected", async () => {
@@ -948,13 +980,13 @@ describe("the last step, built from the real status (CF-12, CF-35)", () => {
       throw new Error("down");
     };
     model = "ok";
-    imported = { ...FRESH_IMPORT, autoSummarizeSince: "2026-12-01T00:00:00.000Z" };
-    const step = await atDone(userEvent.setup());
+    renderApp();
+    const { step } = await standing(userEvent.setup());
     expect(
       await step.findByText(
-        "Kepler couldn't check which Claude apps are connected. Settings, under Connections, shows it.",
+        "Kepler couldn't check which apps are connected. Settings, under Connected agents shows it.",
       ),
     ).toBeTruthy();
-    expect(step.queryByText(/share your memory|shares your memory/)).toBeNull();
+    expect(step.queryByText(/ connected$/)).toBeNull();
   });
 });

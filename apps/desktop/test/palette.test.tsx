@@ -265,10 +265,10 @@ describe("palette", () => {
   it("the connect and archived commands open their sheets", async () => {
     const user = userEvent.setup();
     const { unmount } = open();
-    await user.type(box(), "connect to claude");
+    await user.type(box(), "connect your agents");
     await user.keyboard("{Enter}");
     await waitFor(() =>
-      expect(shown()).toMatchObject({ sheet: "settings", sheetTarget: "claude" }),
+      expect(shown()).toMatchObject({ sheet: "settings", sheetTarget: "agents" }),
     );
     unmount();
 
@@ -301,7 +301,7 @@ describe("palette", () => {
   it("says how many results there are, and when there are none", async () => {
     const user = userEvent.setup();
     open();
-    // "Connect to Claude", and the Settings page "Connections".
+    // "Connect your agents", and the Settings page "Connected agents".
     await user.type(box(), "connect");
     await waitFor(() => expect(live()).toBe("2 results"));
     await user.type(box(), " nonsense");

@@ -1,4 +1,4 @@
-// The words for connecting Claude: one plain sentence for every code the back end sends, one
+// The words for connecting your agents: one plain sentence for every code the back end sends, one
 // label for every action, and the progress, next-step and restart lines. Nothing here is ever a
 // raw code, a command to run or a file to edit (area 1, CF-7); test/connect-copy.test.ts checks
 // that every code in the back end's lists has an entry.
@@ -12,28 +12,27 @@ import type {
   ConnectWarning,
   RestartResult,
 } from "@kepler/backend/protocol";
+import { AGENT_INFO, type ConnectClient } from "./agents";
 import { platformWords } from "./platform";
 
 /** "this PC" or "this Mac", claude.exe or claude: read once, when the window loads. */
 const W = platformWords();
 
-export type ConnectClient = "claude-code" | "claude-desktop" | "codex";
+export type { ConnectClient };
 
-export const CLIENT_NAMES: Record<ConnectClient, string> = {
-  "claude-code": "Claude Code",
-  "claude-desktop": "Claude Desktop",
-  codex: "Codex",
-};
+export const CLIENT_NAMES = Object.fromEntries(
+  Object.entries(AGENT_INFO).map(([client, info]) => [client, info.name]),
+) as Record<ConnectClient, string>;
 
 /** Git for Windows' download page (the user's call, 2026-12-08). */
 export const GIT_FOR_WINDOWS_URL = "https://git-scm.com/download/win";
 /** Claude Code's own page on updating it (checked 2026-12-09). */
 export const UPDATE_CLAUDE_CODE_URL = "https://code.claude.com/docs/en/setup#update-claude-code";
 
-/** The primary button, by what one tap would do. */
+/** The one tap's label, by what it would do (Ctrl+K, first run). */
 export const CONNECT_LABELS = {
-  connect: "Connect to Claude",
-  reconnect: "Reconnect to Claude",
+  connect: "Connect your agents",
+  reconnect: "Reconnect your agents",
   working: "Connecting…",
 } as const;
 
@@ -43,19 +42,17 @@ export const FAILURE_TEXT: Record<ConnectErrorCode, string> = {
   claude_too_old: "This version of Claude Code is too old for Kepler's plugin.",
   claude_failed: "Claude Code couldn't finish the change.",
   claude_timeout: "Claude Code took too long to answer.",
-  config_invalid: "One of Claude's settings files can't be read, so Kepler changed nothing.",
-  config_locked:
-    "One of Claude's settings files is in use or protected, so Kepler changed nothing.",
-  config_changed:
-    "One of Claude's settings files changed while Kepler was working, so Kepler changed nothing.",
+  config_invalid: "A settings file can't be read, so Kepler changed nothing.",
+  config_locked: "A settings file is in use or protected, so Kepler changed nothing.",
+  config_changed: "A settings file changed while Kepler was working, so Kepler changed nothing.",
   plan_expired: "Kepler restarted before it could make the change.",
   desktop_not_found: `Claude Desktop isn't on ${W.machine}.`,
   desktop_first_start: "Open Claude Desktop once so it can set itself up, then check again.",
-  program_missing: "Part of Kepler that Claude needs is missing.",
+  program_missing: "Part of Kepler that this agent needs is missing.",
   verify_failed: "Kepler was added, but it didn't answer properly when checked.",
   verify_timeout: "Kepler was added, but it didn't answer in time when checked.",
   plugin_missing: "Claude Code doesn't have Kepler's plugin turned on.",
-  dev_build: "This development copy of Kepler can't connect your Claude apps.",
+  dev_build: "This development copy of Kepler can't connect your agents.",
   no_runtime: "Kepler can't find the program it runs with. Reinstall Kepler.",
   // Shown under any row (Codex's too) and for a Disconnect: it names no app.
   unknown: "Something went wrong, so Kepler couldn't finish the change.",
@@ -144,29 +141,17 @@ export function failureButton(failure: ConnectFailureInfo): ConnectButton | null
   }
 }
 
-/**
- * A warning beside a result: `run` after a client connected (the user's sentence for Git), `plan`
- * beside the changes before anything is written.
- */
-export const WARNING_TEXT: Record<"run" | "plan", Record<ConnectWarning, string>> = {
-  run: {
-    git_bash_missing: "Connected, but briefings and session capture need Git for Windows.",
-    settings_unreadable:
-      "Connected, but Claude Code's own settings file can't be read, so Kepler left it alone.",
-    app_not_installed:
-      "Connected, but Kepler is running from the disk image. Move Kepler to Applications, open it from there and connect again, or Claude loses it after a restart.",
-  },
-  plan: {
-    git_bash_missing: "Claude Code needs Git for Windows for briefings and session capture.",
-    settings_unreadable:
-      "Claude Code's own settings file can't be read, so Kepler will leave it alone.",
-    app_not_installed:
-      "Kepler is running from the disk image. Move it to Applications and open it from there first, or Claude loses it after a restart.",
-  },
+/** A warning beside a result, after a client connected (the user's sentence for Git). */
+export const WARNING_TEXT: Record<ConnectWarning, string> = {
+  git_bash_missing: "Connected, but briefings and session capture need Git for Windows.",
+  settings_unreadable:
+    "Connected, but Claude Code's own settings file can't be read, so Kepler left it alone.",
+  app_not_installed:
+    "Connected, but Kepler is running from the disk image. Move Kepler to Applications, open it from there and connect again, or your agents lose it after a restart.",
 };
 
-export function warningText(code: ConnectWarning, where: "run" | "plan"): string {
-  return WARNING_TEXT[where][code] ?? FAILURE_TEXT.unknown;
+export function warningText(code: ConnectWarning): string {
+  return WARNING_TEXT[code] ?? FAILURE_TEXT.unknown;
 }
 
 /** The button beside each warning, if it has one. Open the file needs the file: see warningButton. */
@@ -201,13 +186,6 @@ export const STEP_TEXT: Record<"waiting" | "plan" | ConnectStep, (name: string) 
   verify: (name) => `Checking that ${name} can reach Kepler…`,
 };
 
-/** One client's finished result, before its next step and warnings. */
-export const RESULT_TEXT = {
-  connected: (name: string) => `${name} is connected and answering.`,
-  unchanged: (name: string) => `${name} was already connected and is answering.`,
-  skipped: (name: string) => `${name} isn't on ${W.machine}.`,
-} as const;
-
 /** What is left for the person after a client connected. */
 export const NEXT_TEXT: Record<
   NonNullable<ConnectNext> | "desktop_next_start",
@@ -218,6 +196,7 @@ export const NEXT_TEXT: Record<
       ? "Start a new Claude Code session: it opens with your briefing."
       : `Start a new ${name} session to use your memory.`,
   restart_desktop: () => "Restart Claude Desktop so it picks up the change.",
+  restart_app: (name) => `If ${name} is open, restart it so it picks up the change.`,
   desktop_next_start: () => "Claude Desktop picks up the change the next time it starts.",
 };
 
@@ -270,37 +249,88 @@ export const DISCONNECT_TEXT = {
     "Kepler can't find Claude Code, so its plugin is still turned on. Show Kepler where Claude Code is to finish.",
 } as const;
 
-/** Settings → Claude's own lines: the lead, the rows, the backups and "See what changes". */
+/** "Claude Code, Codex and Zed": names in a sentence, the last one after "and". */
+export function listNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** What connecting an agent gains, in one line: the row's words while it isn't connected. */
+export function gainText(client: ConnectClient): string {
+  switch (client) {
+    case "claude-code":
+    case "codex":
+      return "Briefed at each start. Sessions summarized.";
+    case "claude-desktop":
+      return "Searches and saves memories, sums up chats.";
+    case "copilot":
+      return "Searches and saves memories in VS Code.";
+    default:
+      return "Searches and saves memories.";
+  }
+}
+
+/** Connected agents' own lines (Settings, and the same list in first run): the lead, the rows and the notes under them. */
 export const SECTION_TEXT = {
-  lead: `Give Claude your memory in one click. Kepler connects every Claude app on ${W.machine}, backs up anything it changes, and you can disconnect any time.`,
-  allConnected: `Every Claude app on ${W.machine} shares your memory. A new Claude Code session starts with a briefing and is summarized when it ends; Claude Desktop chats can read and save your memory.`,
+  lead: "Give your coding agents one shared memory. Kepler backs up every file it changes, and you can disconnect any agent at any time.",
+  allConnected: `Every agent on ${W.machine} shares your memory. A new Claude Code session starts with a briefing and is summarized when it ends; the others can read and save your memory.`,
   // Claude Code connected but its briefings wait for Git for Windows (its row says so).
-  allConnectedShort: `Every Claude app on ${W.machine} shares your memory.`,
-  allConnectedDesktop: "Claude Desktop shares your memory: its chats can read and save it.",
-  states: {
-    connected: "Connected",
-    not_connected: "Not connected",
-    out_of_date: "Needs reconnecting",
-    missing: `Not found on ${W.machine}`,
-  },
-  backedUp: "Kepler backed up the old files in",
-  // Claude Code isn't found: one message, whether or not Claude Desktop is (CF-39).
-  codeMissing: `Kepler can't find Claude Code on ${W.machine}. If it's installed, show Kepler where ${W.claudeProgram} is: it's usually in your user folder under ${W.claudeFolder}.`,
-  // One sentence and no action in it: its buttons are Locate claude.exe… and Check again.
-  noneFound: `Kepler can't find Claude Code or Claude Desktop on ${W.machine}.`,
-  seeChanges: "See what changes",
-  planLead: "Connecting makes these changes. Every file is backed up first.",
-  planReading: (name: string) => `Reading ${name}'s settings…`,
-  planNothing: (name: string) => `Nothing to change for ${name}.`,
-  connectCodex: "Connect Codex",
-  reconnectCodex: "Reconnect Codex",
+  allConnectedShort: `Every agent on ${W.machine} shares your memory.`,
+  allConnectedDesktop: `Every agent on ${W.machine} shares your memory: they can read and save it.`,
+  /** The list's head: how many agents are on this PC, and how many of them are connected. */
+  onThisPc: (here: number, connected: number) =>
+    connected > 0 ? `${here} on ${W.machine}, ${connected} connected` : `${here} on ${W.machine}`,
+  connectAll: (count: number) => `Connect all ${count}`,
+  connect: "Connect",
+  reconnect: "Reconnect",
   disconnect: "Disconnect",
+  /** A connected row's mark of success, beside the check. */
+  connected: "Connected",
+  /** The row's line when an update left it behind. */
+  needsReconnect: "Needs reconnecting after an update.",
+  /** An agent that isn't on this PC, when its row is opened. */
+  notHere: `Not on ${W.machine}.`,
+  /** A row's link to the agent's own site, when it isn't on this PC. */
+  getAgent: (name: string) => `Get ${name}`,
+  /** The ⋯ button's name, for a screen reader. */
+  moreFor: (name: string) => `More for ${name}`,
+  /** The rows, for a screen reader. */
+  listLabel: "Agents",
+  /** The one row under the list that holds the agents that aren't on this PC. */
+  absentFold: (names: string, many?: boolean) =>
+    `${names} ${many ? "aren't" : "isn't"} on ${W.machine}`,
+  /** After something was written: Kepler's own copy, never a path. */
+  backedUp: "Kepler backed up the files it changed.",
+  // Claude Code isn't found: one message, whether or not Claude Desktop is (CF-39).
+  codeMissing: `Kepler can't find Claude Code on ${W.machine}. If it's installed, show Kepler where its program is.`,
+  /** Claude Code's row when its folder is here but its program isn't: said once, in the row. */
+  programNotFound: "Claude Code's program wasn't found.",
+  // One sentence and no action in it: its buttons are Locate claude.exe (claude on a Mac)… and Check again.
+  noneFound: `Kepler can't find Claude Code or Claude Desktop on ${W.machine}.`,
+  /** The banner when a run connected something: the names, then what to do next. */
+  joined: (names: string, many?: boolean) => `${names} ${many ? "are" : "is"} connected`,
+  joinedNext: "Start a new session in each one to use your memory.",
+} as const;
+
+/** "What does connecting change?": plain sentences, no files, no diffs. */
+export const EXPLAIN_TEXT = {
+  open: "What does connecting change?",
+  title: "What connecting changes",
+  addsTo: (name: string) => `Adds Kepler to ${name}'s tools.`,
+  // Past three agents the list would be longer than the answer.
+  addsToEach: "Adds Kepler to each app's tools.",
+  plugin: "Adds Kepler's plugin to Claude Code, for its briefing.",
+  keeps: "Keeps your other tools and settings as they are.",
+  backsUp: "Backs up every file before changing it.",
+  undo: "You can disconnect any app here in Settings.",
+  /** The same, in first-run setup: Settings isn't where the person is yet. */
+  undoLater: "You can disconnect any app later in Settings.",
 } as const;
 
 /** The status lines above the clients. */
 export const STATUS_TEXT = {
-  checking: "Checking your Claude apps…",
-  failed: "Kepler couldn't check your Claude apps.",
+  checking: "Checking your agents…",
+  failed: "Kepler couldn't check your agents.",
   repairing: "Updating Kepler's connection…",
   checkAgain: "Check again",
   tryAgain: "Try again",
@@ -310,10 +340,11 @@ export const STATUS_TEXT = {
 export const CHIP_TEXT = {
   repairing: STATUS_TEXT.repairing,
   connecting: "Connecting to Claude…",
-  connectingCodex: "Connecting Codex…",
+  connectingAgents: "Connecting your agents…",
+  connectingOne: (name: string) => `Connecting ${name}…`,
   notConnected: "Claude isn't connected",
   outOfDate: "Claude needs reconnecting",
-  codexOutOfDate: "Codex needs reconnecting",
+  agentOutOfDate: (name: string) => `${name} needs reconnecting`,
   // Claude Code's folder is here but not its program: the action only opens Settings (Locate).
   codeUnfound: "Kepler can't find Claude Code",
   connect: "Connect",
@@ -321,8 +352,11 @@ export const CHIP_TEXT = {
   openSettings: "Open Settings",
 } as const;
 
-/** A run going, by what it connects: Codex alone (its own button), or the Claude apps. */
+/** A run going, by what it connects: one agent by name, the Claude apps, or several agents. */
 export function runningText(run: ConnectRun): string {
-  const codexOnly = run.clients.length > 0 && run.clients.every((c) => c.client === "codex");
-  return codexOnly ? CHIP_TEXT.connectingCodex : CHIP_TEXT.connecting;
+  const clients = run.clients.map((c) => c.client);
+  if (clients.length === 1)
+    return CHIP_TEXT.connectingOne(CLIENT_NAMES[clients[0] as ConnectClient]);
+  const claudeOnly = clients.every((c) => c === "claude-code" || c === "claude-desktop");
+  return claudeOnly ? CHIP_TEXT.connecting : CHIP_TEXT.connectingAgents;
 }

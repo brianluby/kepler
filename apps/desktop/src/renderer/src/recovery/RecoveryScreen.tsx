@@ -1,6 +1,6 @@
 // What the window shows when the back end can't serve the app (G-1): the database can't be
 // opened, a newer Kepler made it, the disk is full, or the back end keeps stopping. One sentence,
-// the path, and the actions that apply.
+// and the actions that apply. The data folder's location is never printed: a button opens it.
 import type { HostProblem } from "@kepler/backend/protocol";
 import { type ReactNode, useState } from "react";
 import controls from "../components/controls.module.css";
@@ -88,9 +88,9 @@ export function RecoveryScreen({ problem }: { problem: HostProblem }) {
       <p className={styles.text}>
         {problem.kind === "newer"
           ? "Your memories are safe: this version of Kepler doesn't change them."
-          : "Your memories have not been deleted."}
+          : "Your memories have not been deleted."}{" "}
+        Kepler keeps everything in one folder on this PC.
       </p>
-      <p className={styles.path}>{problem.path}</p>
 
       <div className={styles.actions}>
         <button

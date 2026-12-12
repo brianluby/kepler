@@ -59,8 +59,9 @@ describe("Settings → Background work", () => {
     expect(
       screen.getByText("Claude took too long to write the summary and was stopped."),
     ).toBeTruthy();
-    // The hint points at the full text, and doesn't ask the person to fix a raw error.
-    expect(screen.getByText(/worker\.log/)).toBeTruthy();
+    // The hint points at the full text, in plain words and without a file name.
+    expect(screen.getByText(/Choose Retry failed to try them again/)).toBeTruthy();
+    expect(screen.queryByText(/worker\.log/)).toBeNull();
     expect(screen.queryByText(/Fix what it says/)).toBeNull();
     expect(screen.getByText(/2 jobs/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Retry failed" }));

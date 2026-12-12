@@ -40,6 +40,7 @@ function sandbox() {
     KEPLER_CLAUDE_HOME: claudeHome,
     KEPLER_DESKTOP_CONFIG: desktop,
     KEPLER_CODEX_HOME: join(root, ".codex"),
+    KEPLER_AGENTS_HOME: join(root, "agents"),
     KEPLER_CLAUDE_BIN: FAKE_CLAUDE,
     FAKE_CLAUDE_LOG: join(root, "claude-calls.log"),
     CLAUDE_CODE_GIT_BASH_PATH: gitBash,
@@ -92,10 +93,33 @@ describe("the uninstaller's disconnect (G-2)", () => {
     expect(existsSync(join(s.root, "Kepler", "claude-plugin"))).toBe(false);
   });
 
+  it("takes Kepler out of each other coding agent's config and keeps the rest", async () => {
+    const s = sandbox();
+    const cursor = join(s.root, "agents", ".cursor", "mcp.json");
+    mkdirSync(join(s.root, "agents", ".cursor"), { recursive: true });
+    writeFileSync(cursor, '{\n  // mine\n  "mcpServers": { "other": { "command": "x" } }\n}\n');
+    const before = readFileSync(cursor, "utf8");
+    for (const agent of ["cursor", "copilot", "gemini-cli", "antigravity", "zed"]) {
+      expect(await s.connect(agent)).toBe(0);
+      expect(s.uninstallDisconnect(agent).status).toBe(0);
+    }
+    expect(readFileSync(cursor, "utf8")).toBe(before);
+    expect(readFileSync(join(s.root, "agents", ".gemini", "settings.json"), "utf8")).not.toContain(
+      "kepler",
+    );
+  });
+
   it("answers 0 and changes nothing for a client that isn't connected", () => {
     const s = sandbox();
     const before = readFileSync(s.desktop, "utf8");
-    for (const client of ["claude-code", "claude-desktop", "codex"]) {
+    for (const client of [
+      "claude-code",
+      "claude-desktop",
+      "codex",
+      "cursor",
+      "antigravity",
+      "zed",
+    ]) {
       expect(s.uninstallDisconnect(client).status).toBe(0);
     }
     expect(readFileSync(s.desktop, "utf8")).toBe(before);

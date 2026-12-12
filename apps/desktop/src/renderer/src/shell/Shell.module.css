@@ -66,3 +66,24 @@
 .updateSlot > * {
   pointer-events: auto;
 }
+
+/* The Get started card: bottom right of the home view, where nothing else sits (the latest saves
+   are bottom left, the dock in the middle). Lifted over the dock's top where the window is too
+   narrow for the two to sit side by side, as the home view's left column is. */
+.startSlot {
+  position: absolute;
+  z-index: var(--layer-dock);
+  right: 16px;
+  bottom: 16px;
+  pointer-events: none;
+}
+
+.startSlot > * {
+  pointer-events: auto;
+}
+
+@media (max-width: 1099px) {
+  .startSlot {
+    bottom: 96px;
+  }
+}

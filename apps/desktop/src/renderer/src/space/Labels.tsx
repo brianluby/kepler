@@ -18,6 +18,7 @@ export function Labels({
   inert,
   inView = null,
   tabbable = true,
+  quiet = false,
   onFocusProject,
   onFocusSun,
 }: {
@@ -28,6 +29,8 @@ export function Labels({
   tabbable?: boolean;
   /** The body in view ("sun" or a project id): the other names fade back. Null: the whole system. */
   inView?: string | null;
+  /** First run's welcome is over the space: the names keep their counts but no "+N" new pills. */
+  quiet?: boolean;
   scene: SpaceScene;
   /** The label ids the last placement pass kept. */
   visible: ReadonlySet<string>;
@@ -45,7 +48,7 @@ export function Labels({
     return (
       <>
         <span className={styles.count}>{c.memories}</span>
-        {c.fresh > 0 && <span className={styles.fresh}>+{c.fresh}</span>}
+        {c.fresh > 0 && !quiet && <span className={styles.fresh}>+{c.fresh}</span>}
       </>
     );
   };

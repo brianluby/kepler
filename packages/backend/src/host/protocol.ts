@@ -100,6 +100,8 @@ import type {
   SummaryModelInput,
 } from "../ops-app-only/summarizer.js";
 import type {
+  ConfigAgent,
+  ConnectClient,
   DocAuthor,
   LinkView,
   Memory,
@@ -120,7 +122,9 @@ export type {
   ClaudePathInput,
   ClaudeStatus,
   ClientStatus,
+  ConfigAgent,
   ConnectAllInput,
+  ConnectClient,
   ConnectErrorCode,
   ConnectFailureAction,
   ConnectFailureInfo,

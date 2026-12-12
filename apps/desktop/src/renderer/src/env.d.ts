@@ -1,6 +1,14 @@
 /** The space's quality tier (space spec §11). */
 type GraphicsQuality = "auto" | "high" | "balanced" | "low";
 
+/** The onboarding's object in config.json (main/settings.ts Onboarding). Every field optional. */
+interface Onboarding {
+  /** ISO time first-run setup ended. */
+  setupFinishedAt?: string;
+  checklistDismissed?: boolean;
+  checklistTicks?: string[];
+}
+
 interface AppInfo {
   /** From package.json. */
   version: string;
@@ -24,6 +32,10 @@ interface Window {
     getFirstRunDone(): Promise<boolean>;
     /** Records that setup is over. Rejects, with a sentence to show, when config.json can't be written. */
     setFirstRunDone(): Promise<void>;
+    /** The onboarding's object ({} when missing). Optional: an older preload or a test may lack it. */
+    getOnboarding?(): Promise<Onboarding>;
+    /** Merges a patch (ticks are a union); resolves with what is stored. Rejects with a sentence. */
+    setOnboarding?(patch: Onboarding): Promise<Onboarding>;
     appInfo(): Promise<AppInfo>;
     /** Opens the folder picker, titled for linking (the default) or exporting. The chosen folder, or null if cancelled. */
     pickFolder(purpose?: "link" | "export"): Promise<string | null>;
