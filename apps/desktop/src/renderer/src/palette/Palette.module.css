@@ -21,7 +21,7 @@
   border-radius: var(--radius-island);
   /* No light edge: the shared popover shadow's 1 px ring and top highlight, and a focus frame on
      the field, read as a white line round the palette's corners. */
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-palette);
   overflow: hidden;
   transform-origin: 50% 0;
   /* Opened from the keyboard many times a day: quick in, and Esc closes it at once. */

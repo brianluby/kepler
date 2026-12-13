@@ -1,6 +1,9 @@
 /*
  * Every color, shadow, radius, font and easing in the app. Space spec §10.
- * Contrast dark (Agreed 2026-12-05): a near-black void, solid 1px lines, small corners. One cool
+ * Contrast dark (Agreed 2026-12-05): a near-black void, solid 1px lines, small corners. The
+ * Sessions sheet alone (Agreed 2026-12-13) uses rounder corners (12/10/8/6/4) and layered depth:
+ * sunken wells, a raised reading pane, soft shadows and a faint top highlight (the --well, --lifted,
+ * --edge-*, --recess and --lift-* tokens below). One cool
  * accent (2026-12-07), used sparingly: links, text selection and the caret, checked controls,
  * search matches, the active search result and the undo action. Primary buttons, the active dock
  * pill and focus rings stay white. State is still never colour alone: it keeps a second cue
@@ -101,6 +104,29 @@
     0 0 0 1px var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 32px 80px rgba(0, 0, 0, 0.65);
   --ring-hairline: 0 0 0 1px var(--hairline);
+  /* The Ctrl+K palette: the popover's drop alone, no edge or top light (2026-12-13). */
+  --shadow-palette: 0 16px 40px rgba(0, 0, 0, 0.6);
+
+  /* Layered depth, for the Sessions sheet only (Agreed 2026-12-13): a sunken well below the sheet,
+     a lifted reading pane above it, faint white edges instead of the hairline, and soft shadows
+     with a faint highlight along the top edge. The edges are white at a low alpha so they read on
+     every one of these surfaces. */
+  --well: #0b0c0e; /* sunken: the projects rail, the search, the tab track, a run's steps */
+  --lifted: #131417; /* raised: the reading pane, the popover */
+  --tint-1: rgba(255, 255, 255, 0.02); /* a quiet button's fill */
+  --tint-2: rgba(255, 255, 255, 0.035); /* a rail row under the pointer */
+  --edge-1: rgba(255, 255, 255, 0.05);
+  --edge-2: rgba(255, 255, 255, 0.08);
+  --edge-3: rgba(255, 255, 255, 0.12); /* an edge under the pointer */
+  --shade: rgba(0, 0, 0, 0.55); /* the dark side of a small planet, a thumb's drop */
+  --no-project-dark: #2a2b2e; /* a planet swatch for no project, from dark to light */
+  --no-project-light: #b0b1b5;
+  --success-tint: rgba(130, 203, 146, 0.1); /* behind a run's check mark, always with the mark */
+  --failure-tint: rgba(242, 109, 109, 0.12); /* behind a failed step's cross, always with words */
+  --rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --recess: inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+  --lift-1: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 18px -6px rgba(0, 0, 0, 0.55);
+  --lift-3: 0 2px 6px rgba(0, 0, 0, 0.5), 0 30px 80px -20px rgba(0, 0, 0, 0.75);
 
   /* Project ramps: the grey planet texture mapped from dark to light. None in the amber band. */
   --ramp-slate-blue-dark: #2b3542;
@@ -137,6 +163,7 @@
   /* Corners are small and follow size */
   --radius-window: 14px; /* the Settings window */
   --radius-island: 12px; /* the dock and what unfolds from it, the palette, the reading panel */
+  --radius-well: 10px; /* the Sessions sheet's rail and reading pane (2026-12-13) */
   --radius-card: 8px; /* cards, popovers */
   --radius-row: 6px;
   --radius-button: 6px;

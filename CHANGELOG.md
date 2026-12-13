@@ -8,6 +8,21 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+### Changed
+
+- **A new Sessions sheet: every agent, every project, and the transcript beside the list.** A row
+  of chips filters by agent, each with its logo and a count, and covers every connected agent, not
+  only the Claude apps and Codex; "+N" lists the connected agents with no sessions yet. Your
+  projects sit in a rail on the left with when each was last active and the agents used. The list
+  is grouped into Today, Yesterday, Earlier this week, Last week and then months, and each group
+  folds. The chosen session opens in a pane on the right with its Summary, Transcript and
+  Memories saved: the transcript names the agent that replied, cuts long messages with Show more,
+  folds each run of tool steps into one line ("Read 2 files and searched once") that opens into
+  its steps and says when one failed, finds words anywhere in it with Enter to step through, and
+  lists your prompts so you can jump to one. Claude Code and Codex sessions get a Copy resume
+  command. Press / to search and T to switch between the summary and the transcript. The sheet
+  has rounder corners and a sense of depth: a sunken rail and a raised reading pane.
+
 ### Fixed
 
 - **No more white line round the search box.** Opening Search everything (Ctrl+K) drew a white
