@@ -25,10 +25,16 @@ describe("Connected agents: focus rings", () => {
     );
   });
 
-  it("a row's line, the banner's text and a quieter line show the ring when Kepler gives them focus", () => {
-    expect(ruleIn(list, String.raw`\.line\[tabindex\]:focus`)).toContain("2px solid var(--focus)");
-    expect(ruleIn(list, String.raw`\.bannerText:focus`)).toContain("2px solid var(--focus)");
-    expect(ruleIn(list, String.raw`\.noteText:focus`)).toContain("2px solid var(--focus)");
+  it("a row's line, the banner's text and a quieter line show the ring for keyboard or programmatic focus, not for a click", () => {
+    for (const selector of [
+      String.raw`\.line\[tabindex\]`,
+      String.raw`\.bannerText`,
+      String.raw`\.noteText`,
+    ]) {
+      expect(ruleIn(list, `${selector}:focus-visible`)).toContain("2px solid var(--focus)");
+      // A bare :focus rule would draw it for a mouse click too.
+      expect(ruleIn(list, `${selector}:focus`)).toBe("");
+    }
   });
 
   it("the menu's items and the fold keep the app's ring inside their edges", () => {

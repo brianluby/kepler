@@ -160,6 +160,17 @@ export function ResizeHandle({
   );
 }
 
+/**
+ * A pane's width as the grid column it fills: its box plus its horizontal margins (a pane that
+ * is inset inside its column, like the Settings index, still resizes by the column's width).
+ */
+function columnWidth(el: HTMLElement): number {
+  const style = getComputedStyle(el);
+  const margins =
+    (Number.parseFloat(style.marginLeft) || 0) + (Number.parseFloat(style.marginRight) || 0);
+  return el.getBoundingClientRect().width + margins;
+}
+
 /** Measures an element's width or height, for a ResizeAxis. */
 export function measureOf(ref: RefObject<HTMLElement | null>, side: "width" | "height") {
   return () => ref.current?.getBoundingClientRect()[side] ?? 0;
@@ -196,7 +207,7 @@ export function PaneSplitter({
       className={[styles.splitter, className].filter(Boolean).join(" ")}
       onReset={onReset}
       x={{
-        measure: () => pane.current?.getBoundingClientRect().width ?? width,
+        measure: () => (pane.current ? columnWidth(pane.current) : width),
         min,
         max: () => max,
         onChange,

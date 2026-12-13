@@ -79,7 +79,7 @@
 
 .quiet {
   background: var(--tint-1);
-  box-shadow: 0 0 0 1px var(--edge-2);
+  box-shadow: 0 0 0 var(--line-width) var(--edge-2);
 }
 
 .chip:hover,
@@ -100,7 +100,7 @@
   color: var(--text);
   box-shadow:
     var(--rim-top),
-    0 0 0 1px var(--selected-ring),
+    0 0 0 var(--line-width) var(--selected-ring),
     var(--lift-1);
 }
 
@@ -109,13 +109,13 @@
   color: var(--text);
   box-shadow:
     var(--rim-top),
-    0 0 0 1px var(--edge-2);
+    0 0 0 var(--line-width) var(--edge-2);
 }
 
 .quiet:hover {
   background: var(--raised);
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--edge-3);
+  box-shadow: 0 0 0 var(--line-width) var(--edge-3);
 }
 
 .quiet[aria-pressed="true"] {
@@ -123,7 +123,7 @@
   color: var(--text);
   box-shadow:
     var(--rim-top),
-    0 0 0 1px var(--selected-ring);
+    0 0 0 var(--line-width) var(--selected-ring);
 }
 
 /* "+N": connected agents with no sessions yet, below the chip */
@@ -143,7 +143,7 @@
   background: var(--lifted);
   box-shadow:
     var(--rim-top),
-    0 0 0 1px var(--edge-2),
+    0 0 0 var(--line-width) var(--edge-2),
     var(--lift-3);
 }
 
@@ -193,7 +193,7 @@
 .search:hover {
   box-shadow:
     var(--recess),
-    0 0 0 1px var(--edge-2);
+    0 0 0 var(--line-width) var(--edge-2);
 }
 
 .search:focus-within {
@@ -254,7 +254,7 @@
   background: var(--raised);
   box-shadow:
     var(--rim-top),
-    0 0 0 1px var(--edge-1);
+    0 0 0 var(--line-width) var(--edge-1);
   color: var(--tertiary);
   font: 500 10.5px / 1 var(--font-mono);
 }
@@ -342,7 +342,7 @@
   background: var(--raised);
   box-shadow:
     var(--rim-top),
-    0 0 0 1px var(--selected-ring),
+    0 0 0 var(--line-width) var(--selected-ring),
     var(--lift-1);
   transform: translateY(var(--y, 0));
 }
@@ -397,7 +397,7 @@
   justify-self: center;
   border-radius: 50%;
   box-shadow:
-    0 0 0 1px var(--edge-1),
+    0 0 0 var(--line-width) var(--edge-1),
     0 2px 4px var(--shade);
 }
 
@@ -540,7 +540,7 @@
   background: var(--raised);
   box-shadow:
     var(--rim-top),
-    0 0 0 1px var(--selected-ring),
+    0 0 0 var(--line-width) var(--selected-ring),
     var(--lift-1);
 }
 

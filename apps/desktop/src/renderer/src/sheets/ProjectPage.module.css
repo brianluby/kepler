@@ -10,7 +10,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   /* In the wide stage the page stays a readable 1180px column, centred, never a 1440px stretch. */
-  padding: 0 max(24px, calc((100% - 1180px) / 2)) 24px max(16px, calc((100% - 1180px) / 2));
+  padding: 0 max(24px, calc((100% - 1180px) / 2)) 36px max(16px, calc((100% - 1180px) / 2));
   container-type: inline-size;
 }
 
@@ -94,7 +94,8 @@
 }
 
 .text:hover {
-  background: var(--raised);
+  background: var(--well);
+  box-shadow: var(--recess-on);
 }
 
 .text:focus-visible {
@@ -120,50 +121,56 @@ textarea.edit {
   flex: none;
 }
 
+/* A sunken track with the chosen tab raised in it (state by the lift and its full ring as well as
+   by the brighter word), as the Sessions reading pane's tabs. */
 .tabs {
-  display: flex;
-  gap: 4px;
-  margin: 0 0 20px 8px;
-  border-bottom: 1px solid var(--hairline);
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  max-width: calc(100% - 8px);
+  gap: 2px;
+  margin: 0 0 24px 8px;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
 }
 
 .tab {
-  position: relative;
-  height: 38px;
-  padding: 0 12px;
+  flex: none;
+  height: 32px;
+  padding: 0 18px;
   border: 0;
+  border-radius: var(--radius-row);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--tertiary);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
-  transition: color var(--dur-fast) var(--ease);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 
 .tab[aria-selected="true"] {
+  background: var(--raised);
   color: var(--text);
-}
-
-/* The selected tab is underlined in white: state by a line as well as by the brighter word. */
-.tab[aria-selected="true"]::after {
-  position: absolute;
-  right: 8px;
-  bottom: -1px;
-  left: 8px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--text);
-  content: "";
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
 }
 
 .tab:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: -4px;
-  border-radius: var(--radius-button);
+  outline-offset: -2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .tab:hover {
+  .tab:hover:not([aria-selected="true"]) {
+    background: var(--tint-2);
     color: var(--text);
   }
 }
@@ -192,7 +199,11 @@ textarea.edit {
 
 .group {
   border-radius: var(--radius-card);
-  box-shadow: var(--ring-hairline);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
 }
 
 .row {
@@ -281,8 +292,9 @@ textarea.edit {
   padding: 0;
   overflow: hidden;
   list-style: none;
-  border-radius: var(--radius-row);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
 }
 
 .box > li + li {
@@ -321,8 +333,8 @@ textarea.edit {
   height: 18px;
   margin: 0;
   border-radius: var(--radius-small);
-  background: var(--void);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  background: var(--lifted);
+  box-shadow: inset 0 0 0 var(--line-width) var(--line-strong);
   appearance: none;
   cursor: pointer;
   transition:
@@ -438,11 +450,11 @@ textarea.edit {
 @media (hover: hover) and (pointer: fine) {
   .check:hover,
   .box > .item:hover {
-    background: var(--raised);
+    background: var(--tint-2);
   }
 
   .small:hover {
-    background: var(--sheet);
+    background: var(--raised);
     color: var(--text);
   }
 }
@@ -457,8 +469,14 @@ textarea.edit {
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
   .group,
-  .box {
+  .box,
+  .tabs {
     outline: 1px solid ButtonText;
+  }
+
+  .tab[aria-selected="true"]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 
   .tick:not(:focus-visible) {

@@ -73,6 +73,7 @@ const SHADOW_TOKENS = [
   "ring-hairline",
   "rim-top",
   "recess",
+  "recess-on",
   "lift-1",
   "lift-3",
   "shadow-palette",

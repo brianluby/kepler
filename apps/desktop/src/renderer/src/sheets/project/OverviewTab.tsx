@@ -130,163 +130,164 @@ export function OverviewTab({
 
       <AddedChart memories={memories} clientOf={clientOf} now={now} onPick={onPickSpan} />
 
-      <div className={styles.pair}>
-        <section className={styles.block} aria-labelledby="agents-h">
-          <h3 id="agents-h" className={styles.blockTitle}>
-            Agents in this project
-          </h3>
-          {agents.length === 0 ? (
-            <p className={styles.help}>No agent has worked here yet.</p>
-          ) : (
-            <table className={styles.agents}>
-              <thead>
-                <tr>
-                  <th scope="col">Agent</th>
-                  <th scope="col" className={styles.num}>
-                    Sessions
-                  </th>
-                  <th scope="col" className={styles.num}>
-                    Memories
-                  </th>
-                  <th scope="col">Last active</th>
-                </tr>
-              </thead>
-              <tbody>
-                {agents.map((a) => (
-                  <tr key={a.agent}>
-                    <th scope="row">
-                      <span className={styles.agentName}>
-                        <AgentMark agent={a.agent} tile />
-                        {AGENT_NAME[a.agent]}
-                      </span>
-                    </th>
-                    <td className={styles.num}>{a.agent === "you" ? "–" : a.sessions}</td>
-                    <td className={styles.num}>
-                      <span className={styles.share}>
-                        <span className={styles.track} aria-hidden="true">
-                          <span
-                            className={styles.fill}
-                            style={{
-                              width: `${memories.length ? (a.memories / memories.length) * 100 : 0}%`,
-                              background: AGENT_COLOR[a.agent],
-                            }}
-                          />
-                        </span>
-                        {a.memories}
-                      </span>
-                    </td>
-                    <td className={styles.when}>{a.last ? capital(sinceLabel(a.last)) : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
-        <section className={styles.block} aria-labelledby="kinds-h">
-          <h3 id="kinds-h" className={styles.blockTitle}>
-            What it remembers
-          </h3>
-          <ul className={styles.kinds}>
-            {kinds.map((k, i) => (
-              <li key={k.kind}>
-                <button
-                  type="button"
-                  className={styles.kind}
-                  aria-label={`${KINDS_PLURAL[k.kind]}, ${k.count}. Show them`}
-                  onClick={() => onPickKind(k.kind)}
-                >
-                  <span className={styles.kindLine}>
-                    <span className={styles.kindName}>{KINDS_PLURAL[k.kind]}</span>
-                    <span className={styles.count}>{k.count}</span>
-                    <span className={styles.pct}>
-                      {Math.round((k.count / memories.length) * 100)}%
-                    </span>
-                    <span className={styles.chev} aria-hidden="true">
-                      <ChevronIcon />
-                    </span>
-                  </span>
-                  <span className={styles.track} aria-hidden="true">
-                    <span
-                      className={`${styles.fill} ${styles.grow}`}
-                      style={{
-                        width: `${(k.count / (kinds[0]?.count ?? 1)) * 100}%`,
-                        animationDelay: `${i * 45}ms`,
-                      }}
-                      data-top={i === 0 ? "" : undefined}
-                    />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {kinds.length > 0 && <p className={styles.help}>Pick a kind to see those memories.</p>}
-        </section>
-      </div>
-
-      <div className={styles.pair}>
-        <section className={styles.block} aria-labelledby="recent-h">
-          <h3 id="recent-h" className={styles.blockTitle}>
-            Recent activity
-          </h3>
-          {recent.length === 0 ? (
-            <p className={styles.help}>Nothing yet. Claude saves memories here as you work.</p>
-          ) : (
-            <ul className={styles.recent}>
-              {recent.map((m) => (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    className={styles.recentRow}
-                    onClick={() => dispatch({ type: "selectMemory", id: m.id })}
-                  >
-                    <span className={styles.recentKind}>{KIND[m.kind]}</span>
-                    <span className={styles.recentTitle}>{m.title}</span>
-                    <span className={styles.recentWho}>
-                      {AGENT_NAME[agentOf(m, clientOf)]}, {sinceLabel(m.updatedAt)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {documents && (
-          <section className={styles.block} aria-labelledby="docs-h">
-            <h3 id="docs-h" className={styles.blockTitle}>
-              Documents
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <section className={styles.block} aria-labelledby="agents-h">
+            <h3 id="agents-h" className={styles.blockTitle}>
+              Agents in this project
             </h3>
-            {documents.length === 0 ? (
-              <p className={styles.help}>
-                No documents yet. Plans, specs and notes for this project are Markdown files that
-                you and Claude both read and write.
-              </p>
+            {agents.length === 0 ? (
+              <p className={styles.help}>No agent has worked here yet.</p>
+            ) : (
+              <table className={styles.agents}>
+                <thead>
+                  <tr>
+                    <th scope="col">Agent</th>
+                    <th scope="col" className={styles.num}>
+                      Sessions
+                    </th>
+                    <th scope="col" className={styles.num}>
+                      Memories
+                    </th>
+                    <th scope="col">Last active</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {agents.map((a) => (
+                    <tr key={a.agent}>
+                      <th scope="row">
+                        <span className={styles.agentName}>
+                          <AgentMark agent={a.agent} tile />
+                          {AGENT_NAME[a.agent]}
+                        </span>
+                      </th>
+                      <td className={styles.num}>{a.agent === "you" ? "–" : a.sessions}</td>
+                      <td className={styles.num}>
+                        <span className={styles.share}>
+                          <span className={styles.track} aria-hidden="true">
+                            <span
+                              className={styles.fill}
+                              style={{
+                                width: `${memories.length ? (a.memories / memories.length) * 100 : 0}%`,
+                                background: AGENT_COLOR[a.agent],
+                              }}
+                            />
+                          </span>
+                          {a.memories}
+                        </span>
+                      </td>
+                      <td className={styles.when}>{a.last ? capital(sinceLabel(a.last)) : "–"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section className={styles.block} aria-labelledby="recent-h">
+            <h3 id="recent-h" className={styles.blockTitle}>
+              Recent activity
+            </h3>
+            {recent.length === 0 ? (
+              <p className={styles.help}>Nothing yet. Claude saves memories here as you work.</p>
             ) : (
               <ul className={styles.recent}>
-                {recentDocs.map((d) => (
-                  <li key={d.path}>
+                {recent.map((m) => (
+                  <li key={m.id}>
                     <button
                       type="button"
-                      className={styles.docRow}
-                      onClick={() => onOpenDoc?.(d.path)}
+                      className={styles.recentRow}
+                      onClick={() => dispatch({ type: "selectMemory", id: m.id })}
                     >
-                      <span className={styles.recentTitle}>{d.title}</span>
-                      <span className={styles.recentWho}>{sinceLabel(d.updatedAt)}</span>
+                      <span className={styles.recentKind}>{KIND[m.kind]}</span>
+                      <span className={styles.recentTitle}>{m.title}</span>
+                      <span className={styles.recentWho}>
+                        {AGENT_NAME[agentOf(m, clientOf)]}, {sinceLabel(m.updatedAt)}
+                      </span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-            <div>
-              <button type="button" className={styles.quiet} onClick={() => onOpenDoc?.(null)}>
-                {documents.length > RECENT_DOCS
-                  ? `All ${documents.length} documents`
-                  : "Open documents"}
-              </button>
-            </div>
           </section>
-        )}
+        </div>
+        <div className={styles.column}>
+          <section className={styles.block} aria-labelledby="kinds-h">
+            <h3 id="kinds-h" className={styles.blockTitle}>
+              What it remembers
+            </h3>
+            <ul className={styles.kinds}>
+              {kinds.map((k, i) => (
+                <li key={k.kind}>
+                  <button
+                    type="button"
+                    className={styles.kind}
+                    aria-label={`${KINDS_PLURAL[k.kind]}, ${k.count}. Show them`}
+                    onClick={() => onPickKind(k.kind)}
+                  >
+                    <span className={styles.kindLine}>
+                      <span className={styles.kindName}>{KINDS_PLURAL[k.kind]}</span>
+                      <span className={styles.count}>{k.count}</span>
+                      <span className={styles.pct}>
+                        {Math.round((k.count / memories.length) * 100)}%
+                      </span>
+                      <span className={styles.chev} aria-hidden="true">
+                        <ChevronIcon />
+                      </span>
+                    </span>
+                    <span className={styles.track} aria-hidden="true">
+                      <span
+                        className={`${styles.fill} ${styles.grow}`}
+                        style={{
+                          width: `${(k.count / (kinds[0]?.count ?? 1)) * 100}%`,
+                          animationDelay: `${i * 45}ms`,
+                        }}
+                        data-top={i === 0 ? "" : undefined}
+                      />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {kinds.length > 0 && <p className={styles.help}>Pick a kind to see those memories.</p>}
+          </section>
+
+          {documents && (
+            <section className={styles.block} aria-labelledby="docs-h">
+              <h3 id="docs-h" className={styles.blockTitle}>
+                Documents
+              </h3>
+              {documents.length === 0 ? (
+                <p className={styles.help}>
+                  No documents yet. Plans, specs and notes for this project are Markdown files that
+                  you and Claude both read and write.
+                </p>
+              ) : (
+                <ul className={styles.recent}>
+                  {recentDocs.map((d) => (
+                    <li key={d.path}>
+                      <button
+                        type="button"
+                        className={styles.docRow}
+                        onClick={() => onOpenDoc?.(d.path)}
+                      >
+                        <span className={styles.recentTitle}>{d.title}</span>
+                        <span className={styles.recentWho}>{sinceLabel(d.updatedAt)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div>
+                <button type="button" className={styles.quiet} onClick={() => onOpenDoc?.(null)}>
+                  {documents.length > RECENT_DOCS
+                    ? `All ${documents.length} documents`
+                    : "Open documents"}
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );

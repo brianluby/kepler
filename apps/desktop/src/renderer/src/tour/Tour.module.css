@@ -16,8 +16,8 @@
   width: 300px;
   max-width: calc(100vw - 24px);
   padding: 16px 16px 12px;
-  border-radius: var(--radius-card);
-  background: var(--sheet);
+  border-radius: var(--radius-well);
+  background: var(--lifted);
   box-shadow: var(--elevation-popover);
   pointer-events: auto;
   opacity: 1;
@@ -87,6 +87,6 @@
 
 @media (forced-colors: active) {
   .coach {
-    border: 1px solid CanvasText;
+    outline: 1px solid CanvasText;
   }
 }

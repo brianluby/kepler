@@ -78,8 +78,10 @@ export function SearchModelSection({ bare = false }: { bare?: boolean }) {
               key="running"
               type="button"
               className={controls.secondary}
-              disabled={cancel.isPending}
-              onClick={() => cancel.mutate({})}
+              aria-disabled={cancel.isPending ? "true" : undefined}
+              onClick={() => {
+                if (!cancel.isPending) cancel.mutate({});
+              }}
             >
               Cancel
             </button>
@@ -107,7 +109,7 @@ export function SearchModelSection({ bare = false }: { bare?: boolean }) {
           )}
         </SettingRow>
       </Rows>
-      {download.isSuccess && <Result>{SEARCH_MODEL_COPY.done}</Result>}
+      <Result>{download.isSuccess ? SEARCH_MODEL_COPY.done : ""}</Result>
       <ErrorText
         error={running ? null : (download.error ?? status.error ?? cancel.error)}
         stillRunning={SEARCH_MODEL_COPY.stillRunning}

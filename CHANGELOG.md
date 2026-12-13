@@ -22,8 +22,30 @@ those headings into coloured tags. A tag with no section here makes no release.
   lists your prompts so you can jump to one. Claude Code and Codex sessions get a Copy resume
   command. Press / to search and T to switch between the summary and the transcript. The sheet
   has rounder corners and a sense of depth: a sunken rail and a raised reading pane.
+- **The whole app now has the Sessions sheet's look.** Every sheet, the reading panel, Settings,
+  dialogs, menus and first run use the same layers: lists and search fields sit in sunken wells,
+  what you read sits on a raised pane, and settings come in raised groups. Corners are rounder,
+  edges a little thicker, and the surfaces and quieter text a step brighter, so parts of a screen
+  are easier to tell apart.
+- **A clearer Updates page.** Settings → Updates now shows the version you run in large type,
+  what the updater is doing in words with a matching icon, a progress bar while a new version
+  downloads, and a short summary: whether betas are included, how often Kepler checks, when it
+  last found nothing newer, and when a new version installs. A link opens the release notes.
+- **Antigravity shows its own logo.** Settings, the Sessions chips and the project page drew
+  Antigravity as a plain "A"; they now show its real mark, in the same single colour as the other
+  agents.
 
 ### Fixed
+
+- **Settings works better from the keyboard and with a screen reader.** A button, box or list
+  that saves no longer throws the keyboard focus away while it works. The list of pages on the
+  left is now a single Tab stop that you move through with the arrow keys. "Your data" is read
+  out by name, and results such as "Backed up." are announced. The "What does connecting
+  change?" box closes when you Tab away.
+- **Smaller fixes in Settings.** Long folder names wrap instead of being cut off, and clicking a
+  status line no longer draws a white frame round it. The hint above Retry failed has room to
+  breathe, and a backups-to-keep number that failed to save can be saved again. The page list
+  shows a slim scrollbar, so no page name wraps.
 
 - **No more white line round the search box.** Opening Search everything (Ctrl+K) drew a white
   frame and a light edge along the palette's rounded corners. The palette is now a clean dark panel;

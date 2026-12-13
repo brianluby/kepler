@@ -48,15 +48,22 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-card);
-  background: var(--raised);
-  box-shadow: var(--ring-hairline);
+  background: var(--tint-1);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
 }
 
-/* ---- Overview ---- */
+/* ---- Overview ----
+   One vertical rhythm: 28px between blocks, 12px from a block's heading to what it holds. The
+   totals are one lifted card with dividers; the chart another; below them two independent
+   columns (no row to line them up, so no dead space), each a stack of titled blocks whose
+   content sits in a lifted card or group. */
 .overview {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 28px;
+  padding-bottom: 8px;
 }
 
 .totals {
@@ -64,7 +71,11 @@
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   margin: 0;
   border-radius: var(--radius-card);
-  box-shadow: var(--ring-hairline);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
   overflow: hidden;
 }
 
@@ -72,8 +83,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 16px;
-  box-shadow: -1px 0 0 0 var(--hairline);
+  padding: 16px 20px;
+  box-shadow: -1px 0 0 0 var(--divider);
 }
 
 .totalLabel {
@@ -102,7 +113,7 @@
 .block {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -113,18 +124,25 @@
   font-weight: 600;
 }
 
-.pair {
+.columns {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 28px;
   align-items: flex-start;
 }
 
-.pair > :first-child {
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.columns > :first-child {
   flex: 999 1 420px;
 }
 
-.pair > :last-child {
+.columns > :last-child {
   flex: 1 1 260px;
 }
 
@@ -134,9 +152,12 @@
   flex-direction: column;
   gap: 16px;
   padding: 22px 24px 20px;
-  border-radius: 14px;
-  background: var(--panel);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-card);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
 }
 
 .chartHead {
@@ -182,7 +203,7 @@
   font-size: 13px;
 }
 
-/* The period switch: three equal options with room between them, the white pill sliding under
+/* The period switch: three equal options with room between them, the raised thumb sliding under
    the chosen one (one option plus the 4px gap per step). */
 .segmented {
   position: relative;
@@ -190,19 +211,24 @@
   grid-template-columns: repeat(3, 88px);
   gap: 4px;
   padding: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--void);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-well);
+  background: var(--well);
+  box-shadow: var(--recess);
 }
 
+/* The thumb: raised above the track, as in the reading pane's tabs. */
 .pill {
   position: absolute;
   top: 4px;
   left: 4px;
   width: 88px;
   height: 32px;
-  border-radius: var(--radius-pill);
-  background: var(--primary);
+  border-radius: var(--radius-row);
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
   transition: transform calc(var(--dur) * var(--motion)) var(--ease);
 }
 
@@ -211,9 +237,9 @@
   height: 32px;
   padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-row);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--tertiary);
   font-family: var(--font-sans);
   font-size: 13px;
   transition:
@@ -221,8 +247,12 @@
     transform calc(var(--dur-fast) * var(--motion)) var(--ease);
 }
 
+.segment:hover {
+  color: var(--text);
+}
+
 .segment[aria-pressed="true"] {
-  color: var(--on-primary);
+  color: var(--text);
 }
 
 .segment:focus-visible {
@@ -235,18 +265,31 @@
   gap: 10px;
 }
 
+/* The scale: each number centred on its line (the top line, the middle one, the baseline). */
 .yAxis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  position: relative;
   min-width: 2ch;
   height: 240px;
   color: var(--tertiary);
   font-family: var(--font-mono);
   font-stretch: 87.5%;
   font-size: 11px;
+  line-height: 1;
   text-align: right;
-  transform: translateY(6px);
+}
+.yAxis > * {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+.yAxis > :nth-child(1) {
+  top: 0;
+}
+.yAxis > :nth-child(2) {
+  top: 50%;
+}
+.yAxis > :nth-child(3) {
+  top: 100%;
 }
 
 .plot {
@@ -282,9 +325,12 @@
 }
 
 .bar {
+  position: relative;
+  z-index: 1; /* over the average line, which runs behind the bars */
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-items: center;
   justify-content: flex-end;
   min-width: 0;
   height: 100%;
@@ -307,16 +353,20 @@
   display: flex;
   flex-direction: column-reverse;
   gap: 2px;
+  /* A bar keeps a column's shape however few bars share the width; it sits in the middle of its
+     slot, over its date. */
+  width: 100%;
+  max-width: 36px;
   overflow: hidden;
-  /* Clearly round tops, a gentler foot on the baseline. Too big a corner for a thin or short bar
+  /* Rounded-square tops, a gentler foot on the baseline. Too big a corner for a thin or short bar
      is scaled down by the browser, so nothing distorts. */
-  border-radius: 14px 14px 4px 4px;
+  border-radius: 8px 8px 2px 2px;
   transform-origin: bottom;
   transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
 }
 
 .plot[data-range="30"] .stack {
-  border-radius: 8px 8px 3px 3px;
+  border-radius: 5px 5px 2px 2px;
 }
 
 .bar[data-on] .stack {
@@ -339,14 +389,17 @@
   height: 3px;
   margin: 0 18%;
   border-radius: var(--radius-pill);
-  background: var(--line-strong);
+  background: var(--hairline);
 }
 
+/* The average: a quiet line behind the bars, so it never cuts through one or passes for the
+   baseline. */
 .average {
   position: absolute;
+  z-index: 0;
   right: 0;
   left: 0;
-  border-top: 1px solid var(--tertiary);
+  border-top: 1px solid var(--muted);
   pointer-events: none;
 }
 
@@ -374,7 +427,9 @@
 }
 
 .ticks > span {
+  display: flex;
   flex: 1;
+  justify-content: center; /* under its bar; a label wider than its slot spills evenly both ways */
   min-width: 0;
   white-space: nowrap;
 }
@@ -407,7 +462,7 @@
 
 .avgKey i {
   width: 14px;
-  border-top: 1px solid var(--tertiary);
+  border-top: 1px solid var(--muted);
 }
 
 .legendItem i {
@@ -421,13 +476,17 @@
   width: 100%;
   border-collapse: collapse;
   border-radius: var(--radius-card);
-  box-shadow: var(--ring-hairline);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
   font-size: 14px;
 }
 
 .agents th,
 .agents td {
-  padding: 10px 14px;
+  padding: 12px 16px;
   text-align: left;
   font-weight: 400;
 }
@@ -524,7 +583,11 @@
   padding: 6px;
   list-style: none;
   border-radius: var(--radius-card);
-  box-shadow: var(--ring-hairline);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
 }
 
 .kind {
@@ -586,12 +649,23 @@
     transform var(--dur-fast) var(--ease);
 }
 
-/* Recent activity */
+/* Recent activity and Documents: one lifted group, the rows inside it with 1px dividers between
+   them (none above the first or below the last). */
 .recent {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--hairline);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
+}
+
+.recent > li + li {
+  border-top: 1px solid var(--divider);
 }
 
 .recentRow {
@@ -600,9 +674,8 @@
   gap: 16px;
   align-items: center;
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px 16px;
   border: 0;
-  border-bottom: 1px solid var(--divider);
   background: transparent;
   color: var(--text);
   font-family: var(--font-sans);
@@ -616,9 +689,8 @@
   gap: 12px;
   align-items: center;
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px 16px;
   border: 0;
-  border-bottom: 1px solid var(--divider);
   background: transparent;
   color: var(--text);
   font-family: var(--font-sans);
@@ -667,8 +739,10 @@
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-card);
-  background: var(--panel);
-  box-shadow: var(--ring-hairline);
+  background: var(--tint-1);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
   color: var(--text-secondary);
   font-family: var(--font-sans);
   text-align: left;
@@ -682,7 +756,9 @@
 .stripButton[aria-pressed="true"] {
   background: var(--accent-tint);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--accent);
 }
 
 .stripButton:focus-visible {
@@ -759,10 +835,15 @@
   padding: 0 12px 0 34px;
   border: 0;
   border-radius: var(--radius-button);
-  background: var(--raised);
-  box-shadow: var(--ring-hairline);
+  background: var(--well);
+  box-shadow: var(--recess);
   color: var(--text);
   font: 14px var(--font-sans);
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.searchField:hover {
+  box-shadow: var(--recess-on);
 }
 
 .searchField::placeholder {
@@ -780,22 +861,30 @@
 }
 
 .chip {
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-card);
+  background: var(--tint-1);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 13px;
-  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    transform calc(var(--dur-fast) * var(--motion)) var(--ease);
 }
 
 .chip[aria-pressed="true"] {
   background: var(--accent-tint);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--accent);
 }
 
 /* The chart's day or week, as a filter: a chip that names it and clears it. */
@@ -803,12 +892,12 @@
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  height: 30px;
+  height: 32px;
   padding: 0 8px 0 12px;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-card);
   background: var(--accent-tint);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 var(--line-width) var(--accent);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -819,9 +908,9 @@
 .spanClear {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-small);
   color: var(--text-secondary);
 }
 
@@ -844,7 +933,17 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--hairline);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--divider);
 }
 
 .memRow {
@@ -853,9 +952,8 @@
   gap: 12px;
   align-items: start;
   width: 100%;
-  padding: 11px 10px;
+  padding: 12px 16px;
   border: 0;
-  border-bottom: 1px solid var(--divider);
   background: transparent;
   color: var(--text);
   font-family: var(--font-sans);
@@ -867,8 +965,10 @@
 }
 
 .memRow[aria-current="true"] {
-  background: var(--selected);
-  box-shadow: inset 0 0 0 1px var(--selected-ring);
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--selected-ring);
 }
 
 .memWords {
@@ -912,15 +1012,16 @@
 }
 
 .tag {
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: var(--radius-small);
-  box-shadow: var(--ring-hairline);
+  background: var(--tint-1);
+  box-shadow: 0 0 0 var(--line-width) var(--edge-2);
   color: var(--text-secondary);
 }
 
 .emptyList {
   margin: 0;
-  padding: 32px 10px;
+  padding: 32px 16px;
   color: var(--text-secondary);
   font-size: 14px;
 }
@@ -988,15 +1089,22 @@
 
 .card {
   min-width: 0;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   border-radius: var(--radius-card);
-  box-shadow: var(--ring-hairline);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
   transition: background-color var(--dur-fast) var(--ease);
 }
 
 .card[data-open] {
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
 }
 
 .cardHead {
@@ -1005,7 +1113,7 @@
   gap: 12px;
   align-items: center;
   width: 100%;
-  padding: 11px 14px;
+  padding: 13px 16px;
   border: 0;
   border-radius: var(--radius-card);
   background: transparent;
@@ -1087,7 +1195,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 2px 14px 14px;
+  padding: 2px 16px 16px;
 }
 
 .gist {
@@ -1128,12 +1236,17 @@
   padding: 0 12px;
   border: 0;
   border-radius: var(--radius-button);
-  background: transparent;
-  box-shadow: var(--ring-hairline);
+  background: var(--tint-1);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 13.5px;
-  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    transform calc(var(--dur-fast) * var(--motion)) var(--ease);
 }
 
 .quiet:focus-visible {
@@ -1157,7 +1270,7 @@
   .docRow:hover,
   .memRow:hover,
   .savedRow:hover {
-    background: var(--raised);
+    background: var(--tint-2);
   }
 
   .kind:hover .chev {
@@ -1165,9 +1278,14 @@
     transform: translateX(0);
   }
 
-  .stripButton:not([aria-pressed="true"]):hover {
+  .stripButton:not([aria-pressed="true"]):hover,
+  .chip:not([aria-pressed="true"]):hover,
+  .quiet:hover {
     background: var(--raised);
     color: var(--text);
+    box-shadow:
+      var(--rim-top),
+      0 0 0 var(--line-width) var(--edge-3);
   }
 
   .bar:hover .seg {
@@ -1198,6 +1316,8 @@
   .segmented,
   .agents,
   .kinds,
+  .recent,
+  .rows,
   .tag,
   .card {
     outline: 1px solid ButtonText;
@@ -1212,7 +1332,7 @@
 
   .stripButton[aria-pressed="true"]:not(:focus-visible),
   .chip[aria-pressed="true"]:not(:focus-visible),
-  .segment[aria-pressed="true"]:not(:focus-visible),
+  .pill,
   .memRow[aria-current="true"]:not(:focus-visible),
   .card[data-open] {
     outline: 2px solid Highlight;
