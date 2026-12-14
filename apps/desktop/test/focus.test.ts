@@ -69,37 +69,34 @@ describe("what a click on a body does", () => {
     expect(moonGesture("m1", 0, planet)).toEqual({ type: "select", id: "m1" });
     expect(moonGesture(null, 0, planet)).toEqual({ type: "focus", body: planet });
     expect(moonGesture(null, 0, { kind: "sun" })).toEqual({ type: "focus", body: { kind: "sun" } });
-    // Empty space clears; a right click on a planet is not a menu.
-    expect(moonGesture(null, 0, null)).toEqual({ type: "clear" });
+    // Empty space only closes a menu; a right click on a planet is not a menu.
+    expect(moonGesture(null, 0, null)).toEqual({ type: "closeMenu" });
     expect(moonGesture(null, 2, planet)).toEqual({ type: "closeMenu" });
   });
 
   it("clicking a planet focuses it, and the sun focuses About me", () => {
     const base = initialState(true, true);
     const click = (body: Parameters<typeof moonGesture>[2]) =>
-      run(base, ...gestureActions(moonGesture(null, 0, body), at, null));
+      run(base, ...gestureActions(moonGesture(null, 0, body), at));
     const planet = click({ kind: "planet", projectId: "p3" });
     expect(planet.focus).toEqual({ kind: "planet", projectId: "p3" });
     expect(focusedProjectId(planet)).toBe("p3");
     expect(click({ kind: "sun" }).focus).toEqual({ kind: "sun" });
   });
 
-  it("a click on a planet does not clear the open memory; a click on nothing does", () => {
+  it("neither a click on a planet nor one on nothing closes the open memory", () => {
     const withPanel = run(initialState(true, true), { type: "selectMemory", id: "m1" });
     const onPlanet = run(
       withPanel,
-      ...gestureActions(moonGesture(null, 0, { kind: "planet", projectId: "p1" }), at, "m1"),
+      ...gestureActions(moonGesture(null, 0, { kind: "planet", projectId: "p1" }), at),
     );
     expect(onPlanet.selectedMemoryId).toBe("m1");
-    const onNothing = run(withPanel, ...gestureActions(moonGesture(null, 0), at, "m1"));
-    expect(onNothing.selectedMemoryId).toBeNull();
+    const onNothing = run(withPanel, ...gestureActions(moonGesture(null, 0), at));
+    expect(onNothing.selectedMemoryId).toBe("m1");
   });
 
   it("a click on a moon selects it and the camera is asked for its moon", () => {
-    const s = run(
-      initialState(true, true),
-      ...gestureActions({ type: "select", id: "m9" }, at, null),
-    );
+    const s = run(initialState(true, true), ...gestureActions({ type: "select", id: "m9" }, at));
     expect(s.nav.to).toEqual({ kind: "moon", id: "m9" });
   });
 });

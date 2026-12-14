@@ -1,8 +1,6 @@
 import { useState } from "react";
 import controls from "../../components/controls.module.css";
-import { DataFolderIcon } from "../../components/icons";
 import { ErrorText, Rows, Section, SettingRow } from "./Section";
-import styles from "./settings.module.css";
 import { DATA_FOLDER_COPY } from "./settings-copy";
 import { openFolderOrSay, useAppInfo } from "./useAppInfo";
 
@@ -17,13 +15,8 @@ export function DataFolderSection() {
 
   return (
     <Section id="data-folder">
-      <p className={styles.lead}>{DATA_FOLDER_COPY.lead}</p>
       <Rows>
-        <SettingRow
-          icon={<DataFolderIcon />}
-          title={DATA_FOLDER_COPY.title}
-          help={DATA_FOLDER_COPY.help}
-        >
+        <SettingRow title={DATA_FOLDER_COPY.title}>
           <button
             type="button"
             className={controls.secondary}

@@ -7,6 +7,10 @@ import { useRefreshSettings } from "../data/queries";
 import { errorSentence } from "../rpc";
 import { useAppState } from "../state/app-state";
 import styles from "./Activity.module.css";
+import { useLinger } from "./useLinger";
+
+/** How long the popover takes to leave (a little under --dur-fast, Activity.module.css). */
+const LEAVE_MS = 100;
 
 type Mark = "busy" | "waiting" | "failed";
 
@@ -43,6 +47,9 @@ export function Activity({
   const refresh = useRefreshSettings();
   const retry = useHostMutation("retryFailedJobs");
   const pause = useHostMutation("setSummariesPaused");
+  // Closed (`open` false), it stays inert while it fades out, then is gone; opened again meanwhile,
+  // it turns back. It is mounted by the chip only while there is something to say.
+  const present = useLinger(open ? true : null, LEAVE_MS);
 
   // A click anywhere else closes it (the chip toggles it itself).
   useEffect(() => {
@@ -55,6 +62,8 @@ export function Activity({
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [open, dispatch]);
+
+  if (!present) return null;
 
   const settings = (target: string) => dispatch({ type: "openSheet", sheet: "settings", target });
   const retryAll = () => retry.mutate({}, { onSuccess: () => refresh("jobStatus") });
@@ -143,6 +152,7 @@ export function Activity({
       role="dialog"
       aria-label="Activity"
       data-open={open ? "" : undefined}
+      data-leaving={open ? undefined : ""}
       data-activity=""
       inert={!open}
     >

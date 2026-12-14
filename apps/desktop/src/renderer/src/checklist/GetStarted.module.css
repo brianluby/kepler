@@ -53,7 +53,7 @@
 .pill {
   margin-right: auto;
   padding: 2px 8px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-small);
   background: var(--tint-1);
   box-shadow:
     var(--rim-top),
@@ -69,7 +69,7 @@
   height: 4px;
   margin: 0 14px;
   overflow: hidden;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-bar);
   background: var(--well);
   box-shadow: var(--recess);
 }

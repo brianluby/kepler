@@ -188,23 +188,23 @@ function Browser({
     const listed = ((projects.data ?? []) as Project[])
       .filter((p) => !p.archived || lastOf.has(p.id))
       .sort((a, b) => (lastOf.get(b.id) ?? 0) - (lastOf.get(a.id) ?? 0));
+    // About me comes first, as in the List and the Projects sheet.
     return [
       entry("", "All projects", "all", forProjects),
-      ...listed.map((p, i) =>
-        entry(
-          p.id,
-          p.name,
-          p.color,
-          forProjects.filter((s) => s.projectId === p.id),
-          i === 0 ? "Projects" : undefined,
-        ),
-      ),
       entry(
         ABOUT_ME,
         "About me",
         "sun",
         forProjects.filter((s) => s.projectId === null),
-        "Elsewhere",
+        "Projects",
+      ),
+      ...listed.map((p) =>
+        entry(
+          p.id,
+          p.name,
+          p.color,
+          forProjects.filter((s) => s.projectId === p.id),
+        ),
       ),
     ];
   }, [forProjects, base, projects.data]);
@@ -398,30 +398,18 @@ function Browser({
   } else if (sessions.isPending) empty = { text: "Loading sessions…" };
   else if (base.length === 0) {
     empty = archived
-      ? { title: "Nothing archived", text: "Archived sessions appear here." }
-      : {
-          title: "No sessions yet",
-          text: "When you use Claude Code, Claude Desktop, Codex or another connected agent, sessions appear here.",
-        };
+      ? { text: "Nothing archived." }
+      : { title: "No sessions yet", text: "Use a connected agent and its sessions appear here." };
   }
   let noMatch: { title: string; text: string } | null = null;
   if (!empty && shown.length === 0) {
     if (q !== "" && client === "" && project === "") {
       noMatch = {
         title: `Nothing matches “${query.trim()}”`,
-        text: "Try other words, or clear the search.",
+        text: "Try other words.",
       };
     } else {
-      const tries = [client !== "" && "another agent", project !== "" && "another project"].filter(
-        Boolean,
-      ) as string[];
-      const text = [
-        tries.length ? `Try ${tries.join(" or ")}` : "",
-        q !== "" ? (tries.length ? "or clear the search" : "Clear the search") : "",
-      ]
-        .filter(Boolean)
-        .join(", ");
-      noMatch = { title: "No sessions match", text: `${text}.` };
+      noMatch = { title: "No sessions match", text: "Clear a filter." };
     }
   }
 

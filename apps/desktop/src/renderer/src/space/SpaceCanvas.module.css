@@ -16,12 +16,12 @@
   visibility: hidden;
 }
 
-/* What a lost context says, over the List: the toast's island, just under the top bar, where
-   the List's own heading row leaves room and the toast (above the dock) never meets it. */
+/* What a lost context says, over the List: the toast's island, near the top of the space, where
+   the List's own heading row leaves room and the toast (at the foot) never meets it. */
 .stopped {
   position: absolute;
   z-index: var(--layer-toast);
-  top: 76px;
+  top: 28px;
   left: 50%;
   display: flex;
   align-items: center;

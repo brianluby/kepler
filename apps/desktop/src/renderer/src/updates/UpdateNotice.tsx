@@ -17,7 +17,7 @@ interface Shown {
 }
 
 /**
- * The update pop-up, at the bottom left, clear of the dock in the middle and the reading panel on
+ * The update pop-up, at the bottom left, clear of the toast in the middle and the reading panel on
  * the right. It comes up as soon as a new version is found ("Kepler X is available. Downloading…"),
  * then says "Kepler X is ready. Restart to update" with Restart. It never installs by itself (the
  * installer is unsigned): only Restart does. On a Mac it says "Kepler X is available" with Download,

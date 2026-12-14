@@ -1,6 +1,5 @@
 import type { ConnectClient, ProjectRamp } from "@kepler/backend/protocol";
 import { type CSSProperties, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
-import { InfoIcon } from "../../components/icons";
 import { PlanetSwatch } from "../PlanetSwatch";
 import styles from "../SessionsSheet.module.css";
 import { lastActive } from "../timeline";
@@ -133,14 +132,14 @@ export function ProjectRail({
                   )}
                 </span>
               </span>
-              <span className={styles.projectCount}>{e.count.toLocaleString()}</span>
+              {/* An empty row says "No sessions" below its name; a "0" would say it twice. */}
+              {e.count > 0 && (
+                <span className={styles.projectCount}>{e.count.toLocaleString()}</span>
+              )}
             </button>,
           ];
         })}
       </div>
-      <p className={styles.railFoot}>
-        <InfoIcon />A session lands in the project of the folder its agent ran in.
-      </p>
     </nav>
   );
 }

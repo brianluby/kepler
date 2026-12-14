@@ -258,9 +258,9 @@ describe("the head and the list", () => {
   it("everything connected: no Connect button, a Connected mark and a ⋯ menu on each row", async () => {
     host.handlers.connectionStatus = allConnected;
     renderSection();
-    expect(
-      await within(section()).findByText(/Every agent on this PC shares your memory/),
-    ).toBeTruthy();
+    await row("claude-code");
+    // The text diet: no sentence above the list says what being connected means.
+    expect(within(section()).queryByText(/shares your memory/)).toBeNull();
     expect(queryConnectAll()).toBeNull();
     for (const id of ["claude-code", "claude-desktop"]) {
       const r = await row(id);
@@ -342,8 +342,9 @@ describe("the head and the list", () => {
       cursor: "Searches and saves memories.",
       copilot: "Searches and saves memories in VS Code.",
     };
+    // What an agent gains is a tooltip on its name, not a line on every row.
     for (const [id, line] of Object.entries(lines))
-      expect(within(await row(id)).getByText(line)).toBeTruthy();
+      expect(within(await row(id)).getByTitle(line)).toBeTruthy();
   });
 
   it("an agent that needs reconnecting says so with a ring and offers Reconnect", async () => {
@@ -415,6 +416,14 @@ describe("the agents that aren't on this PC", () => {
     expect(within(section()).queryByRole("link", { name: /^Get / })).toBeNull();
   });
 
+  it("says only how many, beside their bare marks", async () => {
+    renderSection();
+    await row("claude-code");
+    const fold = within(section()).getByRole("button", { name: /aren't on this PC$/ });
+    expect(fold.textContent).toBe("6 not on this PC");
+    expect(fold.getAttribute("title")).toMatch(/aren't on this PC$/);
+  });
+
   it("opens to a row each: Not on this PC, and a Get <name> link to its page", async () => {
     const user = userEvent.setup();
     renderSection();
@@ -423,7 +432,8 @@ describe("the agents that aren't on this PC", () => {
     await user.click(fold);
     expect(fold.getAttribute("aria-expanded")).toBe("true");
     const codex = await row("codex");
-    expect(within(codex).getByText("Not on this PC.")).toBeTruthy();
+    // The fold already said it: the row has no line of its own.
+    expect(within(codex).queryByText("Not on this PC.")).toBeNull();
     const link = within(codex).getByRole("link", { name: /^Get Codex/ });
     expect(link.textContent).toBe("Get Codex");
     expect(link.getAttribute("href")).toBe("https://openai.com/codex/");
@@ -499,7 +509,8 @@ describe("one tap (CF-3, CF-16, CF-27)", () => {
     await user.click(await connectAll("Connect all 2"));
     const desktop = await row("claude-desktop");
     await within(desktop).findByRole("status");
-    expect(desktop.querySelectorAll("div").length).toBe(before);
+    // Only its step line is new (a quiet row has no line): the right column is still there.
+    expect(desktop.querySelectorAll("div").length).toBe(before + 1);
   });
 });
 
@@ -740,7 +751,13 @@ describe("a row that failed", () => {
     );
     const desktop = await row("claude-desktop");
     const alert = await within(desktop).findByRole("alert");
-    expect(alert.textContent).toBe("A settings file can't be read, so Kepler changed nothing.");
+    // The short reason is drawn; the sentence is what a screen reader hears and the tooltip.
+    expect(alert.textContent).toContain(
+      "A settings file can't be read, so Kepler changed nothing.",
+    );
+    expect(within(alert).getByText("Settings unreadable").getAttribute("title")).toBe(
+      "A settings file can't be read, so Kepler changed nothing.",
+    );
     const open = within(desktop).getByRole("button", { name: "Open the file" });
     await waitFor(() => expect(document.activeElement).toBe(open));
     await user.click(open);
@@ -749,6 +766,29 @@ describe("a row that failed", () => {
     expect(section().textContent).not.toContain("Users");
     // The one that connected still gets its banner.
     expect(await within(section()).findByText("Claude Code is connected")).toBeTruthy();
+  });
+
+  it("shows a failed agent as its mark with a red dot and a short reason, the sentence in a tooltip", async () => {
+    host.handlers.connectAll = () => run();
+    const user = userEvent.setup();
+    renderSection();
+    await user.click(await connectAll("Connect all 2"));
+    await emit(
+      done([
+        runClient("claude-code", { state: "connected", next: "new_session" }),
+        runClient("claude-desktop", {
+          state: "failed",
+          failure: { code: "config_locked", action: "try_again" },
+        }),
+      ]),
+    );
+    const desktop = await row("claude-desktop");
+    expect(desktop.querySelector("i")).not.toBeNull();
+    expect(within(desktop).getByText("Settings locked").getAttribute("title")).toMatch(
+      /in use or protected/,
+    );
+    // The row that didn't fail has no dot and no line.
+    expect((await row("claude-code")).querySelector("i")).toBeNull();
   });
 
   it("Try again on a failed row taps again, for that agent only", async () => {
@@ -770,7 +810,7 @@ describe("a row that failed", () => {
     );
     const desktop = await row("claude-desktop");
     expect((await within(desktop).findByRole("alert")).textContent).toMatch(/in use or protected/);
-    expect(within(await row("claude-code")).getByRole("alert").textContent).toBe(
+    expect(within(await row("claude-code")).getByRole("alert").textContent).toContain(
       "Kepler was added, but it didn't answer in time when checked.",
     );
     host.handlers.connectAll = () => run({ id: 2 });
@@ -868,7 +908,7 @@ describe("a row that failed", () => {
     expect(
       // Worded for any agent, Codex included (task 2 review).
       (await within(codex).findByRole("alert")).textContent,
-    ).toBe("Something went wrong, so Kepler couldn't finish the change.");
+    ).toContain("Something went wrong, so Kepler couldn't finish the change.");
     const retry = within(codex).getByRole("button", { name: "Try again" });
     await waitFor(() => expect(document.activeElement).toBe(retry));
     host.handlers.connectAll = () => run({ clients: [runClient("codex", { state: "working" })] });
@@ -1039,7 +1079,7 @@ describe("the ⋯ menu", () => {
     const { menu } = await openMenu(user, "Claude Desktop");
     await user.click(within(menu).getByRole("menuitem", { name: "Disconnect" }));
     const desktop = await row("claude-desktop");
-    expect((await within(desktop).findByRole("alert")).textContent).toBe(
+    expect((await within(desktop).findByRole("alert")).textContent).toContain(
       "A settings file is in use or protected, so Kepler changed nothing.",
     );
     expect(section().textContent).not.toMatch(/EPERM/);
@@ -1378,7 +1418,7 @@ describe("no Claude app found (CF-39)", () => {
     expect(order()).toEqual(["claude-desktop"]);
     await user.click(within(section()).getByRole("button", { name: /aren't on this PC$/ }));
     const code = await row("claude-code");
-    expect(within(code).getByText("Not on this PC.")).toBeTruthy();
+    expect(within(code).queryByText("Not on this PC.")).toBeNull();
     expect(within(code).getByRole("link", { name: /^Get Claude Code/ })).toBeTruthy();
     // Not on this PC at all: the row links to its site, and Locate is in the message.
     expect(within(code).queryByRole("button")).toBeNull();
@@ -1504,7 +1544,7 @@ describe("the Claude Desktop paragraph (CF-32)", () => {
       </QueryClientProvider>,
     );
     const region = await screen.findByRole("region", { name: "Claude Desktop instructions" });
-    expect(region.textContent).toMatch(/already/);
+    expect(region.textContent).toMatch(/Paste into Claude Desktop/);
     expect(region.textContent).not.toMatch(/\bmust\b|\bneeds? to\b/);
     const toggle = await within(region).findByRole("button", { name: "Show the text" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -1601,7 +1641,7 @@ describe("review round (task 2)", () => {
     await waitFor(() =>
       expect(within(section()).queryByText(/Claude Desktop is connected/)).toBeNull(),
     );
-    expect(within(await row("claude-code")).getByText(/Briefed at each start/)).toBeTruthy();
+    expect(within(await row("claude-code")).getByTitle(/Briefed at each start/)).toBeTruthy();
   });
 
   it("shows the run's result at once, before the status read it starts has answered", async () => {
@@ -1645,7 +1685,7 @@ describe("review round (task 2)", () => {
   });
 });
 
-describe("the lead when everything is connected (fix round 1)", () => {
+describe("no lead above the list, whatever is connected (text diet)", () => {
   it("doesn't promise briefings while Git for Windows is missing", async () => {
     host.handlers.connectionStatus = () =>
       status({
@@ -1653,9 +1693,8 @@ describe("the lead when everything is connected (fix round 1)", () => {
         claudeDesktop: { ...status().claudeDesktop, ...connected },
       });
     renderSection();
-    expect(
-      await within(section()).findByText("Every agent on this PC shares your memory."),
-    ).toBeTruthy();
+    await row("claude-code");
+    expect(within(section()).queryByText(/shares your memory/)).toBeNull();
     expect(within(section()).queryByText(/starts with a briefing/)).toBeNull();
   });
 
@@ -1666,11 +1705,8 @@ describe("the lead when everything is connected (fix round 1)", () => {
         claudeDesktop: { ...status().claudeDesktop, ...connected },
       });
     renderSection();
-    expect(
-      await within(section()).findByText(
-        "Every agent on this PC shares your memory: they can read and save it.",
-      ),
-    ).toBeTruthy();
+    await row("claude-desktop");
+    expect(within(section()).queryByText(/shares your memory/)).toBeNull();
     expect(within(section()).queryByText(/Claude Code session/)).toBeNull();
   });
 });

@@ -30,8 +30,8 @@
 }
 
 .text:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--recess-focus);
 }
 
 .text::selection {
@@ -78,6 +78,11 @@
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
+  .text:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
   .text:not(:focus-visible) {
     outline: 1px solid ButtonText;
   }

@@ -57,7 +57,7 @@ describe("Settings → Search model", () => {
     renderSection();
     expect(await screen.findByText("Checking the model…")).toBeTruthy();
     answer("ok");
-    expect(await screen.findByText("The model is downloaded.")).toBeTruthy();
+    expect(await screen.findByText("Downloaded")).toBeTruthy();
     expect(screen.queryByText("Checking the model…")).toBeNull();
   });
 
@@ -69,7 +69,7 @@ describe("Settings → Search model", () => {
       return null;
     };
     renderSection();
-    expect(await screen.findByText(/Downloading: 40 MB of 120 MB\./)).toBeTruthy();
+    expect(await screen.findByText(/Downloading 40 of 120 MB\./)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(called("cancelModelDownload")).toHaveLength(1);
     // Once the host says it stopped, the page asks about the model again and offers the download.
@@ -110,8 +110,6 @@ describe("Settings → Search model", () => {
     running = false;
     host.handlers.modelStatus = () => "ok";
     finish("ok");
-    await waitFor(() =>
-      expect(document.activeElement?.textContent).toBe("The model is downloaded."),
-    );
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Downloaded"));
   });
 });

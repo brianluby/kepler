@@ -39,6 +39,14 @@ function rulesOf(): Rule[] {
 }
 const RULES = rulesOf();
 
+/** A visible focus state a rule draws: the 2px --focus outline (buttons, tabs, chips), or the quiet
+ *  text-field ring, a 1px box-shadow in --focus-field (inputs and textareas; see base.css). */
+const FOCUS_OUTLINE = /outline:\s*2px solid var\(--focus\)/;
+const FIELD_RING = /box-shadow:[^;]*var\(--(?:focus-field|ring-field|recess-focus)\)/;
+const hasField = (file: string, selector: RegExp) =>
+  RULES.some((r) => r.file === file && selector.test(r.selector) && FIELD_RING.test(r.body));
+const hasFocusState = (body: string) => FOCUS_OUTLINE.test(body) || FIELD_RING.test(body);
+
 // ---- Token values -> contrast -------------------------------------------------------------
 const tokensCss = files.find((f) => f.name === "tokens.css")?.css ?? "";
 const token = (name: string): string => {
@@ -138,7 +146,6 @@ describe("focus is always visible", () => {
       "sheets/settings/settings.module.css: .connect:focus:not(:focus-visible)",
       // The ring is drawn by a rule on the parent (:has) or on the selected row; checked below.
       "sheets/MemoryBrowser.module.css: .box",
-      "sheets/ProjectsSheet.module.css: .open:focus-visible",
       "sheets/SessionsSheet.module.css: .list:focus-visible",
       // The project page's bars: the ring is drawn round the stack inside (.bar:focus-visible .stack).
       "sheets/project/tabs.module.css: .bar:focus-visible",
@@ -152,14 +159,11 @@ describe("focus is always visible", () => {
         // An inner input whose ring is drawn on the wrapper by :focus-within.
         if (/(^|\s)\.(input|search input|field input)\b/.test(selector)) {
           return !RULES.some(
-            (r) =>
-              r.file === file &&
-              /:focus-within/.test(r.selector) &&
-              /outline:\s*2px solid var\(--focus\)/.test(r.body),
+            (r) => r.file === file && /:focus-within/.test(r.selector) && hasFocusState(r.body),
           );
         }
         // A replacement outline in the same rule, later (outline: 2px ...), counts.
-        return !/outline:\s*2px solid var\(--focus\)/.test(body);
+        return !hasFocusState(body);
       },
     );
     expect(offenders.map(({ file, selector }) => `${file}: ${selector}`)).toEqual([]);
@@ -176,8 +180,64 @@ describe("focus is always visible", () => {
     expect(has("panel/MoreMenu.module.css", /\.item:focus-visible/)).toBe(true);
     expect(has("space/MoonMenu.module.css", /\.item:focus-visible/)).toBe(true);
     expect(has("sheets/project/tabs.module.css", /\.bar:focus-visible \.stack/)).toBe(true);
-    expect(has("shell/Dock.module.css", /\.button:focus-visible$/)).toBe(true);
+    expect(has("shell/Rail.module.css", /\.button:focus-visible$/)).toBe(true);
     expect(has("components/ResizeHandle.module.css", /\.handle:focus-visible$/)).toBe(true);
+  });
+
+  it("a text field in focus shows a quiet 1px --focus-field ring, never the white 2px frame", () => {
+    // Text fields always match :focus-visible, even on a click: a white offset frame there is noise.
+    expect(hasField("base.css", /textarea/)).toBe(true);
+    expect(hasField("components/controls.module.css", /^\.field:focus-visible$/)).toBe(true);
+    expect(hasField("panel/MemoryEditor.module.css", /\.title:focus-visible/)).toBe(true);
+    expect(hasField("panel/MemoryEditor.module.css", /\.body:focus-visible/)).toBe(true);
+    expect(hasField("panel/MemoryPicker.module.css", /\.field:focus-within/)).toBe(true);
+    expect(hasField("panel/MoreMenu.module.css", /\.combined:focus-visible/)).toBe(true);
+    expect(hasField("sheets/MemoryBrowser.module.css", /\.search:focus-within/)).toBe(true);
+    expect(hasField("sheets/NewMemoryPage.module.css", /^\.title:focus-visible$/)).toBe(true);
+    expect(hasField("sheets/NewMemoryPage.module.css", /^\.body:focus-visible$/)).toBe(true);
+    expect(hasField("sheets/ProjectsSheet.module.css", /\.nameField:focus-visible/)).toBe(true);
+    expect(hasField("sheets/SessionsSheet.module.css", /\.search:focus-within/)).toBe(true);
+    expect(hasField("sheets/docs/DocEditor.module.css", /\.text:focus-visible/)).toBe(true);
+    expect(hasField("sheets/project/tabs.module.css", /\.searchField:focus-visible/)).toBe(true);
+    expect(hasField("sheets/sessions/ReadingPane.module.css", /\.field:focus-within/)).toBe(true);
+    // The token is the Periwinkle line, and the ring is inset: no offset, it follows the field's corners.
+    expect(tokensCss).toMatch(/--focus-field:\s*var\(--accent-line\)/);
+    // Nothing draws the white frame on a text-entry selector any more.
+    const offenders = RULES.filter(
+      ({ selector, body }) =>
+        FOCUS_OUTLINE.test(body) &&
+        /(textarea|\binput\b|\[contenteditable)/.test(selector) &&
+        !/type="(checkbox|radio|range)"|:has\(|[+~]/.test(selector),
+    ).map(({ file, selector }) => `${file}: ${selector}`);
+    expect(offenders).toEqual([]);
+  });
+
+  it("a field's focus ring is an outline again in forced colours (box-shadow disappears there)", () => {
+    const forcedHas = (file: string, selector: string) => {
+      const css = files.find((f) => f.name === file)?.css ?? "";
+      const at = css.indexOf("@media (forced-colors: active)");
+      const block = at < 0 ? "" : css.slice(at);
+      return [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(
+        ([, sel, body]) =>
+          (sel ?? "").includes(selector) && /outline:\s*2px solid Highlight/.test(body ?? ""),
+      );
+    };
+    for (const [file, selector] of [
+      ["base.css", "textarea"],
+      ["components/controls.module.css", ".field:focus-visible"],
+      ["panel/MemoryEditor.module.css", ".title:focus-visible"],
+      ["panel/MemoryPicker.module.css", ".field:focus-within"],
+      ["panel/MoreMenu.module.css", ".combined:focus-visible"],
+      ["sheets/MemoryBrowser.module.css", ".search:focus-within"],
+      ["sheets/NewMemoryPage.module.css", ".body:focus-visible"],
+      ["sheets/ProjectsSheet.module.css", ".nameField:focus-visible"],
+      ["sheets/SessionsSheet.module.css", ".search:focus-within"],
+      ["sheets/docs/DocEditor.module.css", ".text:focus-visible"],
+      ["sheets/project/tabs.module.css", ".searchField:focus-visible"],
+      ["sheets/sessions/ReadingPane.module.css", ".field:focus-within"],
+    ] as const) {
+      expect(forcedHas(file, selector), `${file}: ${selector}`).toBe(true);
+    }
   });
 
   it("no focus ring is a box-shadow (it would vanish in forced colours)", () => {

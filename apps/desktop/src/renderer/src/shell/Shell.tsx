@@ -12,6 +12,7 @@ import { PlanetList } from "../space/PlanetList";
 import { tourOpen, useAppState } from "../state/app-state";
 import { Tour } from "../tour/Tour";
 import { UpdateNotice } from "../updates/UpdateNotice";
+import { Rail } from "./Rail";
 import { SettingsWindow } from "./SettingsWindow";
 import styles from "./Shell.module.css";
 import { Stage } from "./Stage";
@@ -20,11 +21,13 @@ import { TopBar } from "./TopBar";
 import { useShortcuts } from "./useShortcuts";
 
 /**
- * The window: the space behind (`space`: the canvas, or nothing without WebGL), and over it,
- * bottom to top (the --layer-* tokens): the dim and the Settings window, the planet view's list
- * and the reading panel, the top bar and the dock's stage (List, Sessions and Projects unfold from
- * the dock), the Activity popover, the undo toast and the update notice, the Get started card, first-run setup, the tour, the palette, and confirm dialogs. While setup or the
- * tour shows, everything under it is inert: no Tab or click reaches the dock or a sheet.
+ * The window (Agreed 2026-12-14): the title bar across the top, the rail down the left, and the
+ * content area beside it. The content area holds the space (`space`: the canvas, or nothing
+ * without WebGL) and over it, bottom to top (the --layer-* tokens): the dim and the Settings
+ * window, the planet view's list and the reading panel, the stage (List, Sessions and Projects),
+ * the undo toast and the update notice, and the Get started card. Over the whole window: the
+ * palette, first-run setup, the tour and confirm dialogs. While setup or the tour shows,
+ * everything under it is inert: no Tab or click reaches the rail or a sheet.
  */
 export function Shell({ space }: { space?: ReactNode }) {
   const [state, dispatch] = useAppState();
@@ -40,38 +43,40 @@ export function Shell({ space }: { space?: ReactNode }) {
       {/* Under setup or the tour the window is inert and hidden from screen readers: the dialog is
           what is read (aria-hidden too, since not every reader of the page takes inert as hidden). */}
       <div className={styles.base} inert={covered} aria-hidden={covered || undefined}>
-        {space}
-        {/* The screen's one h1 while no sheet is open (a sheet has its own): the space, the planet
-            view and the reading panel are all parts of this one screen, whatever the camera shows. */}
-        {state.sheet === null && <h1 className={styles.srOnly}>Kepler, your memory space</h1>}
-        {/* The space dims under a sheet; a click on it closes the sheet. */}
-        <div
-          className={styles.dim}
-          data-on={state.sheet !== null ? "" : undefined}
-          aria-hidden="true"
-          onClick={() => dispatch({ type: "closeSheet" })}
-        />
-        <SettingsWindow />
-        {/* The planet view's list and the reading panel share a place: one shows at a time. */}
-        <PlanetList />
-        <ReadingPanel />
-        <Stage
-          newKey={discards}
+        <TopBar />
+        <Rail
           counts={{ list: counts.memories, sessions: counts.sessions, projects: counts.projects }}
         />
-        {/* After the stage, on the same layer: the Activity popover drops over an open sheet. */}
-        <TopBar />
-        <MoonMenu />
-        {state.paletteOpen && <Palette />}
-        <div className={styles.toastSlot}>
-          <Toast />
+        <div className={styles.content}>
+          {space}
+          {/* The screen's one h1 while no sheet is open (a sheet has its own): the space, the planet
+              view and the reading panel are all parts of this one screen, whatever the camera shows. */}
+          {state.sheet === null && <h1 className={styles.srOnly}>Kepler, your memory space</h1>}
+          {/* The space dims under a sheet; a click on it closes the sheet. */}
+          <div
+            className={styles.dim}
+            data-on={state.sheet !== null ? "" : undefined}
+            aria-hidden="true"
+            onClick={() => dispatch({ type: "closeSheet" })}
+          />
+          <SettingsWindow />
+          {/* The planet view's list and the reading panel share a place: one shows at a time. */}
+          <PlanetList />
+          <ReadingPanel />
+          <Stage newKey={discards} />
+          <MoonMenu />
+          <div className={styles.toastSlot}>
+            <Toast />
+          </div>
+          <div className={styles.startSlot}>
+            <GetStarted />
+          </div>
+          <div className={styles.updateSlot}>
+            <UpdateNotice />
+          </div>
         </div>
-        <div className={styles.startSlot}>
-          <GetStarted />
-        </div>
-        <div className={styles.updateSlot}>
-          <UpdateNotice />
-        </div>
+        {/* Always mounted: it opens out of the title bar's field and folds back into it. */}
+        <Palette />
       </div>
       {state.firstRun && <FirstRun />}
       <Tour />

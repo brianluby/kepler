@@ -216,7 +216,7 @@ function Loaded({
             <section className={styles.group} aria-label="Archive">
               <Row
                 title="Archive"
-                help="Hides the project and its memories from the space and from briefings. Nothing is deleted, and its linked folders stop matching."
+                help="Hides the project and its memories from the space and briefings. Nothing is deleted."
               >
                 <div className={styles.end}>
                   <button
@@ -235,7 +235,6 @@ function Loaded({
                 )}
               </Row>
             </section>
-            <p className={styles.saves}>Changes save as you make them.</p>
           </div>
         }
       />
@@ -256,7 +255,6 @@ function AboutMe() {
         <PlanetSwatch ramp="sun" size={72} />
         <div className={styles.words}>
           <h2 className={styles.name}>About me</h2>
-          <p className={styles.fixed}>What Claude knows about you, whichever project you're in.</p>
         </div>
       </header>
       <ProjectTabs tabs={ABOUT_TABS} memories={memories} sessions={sessions} />
@@ -590,17 +588,10 @@ function Look({
   const names = surface !== null && !SURFACES.includes(surface) ? [...SURFACES, surface] : SURFACES;
   return (
     <>
-      <Row
-        title="Colour"
-        help="The planet's colours in the space, and this project's colour across Kepler."
-      >
+      <Row title="Colour">
         <RampPicker value={color} onChange={onRamp} />
       </Row>
-      <Row
-        title="Surface"
-        labelFor={surfaceId}
-        help="Automatic picks a surface from the project, so no two look alike."
-      >
+      <Row title="Surface" labelFor={surfaceId}>
         <select
           id={surfaceId}
           className={`${controls.select} ${styles.select}`}
@@ -666,7 +657,7 @@ function BriefingScope({
     <Row
       title="Briefing scope"
       group
-      help="A session here is briefed on this project's pinned memories, and on those of the projects you tick."
+      help="Sessions here also get the pinned memories of the projects you tick."
     >
       {others.length === 0 ? (
         <p className={styles.quiet}>There are no other projects yet.</p>
@@ -742,10 +733,7 @@ function LinkedFolders({
   };
 
   return (
-    <Row
-      title="Linked folders"
-      help="A Claude Code session started in one of these folders is filed under this project."
-    >
+    <Row title="Linked folders" help="Sessions started in these folders are filed here.">
       {paths.length > 0 && (
         <ul className={styles.box}>
           {paths.map((path) => (
@@ -786,10 +774,7 @@ function PinnedMemories({ memories, onChanged }: { memories: Memory[]; onChanged
   const update = useUpdateMemory();
   const [error, setError] = useState<string | null>(null);
   return (
-    <Row
-      title="Pinned memories"
-      help="Every briefing for this project starts with these. Pin a memory from its page or the Memories tab."
-    >
+    <Row title="Pinned memories" help="Always in this project's briefing.">
       {memories.length === 0 ? (
         <p className={styles.quiet}>Nothing is pinned yet.</p>
       ) : (

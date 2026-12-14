@@ -11,7 +11,7 @@ body,
   margin: 0;
 }
 
-/* The window itself never scrolls: the top bar, the sheets and the dock are laid out to it.
+/* The window itself never scrolls: the title bar, the rail and the sheets are laid out to it.
    `overflow: hidden` on body only hides the scrollbar; focus on anything that reaches past the
    window's edge (a long legend) would still scroll the document and carry the chrome out of reach.
    `clip` makes #root no scroll container at all, so what reaches past it adds nothing to scroll to. */
@@ -51,6 +51,25 @@ button {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* A text field in focus is quiet: its own edge in Periwinkle, no offset white frame (a text field
+   always matches :focus-visible, even on a click). A field with its own rule redraws this with its
+   recess; one inside a wrapper that shows the focus (:focus-within) sets box-shadow: none. */
+:where(
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="url"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="tel"],
+  textarea,
+  [contenteditable]:not([contenteditable="false"])
+):focus-visible {
+  outline: none;
+  box-shadow: var(--ring-field);
 }
 
 /* The accent's quiet everyday places: selected text, the caret, and checked native controls. */
@@ -104,4 +123,23 @@ progress {
 :root[data-resizing] *::after {
   /* biome-ignore lint/complexity/noImportantStyles: a drag must not lag behind a component's transition */
   transition: none !important;
+}
+
+/* Forced colours remove box-shadow: a text field's focus is a system outline there. */
+@media (forced-colors: active) {
+  :where(
+    input:not([type]),
+    input[type="text"],
+    input[type="search"],
+    input[type="url"],
+    input[type="number"],
+    input[type="email"],
+    input[type="password"],
+    input[type="tel"],
+    textarea,
+    [contenteditable]:not([contenteditable="false"])
+  ):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
 }

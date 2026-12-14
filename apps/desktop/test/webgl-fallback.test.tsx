@@ -137,7 +137,7 @@ describe("with WebGL", () => {
     await user.keyboard("{Escape}");
     expect(screen.getByTestId("space").dataset.dimmed).toBe("false");
 
-    // The dock's Space button closes a sheet.
+    // The rail's Space button closes a sheet.
     await user.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByTestId("space").dataset.dimmed).toBe("true");
     await act(() => user.click(screen.getByRole("button", { name: "Space" })));

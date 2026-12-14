@@ -1,12 +1,12 @@
 // What sits around the whole system (Agreed 2026-12-07, the home screen redesign): a legend of
-// what each body is at the left edge, with its memory count and what is new today, and the latest
+// what each body is at the left edge, with its memory count and a +N badge for what is new today, and the latest
 // saves at the bottom left. Both hide while a body is focused (the planet view has its own list)
 // and under a sheet. Flat DOM over the canvas; the scene itself stays the picture.
 import type { SpaceScene } from "@kepler/backend/protocol";
-import { useEffect, useState } from "react";
-import { sinceLabel } from "../sheets/projects-model";
+import { useCallback, useEffect, useState } from "react";
 import { useAppState } from "../state/app-state";
 import styles from "./HomeOverlay.module.css";
+import type { LabelRegistry } from "./label-registry";
 
 /** A memory counts as new for this long after it was saved. */
 export const NEW_FOR_MS = 24 * 60 * 60 * 1000;
@@ -99,8 +99,27 @@ export function useLegendFits(): boolean {
   return fits;
 }
 
-export function HomeOverlay({ scene, hidden }: { scene: SpaceScene; hidden: boolean }) {
+export function HomeOverlay({
+  scene,
+  hidden,
+  registry,
+}: {
+  scene: SpaceScene;
+  hidden: boolean;
+  /** Where the cards tell the labels' layout what they cover, so no name sits under one. */
+  registry?: LabelRegistry;
+}) {
   const [, dispatch] = useAppState();
+  const avoided = useCallback(
+    (el: HTMLElement | null) => {
+      if (!registry || !el) return;
+      registry.avoid.add(el);
+      return () => {
+        registry.avoid.delete(el);
+      };
+    },
+    [registry],
+  );
   const now = Date.now();
   const rows = legendRows(scene, now);
   const latest = latestSaves(scene, now);
@@ -109,9 +128,9 @@ export function HomeOverlay({ scene, hidden }: { scene: SpaceScene; hidden: bool
 
   return (
     <div className={styles.overlay} data-hidden={hidden ? "" : undefined} inert={hidden}>
-      {/* One column between the top bar and the dock: the legend takes what the latest saves leave. */}
+      {/* One column down the left: the legend takes what the latest saves leave. */}
       <div className={styles.side}>
-        <nav className={styles.legend} aria-labelledby="home-legend">
+        <nav ref={avoided} className={styles.legend} aria-labelledby="home-legend">
           <h2 id="home-legend" className={styles.heading}>
             In the space
           </h2>
@@ -129,13 +148,18 @@ export function HomeOverlay({ scene, hidden }: { scene: SpaceScene; hidden: bool
                 >
                   <span className={styles.swatch} style={swatchStyle(r.ramp)} aria-hidden="true" />
                   <span className={styles.name}>{r.name}</span>
-                  <span className={styles.count}>{r.memories.toLocaleString()}</span>
-                  <span className={styles.sub}>
-                    {r.newToday > 0
-                      ? `${r.newToday} new today`
-                      : r.lastActiveAt
-                        ? `Last save ${sinceLabel(r.lastActiveAt, now)}`
-                        : "Nothing saved yet"}
+                  <span className={styles.figures}>
+                    {r.newToday > 0 && (
+                      <span
+                        className={styles.fresh}
+                        title={`${r.newToday} new today`}
+                        role="img"
+                        aria-label={`${r.newToday} new today`}
+                      >
+                        +{r.newToday}
+                      </span>
+                    )}
+                    <span className={styles.count}>{r.memories.toLocaleString()}</span>
                   </span>
                 </button>
               </li>
@@ -148,9 +172,9 @@ export function HomeOverlay({ scene, hidden }: { scene: SpaceScene; hidden: bool
         </nav>
 
         {latest.length > 0 && (
-          <section className={styles.latest} aria-labelledby="home-latest">
+          <section ref={avoided} className={styles.latest} aria-labelledby="home-latest">
             <h2 id="home-latest" className={styles.heading}>
-              Since yesterday, {latest.length} new
+              Latest
             </h2>
             <ul className={styles.rows}>
               {latest.slice(0, LATEST).map((m) => (

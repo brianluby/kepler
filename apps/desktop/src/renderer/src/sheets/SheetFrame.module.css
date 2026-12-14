@@ -1,4 +1,4 @@
-/* The sheet fills the surface it sits in (the dock's stage or the Settings window). */
+/* The sheet fills the surface it sits in (the stage or the Settings window). */
 .sheet {
   display: flex;
   flex-direction: column;
@@ -7,8 +7,8 @@
   min-height: 0;
   /* The sheet's text is the memories', so it can be selected. */
   user-select: text;
-  /* Fades in a beat after its surface starts to open. Opacity only: the surface already moves. */
-  animation: content-in var(--dur) var(--ease) 60ms both;
+  /* No fade of its own: the surface (the stage, the Settings window) fades in and out whole. A
+     delayed content fade made every switch between sheets show an empty surface for a beat. */
 }
 
 /* Focus lands here to say where you are; the heading says it, no ring needed. */
@@ -36,10 +36,4 @@
   letter-spacing: -0.01em;
   line-height: 1.2;
   color: var(--text);
-}
-
-@keyframes content-in {
-  from {
-    opacity: 0;
-  }
 }

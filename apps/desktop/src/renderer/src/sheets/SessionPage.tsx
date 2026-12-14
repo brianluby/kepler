@@ -76,7 +76,7 @@ export function SessionPage({ id, onBack }: { id: string; onBack(): void }) {
         <div className={styles.column}>
           <Heading detail={detail} />
           {session.archived && (
-            <p className={styles.notice}>Archived. It's hidden from the timeline and briefings.</p>
+            <p className={styles.notice}>Archived. Hidden from the timeline and briefings.</p>
           )}
           <StatusNote
             session={session}
@@ -306,18 +306,18 @@ function StatusNote({
     </button>
   );
 
-  let body: { title: string; text: string; action?: ReactNode } | null = null;
+  let body: { title: string; text?: string; action?: ReactNode } | null = null;
   if (status === "queued") {
     body = {
       title: "Summarizing…",
       text: hasSummary
         ? "The summary below stays until the new one is ready."
-        : "Kepler is writing it in the background. It appears here when it is done.",
+        : "Appears here when done.",
     };
   } else if (status === "waiting_for_claude") {
     body = {
       title: "Waiting for Claude",
-      text: "Claude Code may be signed out or not found, or your usage limit was reached. Kepler tries again by itself later, within a few hours. To start now, sign in to Claude Code, then choose Retry in Settings.",
+      text: "Claude Code may be signed out or at its limit. Kepler retries within a few hours. To start now, sign in, then choose Retry in Settings.",
       action: (
         <button type="button" className={controls.secondary} onClick={onSettings}>
           Open Settings
@@ -326,8 +326,7 @@ function StatusNote({
     };
   } else if (status === "failed") {
     body = {
-      title: "The summary couldn't be written",
-      text: "Kepler tried and gave up after several attempts.",
+      title: "Summary failed",
       action: transcriptThere ? button("Retry") : undefined,
     };
   } else if (status === "not_summarized" && !hasSummary) {
@@ -336,18 +335,17 @@ function StatusNote({
         title: "No summary yet",
         text:
           session.client === "claude-desktop"
-            ? "Claude writes a summary of a Desktop chat when you ask it to save one."
-            : "No transcript was captured, so there is nothing to summarize.",
+            ? "Ask Claude to save one from the chat."
+            : "No transcript captured.",
       };
     } else if (session.endedAt === null) {
       body = {
         title: "Still open",
-        text: "The summary is written when the session ends.",
+        text: "Written when it ends.",
       };
     } else {
       body = {
         title: "Not summarized yet",
-        text: "Kepler hasn't written a summary for it yet.",
         action: button("Summarize now"),
       };
     }
@@ -357,7 +355,7 @@ function StatusNote({
   return (
     <div className={styles.status} data-status={status} role="status">
       <p className={styles.statusTitle}>{body.title}</p>
-      <p className={styles.statusText}>{body.text}</p>
+      {body.text && <p className={styles.statusText}>{body.text}</p>}
       {body.action}
       {error && (
         <p className={controls.error} role="alert">
@@ -417,10 +415,10 @@ function Memories({ memories }: { memories: Memory[] }) {
   return (
     <section className={styles.section} aria-labelledby="session-memories">
       <h2 className={styles.sectionTitle} id="session-memories">
-        Memories from this session
+        Memories
       </h2>
       {memories.length === 0 ? (
-        <p className={styles.quiet}>No memories were saved from this session.</p>
+        <p className={styles.quiet}>No memories saved.</p>
       ) : (
         <ul className={styles.memories}>
           {memories.map((memory) => (

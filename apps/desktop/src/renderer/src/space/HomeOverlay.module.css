@@ -1,5 +1,5 @@
 /* The home screen's quiet side text (HomeOverlay.tsx): no boxes, just text on the void at the left
-   edge, so the system stays the picture. It takes pointer input only on its own rows. */
+   edge, so the system stays the picture. Its cards take the pointer on their whole box. */
 .overlay {
   position: absolute;
   inset: 0;
@@ -11,14 +11,12 @@
   opacity: 0;
 }
 
-/* The left column: from under the top bar (64px) down to the dock's top (the stage's 16px and
-   the 61px pill, plus a gap), or to the window's foot where the dock is clear of it. The latest
-   saves sit at its foot; the legend is centred in what they leave and scrolls inside it, so the
+/* The left column, down the space's left edge. The latest saves sit at its foot; the legend is centred in what they leave and scrolls inside it, so the
    two never overlap and neither leaves the window. */
 .side {
   position: absolute;
-  top: 72px;
-  bottom: 96px;
+  top: 24px;
+  bottom: 24px;
   left: 20px;
   display: flex;
   flex-direction: column;
@@ -26,14 +24,10 @@
   min-height: 0;
 }
 
-/* Wide enough that the centred dock starts past the column. */
-@media (min-width: 1100px) {
-  .side {
-    bottom: 24px;
-  }
-}
-
+/* The cards take the pointer on their whole box, not only their rows: a click or a drag on one
+   must not reach the space (and its names) under it. */
 .legend {
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   width: 240px;
@@ -46,6 +40,7 @@
 }
 
 .latest {
+  pointer-events: auto;
   flex: none;
   width: 300px;
   margin-top: 16px;
@@ -150,10 +145,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sub {
-  grid-column: 2 / 4;
-  color: var(--tertiary);
+.figures {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.fresh {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .total {
@@ -180,7 +182,7 @@
   font-size: 11.5px;
 }
 
-/* A narrow window keeps only the system and the dock. */
+/* A narrow window keeps only the system. */
 @media (max-width: 760px) {
   .legend,
   .latest {

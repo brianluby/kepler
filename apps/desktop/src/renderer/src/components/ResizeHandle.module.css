@@ -12,7 +12,7 @@
 .handle::after {
   content: "";
   position: absolute;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-pill); /* check-ui-ignore: a grip line, not a shape */
   background: transparent;
   transition: background-color var(--dur-fast) var(--ease);
 }

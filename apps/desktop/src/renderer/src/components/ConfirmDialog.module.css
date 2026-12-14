@@ -20,7 +20,7 @@
   max-width: 400px;
   padding: 24px 24px 20px;
   background: var(--panel);
-  border-radius: var(--radius-window);
+  border-radius: var(--radius-card);
   box-shadow: var(--elevation-window);
   font-family: var(--font-sans);
   animation: arrive var(--dur) var(--ease);

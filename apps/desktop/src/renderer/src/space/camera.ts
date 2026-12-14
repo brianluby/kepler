@@ -18,7 +18,7 @@ export const CAMERA = {
   /** The tilt is fixed: a drag only turns the system round (Agreed 2026-12-07). */
   polarRange: [deg(62), deg(62)],
   /**
-   * Builder: home frames a system of one or two orbits above the dock; max leaves room for the
+   * Builder: home frames a system of one or two orbits; max leaves room for the
    * opening (1.4 × home) and a little more. min lets a memory's view (3.5) stand unclamped.
    * These are the floors of `limitsFor`: a bigger system raises home and max.
    */
@@ -47,7 +47,7 @@ export function limitsFor(extent: number): { distance: DistanceLimits; panRadius
   return {
     distance: {
       min: CAMERA.distance.min,
-      // Home: the near edge of the outermost orbit clears the dock at the home tilt. Max: the
+      // Home: the near edge of the outermost orbit stays in view at the home tilt. Max: the
       // opening starts at 1.4 × home and must not be clamped.
       max: Math.max(CAMERA.distance.max, e * 3.4 * MAX_OVER_HOME),
       home: Math.max(CAMERA.distance.home, e * 3.4),
@@ -121,7 +121,7 @@ function shiftRight([x, z]: [number, number], by: number, azimuth: number): View
 }
 
 /** The reading panel: its width and its gap to the window's edge, in pixels (ReadingPanel.module.css). */
-export const PANEL = { width: 420, margin: 16 } as const;
+export const PANEL = { width: 420, margin: 0 } as const;
 
 /** The share of the window's width the panel covers, never more than 0.8. */
 export function panelFraction(viewportWidth: number): number {

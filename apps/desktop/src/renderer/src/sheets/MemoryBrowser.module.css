@@ -31,7 +31,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  height: var(--height-search);
   margin: 0 0 14px;
   padding: 0 6px 0 10px;
   border-radius: var(--radius-button);
@@ -48,8 +48,10 @@
     0 0 0 var(--line-width) var(--edge-3);
 }
 .search:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 0;
+  outline: none;
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--focus-field);
 }
 .search svg {
   flex: none;
@@ -64,6 +66,7 @@
   color: var(--text);
   font: 13px / 1 var(--font-sans);
   outline: none; /* the ring is on the whole field: .search:focus-within */
+  box-shadow: none;
 }
 .search input::placeholder {
   color: var(--tertiary);
@@ -98,7 +101,7 @@
 .navHeading {
   margin: 0 0 4px;
   padding: 0 10px;
-  font: 500 12px / 1.4 var(--font-sans);
+  font: var(--weight-caption) var(--size-caption) / 1.4 var(--font-sans);
   color: var(--tertiary);
 }
 
@@ -113,7 +116,7 @@
   border-radius: var(--radius-row);
   background: none;
   color: var(--text-secondary);
-  font: 14px / 1.3 var(--font-sans);
+  font: var(--weight-index-row) var(--size-index-row) / 1.3 var(--font-sans);
   text-align: left;
   cursor: pointer;
 }
@@ -141,7 +144,8 @@
 .navIcon {
   display: grid;
   place-items: center;
-  width: 12px;
+  width: 16px;
+  color: var(--tertiary);
   flex: none;
 }
 .navLabel {
@@ -291,7 +295,7 @@
 }
 .listHeader h2 {
   margin: 0;
-  font: 600 19px / 1.2 var(--font-sans);
+  font: var(--weight-detail-title) var(--size-detail-title) / 1.2 var(--font-sans);
   letter-spacing: -0.015em;
   color: var(--text);
 }
@@ -306,7 +310,7 @@
   gap: 7px;
   margin: 6px 0 4px;
   padding: 0 10px;
-  font: 500 12px / 1.4 var(--font-sans);
+  font: var(--weight-caption) var(--size-caption) / 1.4 var(--font-sans);
   color: var(--tertiary);
 }
 .groupHeading .count {
@@ -383,7 +387,7 @@
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-pill); /* check-ui-ignore: a dot */
   background: var(--text);
 }
 
@@ -464,7 +468,7 @@
 .readTitle {
   margin: 0 0 14px;
   max-width: 30ch;
-  font: 600 32px / 1.15 var(--font-memory);
+  font: var(--weight-memory-title) var(--size-memory-title) / 1.2 var(--font-memory);
   letter-spacing: -0.02em;
   color: var(--text);
   text-wrap: balance;
@@ -481,16 +485,15 @@
   margin: 0 0 0.9em;
 }
 
+/* The memory's facts: plain label and value rows under a hairline, no box of their own. */
 .facts {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 10px 16px;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px 16px;
   max-width: 68ch;
   margin: 28px 0 0;
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding: 14px 0 0;
+  border-top: var(--line-width) solid var(--edge-1);
   font: 14px / 1.4 var(--font-sans);
 }
 .facts dt {
@@ -500,11 +503,9 @@
   margin: 0;
   color: var(--text-secondary);
 }
-
-.linksNote {
-  margin-top: 18px;
-  font: 13px / 1.4 var(--font-sans);
-  color: var(--text-secondary);
+.figure {
+  font: 13px / 1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The columns come from the sheet's own width (listLayout in MemoryBrowser.tsx), never from the
@@ -531,6 +532,11 @@
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
+  .search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
   .navItem[aria-selected="true"]:not(:focus-visible),
   .nav[data-active="true"] .navItem[aria-selected="true"]:not(:focus-visible),
   .row[aria-selected="true"]:not(:focus-visible),

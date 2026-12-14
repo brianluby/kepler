@@ -50,7 +50,7 @@
 }
 
 .mark[data-busy] {
-  border: 1.5px solid var(--hairline);
+  border: 1.5px solid var(--hairline); /* check-ui-ignore: a spinner's stroke */
   border-top-color: var(--text);
   border-right-color: var(--text);
   box-shadow: none;

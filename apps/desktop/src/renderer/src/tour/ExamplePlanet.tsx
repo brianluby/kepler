@@ -26,9 +26,9 @@ const RADIUS = 12;
 const TILT = 0.42;
 /** Where on its orbit it sits: a little in front of the sun and to the right, in radians. */
 const ANGLE = 0.55;
-/** Keeps it clear of the window's edges and the top bar. */
+/** Keeps it clear of the window's edges and the title bar. */
 const EDGE = 24;
-const TOP = 88;
+const TOP = 64;
 
 /** Its moons: a few dots on two rings, by angle (radians) and ring (0 inner, 1 outer). */
 const MOONS = [

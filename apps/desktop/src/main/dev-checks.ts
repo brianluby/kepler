@@ -670,7 +670,7 @@ async function capturePanel(win: BrowserWindow, dir: string): Promise<void> {
   const clickButton = (name: string, within = "aside") =>
     js<boolean>(
       `(() => { const b = [...document.querySelectorAll(${JSON.stringify(`${within} button, ${within} [role=menuitem]`)})]
-        .find((e) => e.getAttribute("aria-label") === ${JSON.stringify(name)} || e.textContent.trim() === ${JSON.stringify(name)});
+        .find((e) => e.getAttribute("aria-label") === ${JSON.stringify(name)} || e.textContent.trim() === ${JSON.stringify(name)} || e.firstChild?.textContent?.trim() === ${JSON.stringify(name)});
         if (b) b.click(); return !!b; })()`,
     );
   /** Waits (up to 3 s) until the page says `code` is true. */

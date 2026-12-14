@@ -1,4 +1,4 @@
-/* A small lifted popover under the chip: 272px, its rows in a well inside. It drops from the chip. */
+/* A small lifted popover under the chip: 272px, its rows in a well inside. It drops from the chip and fades back out. */
 .popover {
   position: absolute;
   z-index: var(--layer-popover);
@@ -13,15 +13,25 @@
     0 0 0 var(--line-width) var(--edge-2),
     var(--lift-3);
   transform-origin: 0 0;
-  /* The menu recipe (MoreMenu, the palette): drops in quickly, closes at once. */
-  animation: drop var(--dur-fast) var(--ease);
-}
+  opacity: 1;
+  transform: none;
+  /* The menu recipe (AgentList, MoonMenu): transitions, not keyframes, so closing and opening again
+     turns back smoothly. It drops in quickly, and out a little faster than it came. */
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
 
-@keyframes drop {
-  from {
+  @starting-style {
     opacity: 0;
     transform: translateY(var(--drop)) scale(var(--pop-scale));
   }
+}
+
+/* Closed: it fades and sinks back toward the chip, inert while it does (Activity.tsx). */
+.popover[data-leaving] {
+  opacity: 0;
+  transform: scale(var(--pop-scale));
+  transition-duration: calc(var(--dur-fast) * 0.6);
 }
 
 .head {
@@ -86,7 +96,7 @@
 .row[data-mark="busy"] .mark {
   width: 11px;
   height: 11px;
-  border: 1.5px solid var(--hairline);
+  border: 1.5px solid var(--hairline); /* check-ui-ignore: a spinner's stroke */
   border-top-color: var(--text);
   border-right-color: var(--text);
   box-shadow: none;

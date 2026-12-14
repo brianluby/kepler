@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
-import { HistoryIcon, ImportIcon, SummarizedIcon, UpdateIcon } from "../../components/icons";
 import { useKeepFocus } from "../../components/keep-focus";
 import { useLongCall } from "../../data/mutations";
 import { useImportStatus, useRefreshSettings, useSummaryModel } from "../../data/queries";
@@ -45,7 +44,6 @@ export function ImportSection() {
 
   return (
     <Section id="import" onFocus={keep.onFocus}>
-      <p className={styles.lead}>{IMPORT_COPY.lead}</p>
       <ReadError what="the import status" queries={[status]} />
       {status.isPending && (
         <p className={`${styles.hint} ${styles.block}`} role="status">
@@ -56,7 +54,6 @@ export function ImportSection() {
           summaries' state as the last row. */}
       <Rows>
         <SettingRow
-          icon={<UpdateIcon />}
           title="Last checked"
           help={s ? (s.lastSweepAt ? formatWhen(s.lastSweepAt) : "Not yet") : "…"}
         >
@@ -71,22 +68,18 @@ export function ImportSection() {
             {scan.isPending ? "Scanning…" : "Scan now"}
           </button>
         </SettingRow>
-        <SettingRow icon={<ImportIcon />} title="Sessions imported" help={IMPORT_COPY.importedHelp}>
+        <SettingRow title="Sessions imported">
           <span className={styles.rowNumber}>{s ? s.sessionsImported.toLocaleString() : "…"}</span>
         </SettingRow>
-        <SettingRow icon={<SummarizedIcon />} title="Summarized" help={IMPORT_COPY.summarizedHelp}>
+        <SettingRow title="Summarized">
           <span className={styles.rowNumber}>
             {s ? s.sessionsSummarized.toLocaleString() : "…"}
           </span>
         </SettingRow>
         {s && s.backlog > 0 && (
           <SettingRow
-            icon={<HistoryIcon />}
             title={IMPORT_COPY.backlogTitle}
-            help={IMPORT_COPY.backlog(
-              plural(s.backlog, "finished session", "finished sessions"),
-              s.backlog === 1,
-            )}
+            help={IMPORT_COPY.backlog(plural(s.backlog, "session", "sessions"))}
           >
             <button
               type="button"
@@ -102,7 +95,6 @@ export function ImportSection() {
         )}
         {s && s.backlog === 0 && !backlog.data && (
           <SettingRow
-            icon={<HistoryIcon />}
             title={IMPORT_COPY.backlogTitle}
             help={
               <>
@@ -119,7 +111,7 @@ export function ImportSection() {
       />
       <Result ref={keep.holder}>
         {backlog.data !== undefined
-          ? `Queued ${plural(backlog.data, "summary", "summaries")}. They run one at a time in the background.`
+          ? `Queued ${plural(backlog.data, "summary", "summaries")}.`
           : ""}
       </Result>
       <ErrorText

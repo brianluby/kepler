@@ -1,44 +1,162 @@
-/* The Projects sheet: one full-width row per project (2026-12-11, replacing the three-column
-   tiles, whose text had about 110 px to wrap in). The name and a one-line description get the
-   row's width; counts and last activity sit in aligned columns on the right, in the mono face. */
+/* The Projects sheet (redesign 2026-12-14). A toolbar: Active | Archived, a filter, a sort and New
+   project. Under it About me as the sun, then the projects as a grid of cards (ProjectCard). */
 .toolbar {
   display: flex;
   flex: none;
   flex-wrap: wrap;
+  gap: 8px 12px;
   align-items: center;
-  gap: 8px;
   padding: 8px 24px 12px;
 }
 
-.toggle {
-  background: var(--tint-1);
+/* Active | Archived: a sunken track with the chosen one raised in it, as the project page's tabs.
+   26px tabs and a 3px track make it the height of the field beside it. */
+.views {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-button);
+  background: var(--well);
+  box-shadow: var(--recess);
+}
+
+.view {
+  height: calc(var(--height-search) - 6px);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--tertiary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.view[aria-selected="true"] {
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring);
   color: var(--text);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
 }
 
-.toggle:hover {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
+.view:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
-/* Pressed ("Show archived" on): raised, with the full ring. */
-.toggle[aria-pressed="true"] {
+@media (hover: hover) and (pointer: fine) {
+  .view:hover:not([aria-selected="true"]) {
+    background: var(--tint-2);
+    color: var(--text);
+  }
+}
+
+/* The filter: a sunken well, as the other sheets' search. */
+.search {
+  position: relative;
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 6px;
+  min-width: 160px;
+  max-width: 320px;
+  height: var(--height-search);
+  padding: 0 6px 0 10px;
+  border-radius: var(--radius-button);
+  background: var(--well);
+  box-shadow: var(--recess);
+  color: var(--tertiary);
+  cursor: text;
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.search:hover {
+  box-shadow: var(--recess-on);
+}
+
+.search:focus-within {
+  outline: none;
+  box-shadow: var(--recess-focus);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 13px var(--font-sans);
+  outline: none;
+  box-shadow: none; /* the field around it shows the focus, once */
+}
+
+.search input::placeholder {
+  color: var(--tertiary);
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--edge-1);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.clear:hover {
   background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
+  color: var(--text);
+}
+
+.clear:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* Sort and the one action sit at the right, and drop under the others together when it is narrow. */
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.sort {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--tertiary);
+  font-size: var(--size-caption);
+}
+
+.sort select {
+  height: var(--height-search);
 }
 
 .body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -51,140 +169,40 @@
   color: var(--text-secondary);
 }
 
-.rows {
+.group {
   display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  /* The projects are one lifted group: the rows sit inside it, 1px dividers between them. */
   flex: none;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
-}
-
-.row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  min-height: 64px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--divider);
-  transition: background-color var(--dur-fast) var(--ease);
-}
-
-.row:last-child {
-  border-bottom: 0;
-}
-
-.row:hover,
-.row:has(.open:focus-visible) {
-  background: var(--tint-2);
-}
-
-.row:has(.open:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-
-.planet {
-  display: grid;
-  place-items: center;
-}
-
-.words {
-  display: flex;
   flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+  gap: 10px;
 }
 
-.open {
-  align-self: flex-start;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
+/* "You" and "Projects" (with how many): a small caption over each part. */
+.caption {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0;
+  color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 600;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.open:focus-visible {
-  outline: none;
-}
-
-/* The name is the one button; this makes the whole row its target. */
-.open::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-}
-
-.description {
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.counts {
-  display: grid;
-  grid-template-columns: 12ch 11ch 13ch;
-  gap: 12px;
-  margin: 0;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  white-space: nowrap;
+  font-size: var(--size-caption);
+  font-weight: var(--weight-caption);
 }
 
 .count {
-  text-align: right;
-}
-
-.counts strong {
-  color: var(--text);
-  font-weight: 500;
+  color: var(--tertiary);
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
   font-variant-numeric: tabular-nums;
 }
 
-.since {
-  text-align: right;
-}
-
-/* With the reading panel open the sheet is narrow: the counts drop under the name. */
-@container (max-width: 560px) {
-  .row {
-    grid-template-columns: 32px minmax(0, 1fr);
-    row-gap: 4px;
-  }
-
-  .counts {
-    grid-column: 2;
-    display: flex;
-    gap: 14px;
-  }
-
-  .count,
-  .since {
-    text-align: left;
-  }
+/* Two columns in the narrow stage, more as it widens; the cards stretch to fill each row. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 @keyframes appear {
@@ -201,15 +219,8 @@
 }
 
 /* ---- New project ----
-   A toolbar button. Pressed, a card opens above the rows: the planet it will become on the
+   A toolbar button. Pressed, a card opens above the cards: the planet it will become on the
    left (it follows the ramp you pick), the name and description, the ramp and actions below. */
-.newButton {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  margin-left: auto;
-}
-
 .form {
   box-sizing: border-box;
   flex: none;
@@ -219,11 +230,8 @@
   gap: 18px;
   padding: 20px;
   border-radius: var(--radius-card);
+  border: 1px solid var(--hairline);
   background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
 }
 
 .formHead {
@@ -282,8 +290,8 @@
 
 .nameField:focus-visible,
 .descriptionField:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 0;
+  outline: none;
+  box-shadow: var(--recess-focus);
 }
 
 .formFoot {
@@ -319,13 +327,6 @@
   gap: 8px;
 }
 
-.heading {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 500;
-}
-
 .help {
   margin: 0;
   color: var(--text-secondary);
@@ -337,12 +338,9 @@
   padding: 0;
   list-style: none;
   overflow: hidden;
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
   background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
 }
 
 .archivedRow {
@@ -382,16 +380,21 @@
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
-  .toggle:not(:focus-visible),
-  .form:not(:focus-visible),
-  .rows,
-  .archivedList,
+  .nameField:focus-visible,
+  .descriptionField:focus-visible,
+  .search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
+  .views,
+  .search:not(:focus-within),
   .nameField:not(:focus-visible),
   .descriptionField:not(:focus-visible) {
     outline: 1px solid ButtonText;
   }
 
-  .toggle[aria-pressed="true"]:not(:focus-visible) {
+  .view[aria-selected="true"]:not(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

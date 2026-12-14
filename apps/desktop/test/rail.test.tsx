@@ -9,7 +9,7 @@ vi.mock("../src/renderer/src/host", () => ({ rpc: { call, onChanges: () => () =>
 
 import { resetConnectStore } from "../src/renderer/src/data/connect";
 import { invalidateFor } from "../src/renderer/src/data/queries";
-import { Dock } from "../src/renderer/src/shell/Dock";
+import { Rail } from "../src/renderer/src/shell/Rail";
 import { Shell } from "../src/renderer/src/shell/Shell";
 import { chipMessage, JobStatusChip, StatusChip } from "../src/renderer/src/shell/StatusChip";
 import { useShortcuts } from "../src/renderer/src/shell/useShortcuts";
@@ -66,10 +66,10 @@ afterEach(() => {
   resetConnectStore();
 });
 
-describe("dock", () => {
+describe("rail", () => {
   it("opens the sheets from its buttons and Space closes the sheet", async () => {
     const user = userEvent.setup();
-    renderIn(<Dock />);
+    renderIn(<Rail />);
     expect(current("Space")).toBe("page");
 
     for (const [name, sheet] of [
@@ -91,7 +91,7 @@ describe("dock", () => {
 
   it("Space goes back to the whole system when the space is already showing", async () => {
     const user = userEvent.setup();
-    renderIn(<Dock />);
+    renderIn(<Rail />);
     const before = shown().nav.seq;
     await user.click(screen.getByRole("button", { name: "Space" }));
     expect(shown().nav).toMatchObject({ seq: before + 1, to: { kind: "system" }, home: true });
@@ -99,15 +99,28 @@ describe("dock", () => {
 
   it("starts a new memory", async () => {
     const user = userEvent.setup();
-    renderIn(<Dock />);
+    renderIn(<Rail />);
     await user.click(screen.getByRole("button", { name: "New memory" }));
     expect(shown().editing).toBe("new");
   });
+
+  it("marks New memory, and no place, while a new memory is being written", async () => {
+    const user = userEvent.setup();
+    renderIn(<Rail />, { ...initialState(true, true), sheet: "list" });
+    expect(current("List")).toBe("page");
+    expect(current("New memory")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "New memory" }));
+    expect(current("New memory")).toBe("page");
+    for (const name of ["Space", "List", "Sessions", "Projects", "Settings"]) {
+      expect(current(name)).toBeNull();
+    }
+  });
 });
 
-describe("dock counts", () => {
+describe("rail counts", () => {
   it("names what each sheet holds and shows the number quietly", () => {
-    renderIn(<Dock counts={{ list: 128, sessions: 1, projects: 0 }} />);
+    renderIn(<Rail counts={{ list: 128, sessions: 1, projects: 0 }} />);
     expect(screen.getByRole("button", { name: "List, 128 memories" }).textContent).toContain("128");
     expect(screen.getByRole("button", { name: "Sessions, 1 session" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Projects, 0 projects" })).toBeTruthy();
@@ -116,7 +129,7 @@ describe("dock counts", () => {
   });
 
   it("shows the exact number, past any list limit", () => {
-    renderIn(<Dock counts={{ list: 5_000 }} />);
+    renderIn(<Rail counts={{ list: 5_000 }} />);
     const shown = (5_000).toLocaleString(); // "5,000" in English
     const button = screen.getByRole("button", { name: `List, ${shown} memories` });
     expect(button.textContent).toContain(shown);
@@ -124,7 +137,7 @@ describe("dock counts", () => {
   });
 
   it("shows no number until there is one", () => {
-    renderIn(<Dock counts={{}} />);
+    renderIn(<Rail counts={{}} />);
     expect(screen.getByRole("button", { name: "List" }).textContent).toBe("List");
   });
 });

@@ -200,14 +200,10 @@ describe("Settings → Updates", () => {
     const setUsagePing = vi.fn(async () => {});
     await renderUpdates({ getUsagePing: async () => false, setUsagePing });
     const box = screen.getByRole("checkbox", {
-      name: "Share an anonymous daily usage count",
+      name: "Anonymous usage count",
     }) as HTMLInputElement;
     expect(box.checked).toBe(false);
-    expect(
-      screen.getByText(
-        "Once a day, sends only the app version and Windows/Mac, so we can count active users. No ID, nothing about you.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("App version and system only, once a day. No ID.")).toBeTruthy();
     await user.click(box);
     expect(setUsagePing).toHaveBeenCalledWith(true);
     expect(box.checked).toBe(true);
@@ -221,7 +217,7 @@ describe("Settings → Updates", () => {
     });
     await renderUpdates({ getUsagePing: async () => true, setUsagePing });
     const box = screen.getByRole("checkbox", {
-      name: "Share an anonymous daily usage count",
+      name: "Anonymous usage count",
     }) as HTMLInputElement;
     expect(box.checked).toBe(true);
     await user.click(box);
