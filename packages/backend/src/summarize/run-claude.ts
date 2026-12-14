@@ -78,7 +78,7 @@ function isObject(v: unknown): v is Record<string, unknown> {
 }
 
 /** The last line of stdout that parses as a JSON object (the CLI prints exactly one). */
-function parseResult(stdout: string): Record<string, unknown> | null {
+export function parseResult(stdout: string): Record<string, unknown> | null {
   const lines = stdout.split(/\r?\n/).filter((l) => l.trim() !== "");
   for (let i = lines.length - 1; i >= 0; i--) {
     try {
@@ -226,28 +226,11 @@ export async function runClaude(options: RunClaudeOptions): Promise<RunOutcome> 
   try {
     const bin = (options.resolveBin ?? resolveClaudeBin)(env, config);
     if (!bin) {
-      const why = env.KEPLER_CLAUDE_BIN?.trim()
-        ? `KEPLER_CLAUDE_BIN is set but ${env.KEPLER_CLAUDE_BIN} does not exist`
-        : "claude was not found";
-      return finish(
-        { kind: "not_installed", retryAt: new Date(Date.now() + NOT_READY_WAIT_MS) },
-        why,
-      );
+      const missing = notInstalled(env);
+      return finish(missing.outcome, missing.detail);
     }
-
-    // `cmd /c` cuts an argument at its first newline and mangles < > & |, which would silently
-    // truncate the system prompt. Fail closed rather than run with half the rules. (resolveClaudeBin
-    // reads an npm shim to the program it wraps, so only an injected resolver gets here.)
-    if ([bin.command, ...bin.prefixArgs].some((a) => /\.(cmd|bat)$/i.test(a))) {
-      return finish(
-        {
-          kind: "error",
-          message:
-            "Claude Code can't be started from its .cmd file. Choose claude.exe in Settings.",
-        },
-        "cmd shim refused",
-      );
-    }
+    const refused = cmdShimRefusal(bin);
+    if (refused) return finish(refused, "cmd shim refused");
     if (!options.keplerScript?.trim()) {
       return finish(
         { kind: "error", message: "no kepler script given for the summarizer's MCP server" },
@@ -288,80 +271,21 @@ export async function runClaude(options: RunClaudeOptions): Promise<RunOutcome> 
     );
     writeFileSync(files.settings, JSON.stringify({ disableAllHooks: true }));
 
-    return await new Promise<RunOutcome>((resolve) => {
-      let stdout = "";
-      let stderr = "";
-      let timedOut = false;
-      let settled = false;
-      const settle = (outcome: RunOutcome, detail: string) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        clearTimeout(graceTimer);
-        resolve(finish(outcome, detail));
-      };
-      let graceTimer: NodeJS.Timeout | undefined;
-
-      // The one place a summary goes online (the Claude subscription): the app lists these lines.
-      appendLog(
-        dataDir,
-        "network.log",
-        `summary of session ${String(sessionId).replace(/\s+/g, " ")} via claude -p`,
-      );
-      const child = spawn(bin.command, [...bin.prefixArgs, ...buildArgs(config, files)], {
-        cwd: dir,
-        env: { ...childEnv(env), ...bin.env },
-        shell: false,
-        windowsHide: true,
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-
-      const timer = setTimeout(() => {
-        timedOut = true;
-        killTree(child);
-        graceTimer = setTimeout(
-          () => settle({ kind: "error", message: timeoutMessage() }, "killed"),
-          KILL_GRACE_MS,
-        );
-      }, config.timeoutMs);
-      const timeoutMessage = () => `claude timed out after ${config.timeoutMs} ms and was stopped`;
-
-      child.stdout?.setEncoding("utf8");
-      child.stderr?.setEncoding("utf8");
-      child.stdout?.on("data", (d: string) => {
-        if (stdout.length < MAX_OUTPUT_CHARS) stdout += d;
-      });
-      child.stderr?.on("data", (d: string) => {
-        if (stderr.length < MAX_OUTPUT_CHARS) stderr += d;
-      });
-      child.stdin?.on("error", () => {
-        // The program may exit before reading the prompt: the exit code says why.
-      });
-      child.stdin?.end(options.stdin);
-
-      child.on("error", (e: NodeJS.ErrnoException) => {
-        if (e.code === "ENOENT") {
-          settle(
-            { kind: "not_installed", retryAt: new Date(Date.now() + NOT_READY_WAIT_MS) },
-            `spawn ${e.code}`,
-          );
-        } else {
-          settle({ kind: "error", message: `could not start claude: ${e.message}` }, "spawn error");
-        }
-      });
-      child.on("close", (code) => {
-        if (timedOut) {
-          settle({ kind: "error", message: timeoutMessage() }, `exit=${code}`);
-          return;
-        }
-        const outcome = classifyOutput({ exitCode: code, stdout, stderr, now: new Date() });
-        const parsed = parseResult(stdout);
-        const cost =
-          parsed && typeof parsed.total_cost_usd === "number" ? parsed.total_cost_usd : "?";
-        const turns = parsed && typeof parsed.num_turns === "number" ? parsed.num_turns : "?";
-        settle(outcome, `exit=${code} cost=${cost} turns=${turns}`);
-      });
+    // The one place a summary goes online (the Claude subscription): the app lists these lines.
+    appendLog(
+      dataDir,
+      "network.log",
+      `summary of session ${String(sessionId).replace(/\s+/g, " ")} via claude -p`,
+    );
+    const run = await spawnClaude({
+      bin,
+      args: buildArgs(config, files),
+      cwd: dir,
+      env,
+      stdin: options.stdin,
+      timeoutMs: config.timeoutMs,
     });
+    return finish(run.outcome, run.detail);
   } catch (e) {
     return finish({ kind: "error", message: `summarizer run failed: ${String(e)}` }, "threw");
   } finally {
@@ -373,4 +297,135 @@ export async function runClaude(options: RunClaudeOptions): Promise<RunOutcome> 
       }
     }
   }
+}
+
+/** What one `claude -p` process did. `parsed` is its result JSON, when it printed one. */
+export interface ClaudeProcessResult {
+  outcome: RunOutcome;
+  /** For the log line: exit code, cost and turns, or why it never ran. */
+  detail: string;
+  parsed: Record<string, unknown> | null;
+}
+
+export interface SpawnClaudeOptions {
+  bin: ClaudeBin;
+  /** The arguments after the bin's own prefix. */
+  args: string[];
+  cwd: string;
+  env: Env;
+  /** Goes to stdin, which is then closed. */
+  stdin: string;
+  timeoutMs: number;
+}
+
+/** The refusal for a `.cmd`/`.bat` launcher, or null when the bin is safe to start. */
+export function cmdShimRefusal(bin: ClaudeBin): RunOutcome | null {
+  // `cmd /c` cuts an argument at its first newline and mangles < > & |, which would silently
+  // truncate the system prompt. Fail closed rather than run with half the rules. (resolveClaudeBin
+  // reads an npm shim to the program it wraps, so only an injected resolver gets here.)
+  if ([bin.command, ...bin.prefixArgs].some((a) => /\.(cmd|bat)$/i.test(a))) {
+    return {
+      kind: "error",
+      message: "Claude Code can't be started from its .cmd file. Choose claude.exe in Settings.",
+    };
+  }
+  return null;
+}
+
+/** The outcome when no `claude` was found, and the reason for the log. */
+export function notInstalled(env: Env): { outcome: RunOutcome; detail: string } {
+  return {
+    outcome: { kind: "not_installed", retryAt: new Date(Date.now() + NOT_READY_WAIT_MS) },
+    detail: env.KEPLER_CLAUDE_BIN?.trim()
+      ? `KEPLER_CLAUDE_BIN is set but ${env.KEPLER_CLAUDE_BIN} does not exist`
+      : "claude was not found",
+  };
+}
+
+/**
+ * Starts one headless `claude` with these arguments, feeds it stdin, and classifies how it ended.
+ * The child never gets the billing variables (childEnv); it is stopped, with everything it
+ * started, after `timeoutMs`. Never throws.
+ */
+export function spawnClaude(options: SpawnClaudeOptions): Promise<ClaudeProcessResult> {
+  const { bin, timeoutMs } = options;
+  return new Promise<ClaudeProcessResult>((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let settled = false;
+    let graceTimer: NodeJS.Timeout | undefined;
+    let timer: NodeJS.Timeout | undefined;
+    const settle = (
+      outcome: RunOutcome,
+      detail: string,
+      parsed: Record<string, unknown> | null = null,
+    ) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(graceTimer);
+      resolve({ outcome, detail, parsed });
+    };
+    const timeoutMessage = () => `claude timed out after ${timeoutMs} ms and was stopped`;
+
+    let child: ChildProcess;
+    try {
+      child = spawn(bin.command, [...bin.prefixArgs, ...options.args], {
+        cwd: options.cwd,
+        env: { ...childEnv(options.env), ...bin.env },
+        shell: false,
+        windowsHide: true,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+    } catch (e) {
+      settle({ kind: "error", message: `could not start claude: ${String(e)}` }, "spawn error");
+      return;
+    }
+
+    timer = setTimeout(() => {
+      timedOut = true;
+      killTree(child);
+      graceTimer = setTimeout(
+        () => settle({ kind: "error", message: timeoutMessage() }, "killed"),
+        KILL_GRACE_MS,
+      );
+    }, timeoutMs);
+
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+    child.stdout?.on("data", (d: string) => {
+      if (stdout.length < MAX_OUTPUT_CHARS) stdout += d;
+    });
+    child.stderr?.on("data", (d: string) => {
+      if (stderr.length < MAX_OUTPUT_CHARS) stderr += d;
+    });
+    child.stdin?.on("error", () => {
+      // The program may exit before reading the prompt: the exit code says why.
+    });
+    child.stdin?.end(options.stdin);
+
+    child.on("error", (e: NodeJS.ErrnoException) => {
+      if (e.code === "ENOENT") {
+        settle(
+          { kind: "not_installed", retryAt: new Date(Date.now() + NOT_READY_WAIT_MS) },
+          `spawn ${e.code}`,
+        );
+      } else {
+        settle({ kind: "error", message: `could not start claude: ${e.message}` }, "spawn error");
+      }
+    });
+    child.on("close", (code) => {
+      if (timedOut) {
+        settle({ kind: "error", message: timeoutMessage() }, `exit=${code}`);
+        return;
+      }
+      const outcome = classifyOutput({ exitCode: code, stdout, stderr, now: new Date() });
+      const parsed = parseResult(stdout);
+      const cost =
+        parsed && typeof parsed.total_cost_usd === "number" ? parsed.total_cost_usd : "?";
+      const turns = parsed && typeof parsed.num_turns === "number" ? parsed.num_turns : "?";
+      settle(outcome, `exit=${code} cost=${cost} turns=${turns}`, parsed);
+    });
+  });
 }

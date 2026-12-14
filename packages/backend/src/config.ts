@@ -26,9 +26,17 @@ export interface BackupConfig {
   keep: number;
 }
 
+export interface SkillsConfig {
+  /** Uncertain skill categories are checked by a short headless Haiku run. Off: the local model's guess stays. */
+  haikuReview: boolean;
+  /** The most Haiku reviews in one day (UTC). */
+  reviewsPerDay: number;
+}
+
 export interface KeplerConfig {
   summarizer: SummarizerConfig;
   backups: BackupConfig;
+  skills: SkillsConfig;
 }
 
 export const CONFIG_FILE = "config.json";
@@ -42,6 +50,8 @@ const DEFAULT_SUMMARIZER = {
 } as const;
 
 const DEFAULT_BACKUPS: BackupConfig = { daily: true, keep: 7 };
+
+const DEFAULT_SKILLS: SkillsConfig = { haikuReview: true, reviewsPerDay: 30 };
 
 function positive(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
@@ -73,6 +83,7 @@ export function readConfig(dataDir: string): KeplerConfig {
   const defaults: KeplerConfig = {
     summarizer: { ...DEFAULT_SUMMARIZER },
     backups: { ...DEFAULT_BACKUPS },
+    skills: { ...DEFAULT_SKILLS },
   };
   let raw: string;
   try {
@@ -94,6 +105,7 @@ export function readConfig(dataDir: string): KeplerConfig {
   const s = isObject(parsed.summarizer) ? parsed.summarizer : {};
   const claudePath = text(s.claudePath);
   const b = isObject(parsed.backups) ? parsed.backups : {};
+  const k = isObject(parsed.skills) ? parsed.skills : {};
   return {
     summarizer: {
       model: text(s.model) ?? DEFAULT_SUMMARIZER.model,
@@ -109,6 +121,14 @@ export function readConfig(dataDir: string): KeplerConfig {
         Number.isInteger(b.keep) && (b.keep as number) >= 1
           ? (b.keep as number)
           : DEFAULT_BACKUPS.keep,
+    },
+    skills: {
+      haikuReview: typeof k.haikuReview === "boolean" ? k.haikuReview : DEFAULT_SKILLS.haikuReview,
+      // 0 is allowed: no reviews at all, the same as turning them off.
+      reviewsPerDay:
+        Number.isInteger(k.reviewsPerDay) && (k.reviewsPerDay as number) >= 0
+          ? (k.reviewsPerDay as number)
+          : DEFAULT_SKILLS.reviewsPerDay,
     },
   };
 }

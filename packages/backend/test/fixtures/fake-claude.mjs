@@ -7,6 +7,7 @@
 //   offline    a connection-error JSON, exit 1; offline_stderr: "fetch failed" on stderr, no JSON
 //   hang       never exits
 //   hang_auth  like hang, for `auth status` only
+//   result     exits 0 with FAKE_CLAUDE_RESULT as the model's answer (the skill review tests)
 // `auth status` (the sign-in check) prints {"loggedIn": ...} and exits at once: false in logged_out mode,
 // otherwise true with an email and an org, which Kepler must never pass on.
 // In save mode FAKE_CLAUDE_SUMMARY sets the summary text (a second run needs new text to count as an update).
@@ -120,6 +121,8 @@ if (mode === "hang") {
 } else if (mode === "offline_stderr") {
   process.stderr.write("TypeError: fetch failed\n");
   process.exit(1);
+} else if (mode === "result") {
+  finish(process.env.FAKE_CLAUDE_RESULT ?? "");
 } else if (mode === "error") {
   finish(
     "There's an issue with the selected model (not-a-model). It may not exist or you may not have access to it.",

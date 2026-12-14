@@ -628,8 +628,8 @@ export function createHost(
       return sources;
     };
     // Only a sync that queued jobs wakes the worker: an unchanged rescan starts nothing.
-    const queued = (report: { embedQueue: string[] }) => {
-      if (report.embedQueue.length > 0) kick();
+    const queued = (report: { jobsQueued: number }) => {
+      if (report.jobsQueued > 0) kick();
     };
     const guarded = (run: () => Promise<void>) => {
       if (closed || replacing) return;

@@ -40,8 +40,11 @@ export function parseHookInput(raw: string): SessionStartInput {
 /** The briefing has a 300 ms target: a locked database means a briefing without recording, not a stall. */
 const BUSY_TIMEOUT_MS = 250;
 const SWEEP_EVERY_MS = 60 * 60_000;
-/** Embed jobs need the model, which the hook can't check without loading embed/. MCP writes start those. */
-const NOT_FOR_THE_HOOK: JobKind[] = ["embed_memory", "embed_doc"];
+/**
+ * Embed jobs need the model, which the hook can't check without loading embed/. MCP writes start
+ * those. Skill jobs are the host's: it kicks after a skill sync, under its own rules (skill-rules.ts).
+ */
+const NOT_FOR_THE_HOOK: JobKind[] = ["embed_memory", "embed_doc", "embed_skill", "review_skill"];
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
 

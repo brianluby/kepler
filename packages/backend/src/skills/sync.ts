@@ -28,6 +28,7 @@ import {
   updateInstall,
   versionBody,
 } from "../db/skill-rows.js";
+import { enqueue } from "../jobs/queue.js";
 import { bodyHash, parseSkillFile } from "./frontmatter.js";
 import { type CachedInstall, type FoundInstall, type ScanResult, scanSource } from "./scan.js";
 import {
@@ -70,13 +71,17 @@ export interface SourceSyncReport extends SyncCounts {
   status: "not_found" | "unchanged" | "changed";
   /** Files read and hashed (the rest matched the stat cache). */
   reads: number;
-  /** Skills whose text is new or changed (step 3 queues embed_skill for each). */
+  /** Skills whose text is new or changed: each got an embed_skill job (unless one was waiting). */
   embedQueue: string[];
+  /** Jobs this sync queued. The host kicks the worker only when this is above 0. */
+  jobsQueued: number;
 }
 
 export interface SkillSyncReport extends SyncCounts {
   sources: SourceSyncReport[];
   embedQueue: string[];
+  /** Jobs this sync queued, over every source. */
+  jobsQueued: number;
 }
 
 const zeroCounts = (): SyncCounts => ({
@@ -96,7 +101,7 @@ export async function syncSkills(
   options: SkillSyncOptions = {},
 ): Promise<SkillSyncReport> {
   const sources = options.sources ?? listSkillSources(store.db, options.env);
-  const report: SkillSyncReport = { ...zeroCounts(), sources: [], embedQueue: [] };
+  const report: SkillSyncReport = { ...zeroCounts(), sources: [], embedQueue: [], jobsQueued: 0 };
   for (const source of sources) {
     const r = await syncSkillSource(store, source, options);
     report.sources.push(r);
@@ -109,6 +114,7 @@ export async function syncSkills(
   for (const r of report.sources) {
     for (const k of Object.keys(zeroCounts()) as (keyof SyncCounts)[]) report[k] += r[k];
     report.embedQueue.push(...r.embedQueue);
+    report.jobsQueued += r.jobsQueued;
   }
   return report;
 }
@@ -144,7 +150,16 @@ export function syncSkillSource(
       let report = await scanAndApply(store, source, options);
       while (entry.again) {
         entry.again = false;
-        report = await scanAndApply(store, source, { ...entry.options, startup: entry.startup });
+        const next = await scanAndApply(store, source, {
+          ...entry.options,
+          startup: entry.startup,
+        });
+        // The caller decides on the kick from this report: keep the first pass's jobs in it.
+        report = {
+          ...next,
+          embedQueue: [...new Set([...report.embedQueue, ...next.embedQueue])],
+          jobsQueued: report.jobsQueued + next.jobsQueued,
+        };
       }
       return report;
     } finally {
@@ -168,7 +183,7 @@ async function scanAndApply(
     cache,
     ...(options.readFile ? { readFile: options.readFile } : {}),
   });
-  const base = { ...zeroCounts(), id: source.id, embedQueue: [] as string[] };
+  const base = { ...zeroCounts(), id: source.id, embedQueue: [] as string[], jobsQueued: 0 };
   if (scan.status === "not_found") return { ...base, status: "not_found", reads: 0 };
 
   const now = (options.now ?? (() => new Date()))();
@@ -184,7 +199,13 @@ function syncDroppedSource(
   sourceId: string,
   options: SkillSyncOptions,
 ): SourceSyncReport {
-  const base = { ...zeroCounts(), id: sourceId, embedQueue: [] as string[], reads: 0 };
+  const base = {
+    ...zeroCounts(),
+    id: sourceId,
+    embedQueue: [] as string[],
+    jobsQueued: 0,
+    reads: 0,
+  };
   const now = (options.now ?? (() => new Date()))();
   const startup = options.startup === true;
   const rows = installsForSource(store.db, sourceId);
@@ -437,13 +458,16 @@ class Applier {
     }
   }
 
-  finish(): SyncCounts & { embedQueue: string[] } {
+  finish(): SyncCounts & { embedQueue: string[]; jobsQueued: number } {
     for (const id of this.touched) this.settle(id);
     const embedQueue = [...this.textChanged];
-    // ── Step 3 hook: queue `embed_skill` for each id in embedQueue HERE, inside this same writeTx,
-    // ── so a skill's new text and its embedding job are committed together.
+    // In this same writeTx, so a skill's new text and its embedding job are committed together.
+    let jobsQueued = 0;
+    for (const skillId of embedQueue) {
+      if (enqueue(this.db, "embed_skill", { skillId })) jobsQueued++;
+    }
     this.counts.textChanged = embedQueue.length - this.counts.created;
-    return { ...this.counts, embedQueue };
+    return { ...this.counts, embedQueue, jobsQueued };
   }
 
   /** The skill's current text (from its best live install) and its removed_at. */
