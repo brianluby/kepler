@@ -57,6 +57,7 @@ export function makeSandbox(): Sandbox {
   Object.assign(env, {
     KEPLER_DATA_DIR: dataDir,
     KEPLER_CLAUDE_HOME: claudeHome,
+    KEPLER_CLAUDE_DATA_DIR: join(root, "Claude-Data"),
     KEPLER_DESKTOP_CONFIG: join(root, "claude-desktop", "claude_desktop_config.json"),
     KEPLER_CODEX_HOME: join(root, "codex-home"),
     // Cursor, Copilot, Gemini CLI, Antigravity and Zed: their files live under it, never the real profile's.
