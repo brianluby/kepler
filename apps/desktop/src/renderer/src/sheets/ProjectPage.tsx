@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import controls from "../components/controls.module.css";
-import { BackIcon, PinIcon } from "../components/icons";
+import { ArchiveIcon, BackIcon, DocIcon, FolderIcon, PinIcon } from "../components/icons";
 import {
   useArchiveProject,
   useLinkPath,
@@ -33,14 +33,15 @@ import {
   useSessions,
 } from "../data/queries";
 import { useBackStep } from "../shell/back-steps";
+import { projectStarIndex } from "../space/galaxy/stellar";
 import { useAppState } from "../state/app-state";
 import { ABOUT_ME } from "./BulkBar";
-import { PlanetSwatch } from "./PlanetSwatch";
 import styles from "./ProjectPage.module.css";
 import { MemoriesTab } from "./project/MemoriesTab";
 import { OverviewTab } from "./project/OverviewTab";
 import { SessionsTab } from "./project/SessionsTab";
 import type { DaySpan } from "./project-stats";
+import { ProjectSystem } from "./projects/ProjectSystem";
 import { sessionsLabel } from "./projects-model";
 import { RampPicker } from "./RampPicker";
 
@@ -132,6 +133,9 @@ function Loaded({
   onOpenDocs(path: string | null): void;
 }) {
   const { project, paths, pinned, documents } = overview;
+  const nameId = useId();
+  const projects = useProjects();
+  const position = projects.data?.findIndex((p) => p.id === project.id) ?? -1;
   const refresh = useRefreshProjects();
   const update = useUpdateProject();
   const archive = useArchiveProject();
@@ -157,10 +161,16 @@ function Loaded({
   return (
     <>
       <header className={styles.identity}>
-        <PlanetSwatch ramp={project.color} size={72} />
+        <ProjectSystem
+          index={projectStarIndex(Math.max(0, position))}
+          ramp={project.color}
+          projectId={project.id}
+          memories={memories.data?.length ?? 0}
+        />
         <div className={styles.words}>
-          <h2 className={styles.name}>
+          <h2 className={styles.name} aria-labelledby={nameId}>
             <InlineText
+              textId={nameId}
               value={project.name}
               label="Name"
               required
@@ -176,6 +186,7 @@ function Loaded({
           />
         </div>
         <button type="button" className={controls.primary} onClick={() => onOpenDocs(null)}>
+          <DocIcon />
           {documents.length > 0 ? `Open documents (${documents.length})` : "Open documents"}
         </button>
       </header>
@@ -216,18 +227,16 @@ function Loaded({
             <section className={styles.group} aria-label="Archive">
               <Row
                 title="Archive"
-                help="Hides the project and its memories from the space and briefings. Nothing is deleted."
+                help="Hide this project from Space and briefings. You can restore it from Archived."
               >
-                <div className={styles.end}>
-                  <button
-                    type="button"
-                    className={controls.secondary}
-                    disabled={archive.isPending}
-                    onClick={() => archive.mutate({ project: project.id }, { onSuccess: onBack })}
-                  >
-                    Archive project
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className={controls.secondary}
+                  disabled={archive.isPending}
+                  onClick={() => archive.mutate({ project: project.id }, { onSuccess: onBack })}
+                >
+                  <ArchiveIcon /> Archive project
+                </button>
                 {archive.isError && (
                   <p className={controls.error} role="alert">
                     {`Couldn't archive it. ${archive.error.message}`}
@@ -252,7 +261,7 @@ function AboutMe() {
   return (
     <>
       <header className={styles.identity}>
-        <PlanetSwatch ramp="sun" size={72} />
+        <ProjectSystem index={3} />
         <div className={styles.words}>
           <h2 className={styles.name}>About me</h2>
         </div>
@@ -365,6 +374,7 @@ function ProjectTabs({
             sessions={sessionRows}
             documents={documents}
             onOpenDoc={onOpenDoc}
+            onSessions={() => setTab("sessions")}
             onPickKind={(k) => {
               setKind(k);
               setSpan(null);
@@ -458,6 +468,7 @@ function Row({
  * saves, Esc puts it back. A failed save keeps the field open and says why.
  */
 function InlineText({
+  textId,
   value,
   label,
   onSave,
@@ -465,6 +476,7 @@ function InlineText({
   required = false,
   placeholder,
 }: {
+  textId?: string;
   value: string;
   label: string;
   onSave(next: string): Promise<void>;
@@ -544,13 +556,18 @@ function InlineText({
         title="Click to edit"
         onClick={begin}
       >
-        {shown === "" ? (placeholder ?? "") : shown}
+        <span id={textId}>{shown === "" ? (placeholder ?? "") : shown}</span>
       </button>
     );
   }
   const Field = multiline ? "textarea" : "input";
   return (
     <>
+      {textId && (
+        <span hidden id={textId}>
+          {shown}
+        </span>
+      )}
       <Field
         ref={field}
         className={`${controls.field} ${styles.edit}`}
@@ -588,7 +605,7 @@ function Look({
   const names = surface !== null && !SURFACES.includes(surface) ? [...SURFACES, surface] : SURFACES;
   return (
     <>
-      <Row title="Colour">
+      <Row title="Orbit colour" help="Sets the colour of planets and dust in the project icon.">
         <RampPicker value={color} onChange={onRamp} />
       </Row>
       <Row title="Surface" labelFor={surfaceId}>
@@ -622,7 +639,9 @@ function BriefingScope({
   onChange(ids: string[]): Promise<void>;
 }) {
   const projects = useProjects();
-  const others = (projects.data ?? []).filter((p) => p.id !== projectId);
+  const others = (projects.data ?? [])
+    .map((p, i) => ({ p, index: projectStarIndex(i) }))
+    .filter(({ p }) => p.id !== projectId);
   // Ticks show at once and are saved one after another, each the whole set as ticked then: a
   // second tick before the first is saved no longer loses the first (UI-29).
   const [ticked, setTicked] = useState<string[] | null>(null);
@@ -657,16 +676,21 @@ function BriefingScope({
     <Row
       title="Briefing scope"
       group
-      help="Sessions here also get the pinned memories of the projects you tick."
+      help="Include pinned memories from these projects when a session starts here."
     >
       {others.length === 0 ? (
         <p className={styles.quiet}>There are no other projects yet.</p>
       ) : (
         <ul className={styles.box}>
-          {others.map((p) => (
+          {others.map(({ p, index }) => (
             <li key={p.id}>
               <label className={styles.check}>
-                <PlanetSwatch ramp={p.color} size={16} />
+                <ProjectSystem
+                  index={index}
+                  projectId={p.id}
+                  memories={p.memoryCount}
+                  ramp={p.color}
+                />
                 <span className={styles.grow}>{p.name}</span>
                 <input
                   type="checkbox"
@@ -755,7 +779,7 @@ function LinkedFolders({
       )}
       <div>
         <button type="button" className={controls.secondary} onClick={() => void pick()}>
-          Link a folder…
+          <FolderIcon /> Link a folder…
         </button>
       </div>
       {note && (
@@ -774,9 +798,11 @@ function PinnedMemories({ memories, onChanged }: { memories: Memory[]; onChanged
   const update = useUpdateMemory();
   const [error, setError] = useState<string | null>(null);
   return (
-    <Row title="Pinned memories" help="Always in this project's briefing.">
+    <Row title="Pinned memories" help="Included every time a session starts here.">
       {memories.length === 0 ? (
-        <p className={styles.quiet}>Nothing is pinned yet.</p>
+        <p className={styles.quiet}>
+          <PinIcon /> No pinned memories
+        </p>
       ) : (
         <ul className={styles.box}>
           {memories.map((m) => (

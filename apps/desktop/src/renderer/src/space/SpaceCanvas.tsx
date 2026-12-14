@@ -1,6 +1,7 @@
 // The shell owns project navigation, the reader and search. Local state
 // covers only the current topic, relationship inspection and undo tokens.
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { fitSize, useElementWidth, useStoredSize } from "../components/sizes";
 import { useConnect } from "../data/connect";
 import { useSpaceScene } from "../data/queries";
 import { useAppState } from "../state/app-state";
@@ -27,6 +28,12 @@ interface Props {
 
 export function SpaceCanvas({ dimmed, stopped = false, welcome = false }: Props) {
   const [app, dispatch] = useAppState();
+  const [space, setSpace] = useState<HTMLDivElement | null>(null);
+  const spaceWidth = useElementWidth(space) ?? 1000;
+  const [storedWidth, setWidth, resetWidth] = useStoredSize("space.topics");
+  const max = Math.min(620, Math.floor(spaceWidth * 0.56));
+  const min = Math.min(260, Math.floor(spaceWidth * 0.46));
+  const panelWidth = fitSize(storedWidth ?? Math.min(400, spaceWidth * 0.46), min, max);
   const query = useSpaceScene();
   const data = query.data;
   const connection = useConnect();
@@ -97,6 +104,7 @@ export function SpaceCanvas({ dimmed, stopped = false, welcome = false }: Props)
   return (
     <>
       <div
+        ref={setSpace}
         className="knowledge"
         data-space=""
         data-dimmed={dimmed ? "" : undefined}
@@ -112,6 +120,7 @@ export function SpaceCanvas({ dimmed, stopped = false, welcome = false }: Props)
         {data && (
           <Atlas
             key={generation}
+            panelWidth={panelWidth}
             {...{
               scene,
               stars,
@@ -135,6 +144,7 @@ export function SpaceCanvas({ dimmed, stopped = false, welcome = false }: Props)
         {star && !reading && !dimmed && (
           <MapPanel
             key={star.id + "/" + String(topic)}
+            size={{ width: panelWidth, min, max, setWidth, resetWidth }}
             {...{ star, scene, pair, compare, read, lit, highlight }}
             setTopic={(id) => {
               compare(null);

@@ -19,7 +19,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .empty {
@@ -29,16 +29,17 @@
 
 .identity {
   display: flex;
+  --system-size: 96px;
   gap: 18px;
-  align-items: flex-start;
-  margin: 0 0 20px 8px;
+  align-items: center;
+  margin: 0 0 8px 8px;
 }
 
 .words {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -71,9 +72,10 @@
 }
 
 .text[data-multiline] {
-  color: var(--text);
+  color: var(--text-secondary);
   font-family: var(--font-memory);
-  font-size: 15px;
+  max-width: 72ch;
+  font-size: 14px;
   line-height: 1.55;
   white-space: pre-wrap;
 }
@@ -107,53 +109,62 @@ textarea.edit {
   margin: 0 8px 12px;
 }
 
-/* ---- Tabs (decisions, 2026-12-11) ---- */
+/* Project navigation matches the Projects overview. */
 .identity > :last-child:not(.words) {
   flex: none;
 }
 
-/* A sunken track with the chosen tab raised in it (state by the lift and its full ring as well as
-   by the brighter word), as the Sessions reading pane's tabs. */
 .tabs {
-  display: inline-flex;
+  display: flex;
   flex: none;
-  align-self: flex-start;
-  max-width: calc(100% - 8px);
-  gap: 2px;
-  margin: 0 0 24px 8px;
-  padding: 3px;
+  gap: 24px;
+  margin: 0 0 20px 8px;
+  border-bottom: 1px solid var(--hairline);
   overflow-x: auto;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
 }
-
 .tab {
   flex: none;
-  height: 32px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: var(--radius-row);
   background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
   color: var(--tertiary);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 500;
-  transition:
-    background-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-fast) var(--ease);
+  font: 500 13px var(--font-sans);
+  padding: 0 2px;
+  height: 39px;
+  transition: color var(--dur-fast) var(--ease);
 }
-
 .tab[aria-selected="true"] {
-  background: var(--raised);
   color: var(--text);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
+  border-bottom-color: currentColor;
 }
-
+@container (max-width: 620px) {
+  .identity {
+    --system-size: 72px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .words {
+    flex: 1 0 min(190px, 100%);
+  }
+  .tabs {
+    gap: 16px;
+  }
+}
+@container (max-width: 350px) {
+  .tabs {
+    gap: 4px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .tab {
+    font-size: 12px;
+    padding: 0 1px;
+    height: 36px;
+  }
+  .words {
+    flex: 1 0 130px;
+  }
+}
 .tab:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
@@ -161,7 +172,6 @@ textarea.edit {
 
 @media (hover: hover) and (pointer: fine) {
   .tab:hover:not([aria-selected="true"]) {
-    background: var(--tint-2);
     color: var(--text);
   }
 }
@@ -178,93 +188,82 @@ textarea.edit {
   }
 }
 
-/* ---- Settings (decisions, 2026-12-11): rows in framed groups ----
-   Each setting is one row: what it is and does on the left, the control on the right. One spacing
-   scale: 24px inside a row, 6px from a title to its help, 12px between the parts of a control. */
+/* One grid for all settings. Only interactive collections have a recessed surface. */
 .settings {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-width: 980px;
 }
-
 .group {
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
+  min-width: 0;
 }
-
+.group + .group {
+  border-top: 1px solid var(--hairline);
+  margin-top: 0;
+}
 .row {
   display: grid;
-  grid-template-columns: minmax(200px, 320px) minmax(0, 1fr);
-  gap: 12px 48px;
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px clamp(24px, 5cqi, 64px);
   min-width: 0;
   margin: 0;
-  padding: 22px 24px;
+  padding: 16px 0;
   border: 0;
   border-top: 1px solid var(--divider);
 }
-
 .row:first-child {
   border-top: 0;
 }
-
-@container (max-width: 720px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.group:first-child .row:first-child {
+  padding-top: 0;
 }
-
 .rowWords {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
+  padding-top: 4px;
 }
-
 .rowTitle {
   margin: 0;
   color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 14.5px;
-  font-weight: 600;
+  font: 600 14px / 1.4 var(--font-sans);
 }
-
 .rowHelp {
-  max-width: 44ch;
+  max-width: 43ch;
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--tertiary);
   font-size: 13px;
   line-height: 1.5;
 }
-
 .rowControl {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  container-type: inline-size;
 }
-
-/* A control that sits alone at the row's end. */
-.end {
-  display: flex;
-  justify-content: flex-end;
-  align-self: stretch;
-}
-
 .select {
-  min-width: 200px;
+  width: min(236px, 100%);
 }
-
 .quiet {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 0;
-  padding-top: 2px;
+  min-height: 32px;
   color: var(--tertiary);
-  font-size: 13.5px;
+  font-size: 13px;
+}
+@container (max-width: 620px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 0;
+  }
+  .rowHelp {
+    max-width: 62ch;
+  }
 }
 
 .srOnly {
@@ -283,9 +282,9 @@ textarea.edit {
   padding: 0;
   overflow: hidden;
   list-style: none;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  border-radius: var(--radius-well);
+  background: var(--panel);
+  border: 1px solid var(--hairline);
 }
 
 .box > li + li {
@@ -304,18 +303,34 @@ textarea.edit {
   display: flex;
   gap: 12px;
   align-items: center;
-  min-height: 46px;
-  padding: 0 14px;
+  --system-size: 44px;
+  min-height: 48px;
+  padding: 4px 16px 4px 10px;
   font-size: 14px;
   cursor: pointer;
 }
 
 .grow {
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
 }
 
-/* The checkbox: a 1px ring, filled white (the primary) when ticked, like the app's other checkboxes. */
+@container (max-width: 410px) {
+  .item:has(.path) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+  }
+  .path {
+    max-width: 100%;
+  }
+}
+.check:has(:checked) {
+  background: var(--tint-1);
+}
+
 .tick {
   display: grid;
   flex: none;

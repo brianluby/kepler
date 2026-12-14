@@ -53,6 +53,7 @@ describe("addedSeries", () => {
       "claude-desktop": 0,
       codex: 1,
       other: 0,
+      you: 0,
     });
     expect(series[0]?.total).toBe(1); // six days ago
     expect(series[0]?.from.getDate()).toBe(5);
@@ -61,8 +62,26 @@ describe("addedSeries", () => {
     const series = addedSeries(rows, new Map(), 90, NOW);
     expect(series).toHaveLength(13);
     expect(series.at(-1)?.days).toBe(6);
-    expect(series.reduce((n, b) => n + b.total, 0)).toBe(4); // You is not stacked
+    expect(series.reduce((n, b) => n + b.total, 0)).toBe(5);
+    expect(series.reduce((n, b) => n + b.counts.you, 0)).toBe(1);
   });
+  it("matches the chart to the period totals and local dates across clock changes", () => {
+    const now = new Date(2026, 3, 2, 12);
+    const mix = Array.from({ length: 180 }, (_, i) => ({
+      ...row(0, i % 2 ? "user" : "codex"),
+      createdAt: new Date(2026, 3, 2 - i, 0, 15).toISOString(),
+    }));
+    for (const range of [7, 30, 90] as const) {
+      const series = addedSeries(mix, new Map(), range, now);
+      expect(series[0]?.from).toEqual(new Date(2026, 3, 3 - range));
+      expect(series.reduce((n, b) => n + b.total, 0)).toBe(sumRange(mix, range, now));
+      expect(
+        series.every((b) => Object.values(b.counts).reduce((a, v) => a + v, 0) === b.total),
+      ).toBe(true);
+      expect(series.at(-1)?.total).toBe(range === 90 ? 6 : 1);
+    }
+  });
+
   it("counts a memory saved just after midnight on its own local day", () => {
     const late = {
       source: "claude-code" as const,

@@ -1,10 +1,11 @@
-import type { Memory, MemoryListRow, ProjectSummary } from "@kepler/backend/protocol";
+import type { LinkView, Memory, MemoryListRow, ProjectSummary } from "@kepler/backend/protocol";
 import {
   type CSSProperties,
   type ReactNode,
-  type Ref,
+  type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,26 +13,34 @@ import {
 import controls from "../components/controls.module.css";
 import {
   ArchiveIcon,
+  ChevronIcon,
+  ClockIcon,
   DecisionIcon,
+  DocIcon,
+  EditIcon,
   EventIcon,
   FactIcon,
+  LinkIcon,
   MemoryIcon,
   NoteIcon,
   PinIcon,
   PreferenceIcon,
   SearchIcon,
+  SessionsIcon,
   SummariesIcon,
 } from "../components/icons";
 import { PaneSplitter } from "../components/ResizeHandle";
 import { clampSize, fitSize, useElementWidth, useStoredSize } from "../components/sizes";
 import { useMemories, useMemory, useProjects, useSearch } from "../data/queries";
-import { BY, formatDay, KIND, WHO } from "../panel/labels";
+import { BY, formatDay, KIND, linkLabel, WHO } from "../panel/labels";
+import { projectStarIndex } from "../space/galaxy/stellar";
 import { panelOpen, useAppState } from "../state/app-state";
 import { ABOUT_ME } from "./BulkBar";
 import { MemoryBody } from "./docs/MemoryBody";
 import { rangeIds, rankHits, type SortKey, sortMemories } from "./list-model";
 import styles from "./MemoryBrowser.module.css";
 import { PlanetSwatch } from "./PlanetSwatch";
+import { ProjectSystem } from "./projects/ProjectSystem";
 import { SheetFrame } from "./SheetFrame";
 import { useBulkWork } from "./useBulkWork";
 
@@ -46,6 +55,7 @@ import { useBulkWork } from "./useBulkWork";
  * forever. The list sorts, and narrows by who saved a memory and to pinned ones.
  */
 
+type ReaderProject = ProjectSummary & { starIndex: number };
 type Kind = Memory["kind"];
 type Place =
   | { type: "briefing" }
@@ -78,7 +88,7 @@ const placeKey = (p: Place) =>
 
 /** Default widths of the places and memories panes, and how far each edge may be dragged. */
 const NAV = { start: 240, min: 150, max: 360 };
-const LIST = { start: 380, min: 300, max: 640 };
+const LIST = { start: 380, min: 300, compact: 268, max: 640 };
 /** The memory pane always keeps at least this much. */
 const READ_MIN = 300;
 /** Where nothing has laid the browser out yet (tests), it is taken to be this wide. */
@@ -100,12 +110,18 @@ export function listLayout(
   listStored: number | null,
   panelOpen: boolean,
 ): ListLayout {
-  const wanted = clampSize(navStored ?? NAV.start, NAV.min, NAV.max);
-  if (!panelOpen && width - wanted - READ_MIN >= LIST.min) {
+  // When only a few pixels are missing, shorten the default rail before losing the reader.
+  // A deliberately resized rail keeps the user's width.
+  const roomForNav = width - READ_MIN - LIST.min;
+  const defaultNav = !panelOpen && roomForNav >= 204 ? Math.min(roomForNav, NAV.start) : NAV.start;
+  const wanted = clampSize(navStored ?? defaultNav, NAV.min, NAV.max);
+  // At the default minimum there must still be room to drag toward a wider reader.
+  const minimum = clampSize(listStored ?? LIST.min, LIST.compact, LIST.min);
+  if (!panelOpen && width - wanted - READ_MIN >= minimum) {
     const nav = wanted;
     const list = fitSize(
       listStored ?? LIST.start,
-      LIST.min,
+      LIST.compact,
       Math.min(LIST.max, width - nav - READ_MIN),
     );
     return { columns: "three", nav, list };
@@ -184,7 +200,10 @@ export function MemoryBrowser() {
   const rows = active.data ?? [];
   const projectList = projects.data ?? [];
   const projectById = useMemo(
-    () => new Map<string, ProjectSummary>(projectList.map((p) => [p.id, p])),
+    () =>
+      new Map<string, ReaderProject>(
+        projectList.map((p, i) => [p.id, { ...p, starIndex: projectStarIndex(i) }]),
+      ),
     [projectList],
   );
 
@@ -215,13 +234,20 @@ export function MemoryBrowser() {
             place: { type: "about" },
             label: "About me",
             count: count((m) => m.projectId === null),
-            icon: <PlanetSwatch ramp="sun" size={12} />,
+            icon: <ProjectSystem index={3} />,
           },
-          ...projectList.map((p) => ({
+          ...projectList.map((p, i) => ({
             place: { type: "project", id: p.id } as Place,
             label: p.name,
             count: count((m) => m.projectId === p.id),
-            icon: <PlanetSwatch ramp={p.color} size={12} />,
+            icon: (
+              <ProjectSystem
+                index={projectStarIndex(i)}
+                projectId={p.id}
+                memories={p.memoryCount}
+                ramp={p.color}
+              />
+            ),
           })),
         ],
       },
@@ -641,10 +667,13 @@ export function MemoryBrowser() {
               <button
                 type="button"
                 className={`${controls.button} ${styles.tool} ${styles.toggle}`}
+                aria-label="Pinned only"
+                title="Pinned only"
                 aria-pressed={pinnedOnly}
                 onClick={() => setPinnedOnly((on) => !on)}
               >
-                Pinned only
+                <PinIcon />
+                <span>Pinned only</span>
               </button>
             </div>
             {work.note}
@@ -747,7 +776,7 @@ export function MemoryBrowser() {
         <PaneSplitter
           pane={listPane}
           width={listW}
-          min={LIST.min}
+          min={LIST.compact}
           max={Math.min(LIST.max, width - READ_MIN - navW)}
           onChange={setList}
           onReset={resetList}
@@ -760,6 +789,7 @@ export function MemoryBrowser() {
           active={focusPane === "read"}
           onFocus={() => setFocusPane("read")}
           projectById={projectById}
+          rows={rows}
           onEdit={() => open(chosen, "edit")}
           archived={inArchived}
           busy={work.busy}
@@ -784,17 +814,19 @@ function MemoryPane({
   active,
   onFocus,
   projectById,
+  rows,
   onEdit,
   archived,
   busy,
   onRestore,
   onDelete,
 }: {
-  ref: Ref<HTMLElement>;
+  ref: RefObject<HTMLElement | null>;
   id: string | null;
   active: boolean;
   onFocus: () => void;
-  projectById: Map<string, ProjectSummary>;
+  projectById: Map<string, ReaderProject>;
+  rows: MemoryListRow[];
   onEdit: () => void;
   /** An archived memory is restored or deleted forever here, not edited. */
   archived: boolean;
@@ -802,14 +834,32 @@ function MemoryPane({
   onRestore: () => void;
   onDelete: () => void;
 }) {
+  // Keep keyboard focus on the reader, but start each new memory at its title.
+  useLayoutEffect(() => {
+    if (ref.current && id) ref.current.scrollTop = 0;
+  }, [ref, id]);
+  const [, dispatch] = useAppState();
   const detail = useMemory(id);
   const memory = detail.data?.memory;
   const project = memory?.projectId ? projectById.get(memory.projectId) : undefined;
-  const links = detail.data?.links.length ?? 0;
+  const links = detail.data?.links ?? [];
+  const owner =
+    project?.name ?? detail.data?.project?.name ?? (memory?.projectId ? "Project" : "About me");
+  const destinations = useMemo(() => {
+    const ids = new Set(detail.data?.links.filter((l) => l.type === "memory").map((l) => l.id));
+    return new Map(
+      ids.size ? rows.filter((row) => ids.has(row.id)).map((row) => [row.id, row]) : [],
+    );
+  }, [rows, detail.data]);
+  function openLink(link: LinkView) {
+    if (link.type === "memory") dispatch({ type: "selectMemory", id: link.id });
+    if (link.type === "session")
+      dispatch({ type: "openSheet", sheet: "sessions", target: link.id });
+  }
   return (
     <article
       ref={ref}
-      className={styles.read}
+      className={`${styles.read} ${styles.reader}`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the memory pane is the third stop of the arrow keys
       tabIndex={0}
       aria-label="Memory"
@@ -818,52 +868,139 @@ function MemoryPane({
     >
       {memory ? (
         <>
-          <div className={styles.readTop}>
-            <span className={styles.where}>
-              <PlanetSwatch ramp={project?.color ?? "sun"} size={10} />
-              {project?.name ?? "About me"}
-            </span>
+          <header className={styles.readerHeader}>
+            <div className={styles.location}>
+              {project ? (
+                <ProjectSystem
+                  index={project.starIndex}
+                  projectId={project.id}
+                  ramp={project.color}
+                  memories={project.memoryCount}
+                />
+              ) : memory.projectId ? (
+                <ArchiveIcon />
+              ) : (
+                <ProjectSystem index={3} />
+              )}
+              <span title={owner}>{owner}</span>
+            </div>
             {archived ? (
-              <span className={styles.readActions}>
-                <button type="button" className={styles.edit} disabled={busy} onClick={onRestore}>
+              <div className={styles.readActions}>
+                <button
+                  type="button"
+                  className={controls.secondary}
+                  disabled={busy}
+                  onClick={onRestore}
+                >
                   Restore
                 </button>
-                <button type="button" className={styles.edit} disabled={busy} onClick={onDelete}>
+                <button
+                  type="button"
+                  className={controls.secondary}
+                  disabled={busy}
+                  onClick={onDelete}
+                >
                   Delete forever
                 </button>
-              </span>
+              </div>
             ) : (
-              <button type="button" className={styles.edit} onClick={onEdit}>
-                Edit
+              <button type="button" className={controls.secondary} onClick={onEdit}>
+                <EditIcon /> Edit
               </button>
             )}
-          </div>
-          <h2 className={styles.readTitle}>{memory.title}</h2>
-          <div className={styles.body}>
-            <MemoryBody body={memory.body} />
-          </div>
-          <dl className={styles.facts}>
-            <dt>Kind</dt>
-            <dd>{KIND[memory.kind]}</dd>
-            <dt>Saved by</dt>
-            <dd>
-              {BY[memory.source] ?? memory.source}, {formatDay(memory.createdAt)}
-            </dd>
-            {memory.updatedAt !== memory.createdAt && (
-              <>
-                <dt>Changed</dt>
-                <dd>{formatDay(memory.updatedAt)}</dd>
-              </>
+          </header>
+          <div className={styles.page}>
+            <div className={styles.context}>
+              <span>
+                {KIND_ICON[memory.kind]} {KIND[memory.kind]}
+              </span>
+              <span>
+                {memory.pinned ? <PinIcon /> : <SummariesIcon />}
+                {memory.pinned ? "Always in the briefing" : "Briefing when relevant"}
+              </span>
+            </div>
+            <h2 className={styles.headline}>{memory.title}</h2>
+            <MemoryBody body={memory.body} className={styles.prose} />
+            <dl className={styles.byline}>
+              <div>
+                <dt>
+                  <ClockIcon />
+                  Saved by
+                </dt>
+                <dd>
+                  {BY[memory.source] ?? memory.source},{" "}
+                  <time dateTime={memory.createdAt}>{formatDay(memory.createdAt)}</time>
+                </dd>
+              </div>
+              {memory.updatedAt !== memory.createdAt && (
+                <div>
+                  <dt>Changed</dt>
+                  <dd>
+                    <time dateTime={memory.updatedAt}>{formatDay(memory.updatedAt)}</time>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {links.length > 0 && (
+              <section className={styles.connections} aria-label="Links">
+                <h3>
+                  <LinkIcon /> Links <span className={styles.count}>{links.length}</span>
+                </h3>
+                <ul>
+                  {links.map((link) => {
+                    const row = link.type === "memory" ? destinations.get(link.id) : undefined;
+                    const target = row?.projectId ? projectById.get(row.projectId) : undefined;
+                    const location = row
+                      ? (target?.name ?? (row.projectId ? "Project" : "About me"))
+                      : null;
+                    const relation = linkLabel(link);
+                    const content = (
+                      <>
+                        {target ? (
+                          <ProjectSystem
+                            index={target.starIndex}
+                            projectId={target.id}
+                            ramp={target.color}
+                            memories={target.memoryCount}
+                          />
+                        ) : row?.projectId === null ? (
+                          <ProjectSystem index={3} />
+                        ) : link.type === "session" ? (
+                          <SessionsIcon />
+                        ) : link.type === "document" ? (
+                          <DocIcon />
+                        ) : (
+                          <MemoryIcon />
+                        )}
+                        <span className={styles.destination}>
+                          <span>{link.title}</span>
+                          {location && <small>{location}</small>}
+                        </span>
+                        <span className={styles.relation}>{relation}</span>
+                      </>
+                    );
+                    return (
+                      <li key={`${link.type}-${link.id}-${link.kind}-${link.direction}`}>
+                        {link.type === "document" ? (
+                          <div className={styles.connection}>{content}</div>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.connection}
+                            aria-label={[link.title, location, relation].filter(Boolean).join(", ")}
+                            onClick={() => openLink(link)}
+                          >
+                            {content}
+                            <ChevronIcon />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
             )}
-            <dt>Briefing</dt>
-            <dd>{memory.pinned ? "Always" : "When relevant"}</dd>
-            {links > 0 && (
-              <>
-                <dt>Links</dt>
-                <dd className={styles.figure}>{links}</dd>
-              </>
-            )}
-          </dl>
+          </div>
         </>
       ) : (
         <p className={styles.empty}>

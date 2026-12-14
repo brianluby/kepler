@@ -1,0 +1,331 @@
+.header,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13% 13% 15% 34px;
+  align-items: center;
+  padding: 0 14px;
+  text-align: right;
+}
+.header {
+  color: var(--tertiary);
+  font: 500 12px var(--font-sans);
+  min-height: 38px;
+  border-bottom: 1px solid var(--hairline);
+}
+.header h2 {
+  text-align: left;
+  color: var(--text-secondary);
+  font: inherit;
+  margin: 0;
+}
+.header :where(h2) span {
+  margin-left: 5px;
+  color: var(--tertiary);
+  font-family: var(--font-mono);
+}
+.item {
+  border-bottom: 1px solid var(--hairline);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.item[data-expanded] {
+  border-radius: var(--radius-button);
+  background: var(--lifted);
+  box-shadow: inset 0 0 0 1px var(--selected-ring);
+  border-color: transparent;
+}
+.row,
+.personal {
+  position: relative;
+  background: transparent;
+  border: 0;
+  width: 100%;
+  min-height: 82px;
+  padding-block: 16px;
+  font: 13px / 1.45 var(--font-sans);
+  color: var(--tertiary);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.row {
+  grid-template-columns: 56px minmax(0, 1fr) 13% 13% 15% 34px;
+}
+.emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+  width: 44px;
+  height: 44px;
+  transition: scale var(--dur-fast) var(--ease);
+}
+.identity {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  min-width: 0;
+  padding-right: 12px;
+}
+.name,
+.description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.012em;
+}
+.description {
+  color: var(--tertiary);
+  font-size: 13px;
+}
+[data-expanded] .name,
+[data-expanded] .description {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.stats {
+  display: contents;
+}
+.stats time {
+  text-transform: capitalize;
+}
+.figure {
+  font: 14px var(--font-mono);
+  color: var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.hidden,
+.unit {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.chevron,
+.personal > svg {
+  justify-self: end;
+}
+.chevron {
+  display: grid;
+  place-items: center;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.chevron svg,
+.personal > svg {
+  width: 16px;
+  height: 16px;
+}
+[data-expanded] .chevron {
+  transform: rotate(90deg);
+}
+.personal {
+  display: grid;
+  grid-template-columns: 56px 1fr 24px;
+  align-items: center;
+  min-height: 64px;
+  padding: 12px 14px;
+  border-radius: var(--radius-button);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.personal .name {
+  font-size: 14px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover,
+  .personal:hover {
+    background: var(--tint-1);
+    color: var(--text);
+  }
+}
+.row:focus-visible,
+.personal:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-button);
+}
+.row:active .emblem,
+.personal:active .emblem {
+  scale: 0.94;
+}
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease);
+}
+[data-expanded] .fold {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.clip {
+  overflow: hidden;
+  min-height: 0;
+}
+.details {
+  margin: 0 24px 0 70px;
+  border-top: 1px solid var(--hairline);
+  padding: 18px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 18px 7%;
+  font: 13px / 1.45 var(--font-sans);
+  color: var(--text-secondary);
+}
+.details h3 {
+  font-size: 13px;
+  color: var(--text);
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.details p {
+  margin: 0;
+  color: var(--tertiary);
+}
+.plot {
+  display: flex;
+  height: 66px;
+  margin: 10px 0 6px;
+  border-bottom: 1px solid var(--hairline);
+  border-top: 1px solid var(--hairline);
+}
+.plot > span {
+  display: flex;
+  align-items: end;
+  flex: 1;
+  padding-inline: 1px;
+}
+.plot .bar {
+  flex: 1;
+  min-height: 2px;
+  background: var(--line-strong);
+  border-radius: var(--radius-bar) var(--radius-bar) 0 0;
+}
+.plot [data-on] > .bar {
+  background: var(--text-secondary);
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--tertiary);
+  font-size: 12px;
+}
+.kinds dl {
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 14px;
+}
+.kinds dl > div {
+  display: contents;
+}
+.kinds dd {
+  display: grid;
+  grid-template-columns: 1fr minmax(3ch, auto);
+  gap: 10px;
+  align-items: center;
+  text-align: right;
+  margin: 0;
+  font: 13px var(--font-mono);
+  color: var(--body);
+}
+.track {
+  width: 100%;
+  height: 4px;
+  background: var(--hairline);
+  border-radius: var(--radius-bar);
+  margin-right: auto;
+}
+.track > .share {
+  display: block;
+  background: var(--tertiary);
+  height: 100%;
+  border-radius: inherit;
+}
+.actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}
+@container (max-width: 580px) {
+  .header > span {
+    display: none;
+  }
+  .row {
+    grid-template-columns: 52px minmax(0, 1fr) 20px;
+    row-gap: 6px;
+  }
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    grid-column: 2;
+    font-size: 12px;
+    text-align: left;
+  }
+  .figure {
+    font: inherit;
+    color: var(--text-secondary);
+  }
+  .unit {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+  .chevron {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .emblem {
+    grid-row: 1 / 3;
+  }
+  .details {
+    margin: 0 16px;
+    column-gap: 24px;
+  }
+}
+@container (max-width: 475px) {
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .personal .description {
+    white-space: normal;
+  }
+  .row,
+  .personal {
+    padding-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold,
+  .chevron,
+  .emblem,
+  .row,
+  .personal,
+  .item {
+    transition: none;
+  }
+  .row:active .emblem,
+  .personal:active .emblem {
+    scale: 1;
+  }
+}
+@media (forced-colors: active) {
+  .plot [data-on] > .bar,
+  .track > .share {
+    background: CanvasText;
+    border: 1px solid CanvasText;
+  }
+  .item[data-expanded] {
+    outline: 1px solid CanvasText;
+  }
+}

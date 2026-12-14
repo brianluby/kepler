@@ -1,6 +1,6 @@
 import type { ConnectClient, ProjectRamp } from "@kepler/backend/protocol";
 import { type CSSProperties, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
-import { PlanetSwatch } from "../PlanetSwatch";
+import { ProjectSystem } from "../projects/ProjectSystem";
 import styles from "../SessionsSheet.module.css";
 import { lastActive } from "../timeline";
 import { AgentGlyph } from "./AgentGlyph";
@@ -9,7 +9,7 @@ export interface RailEntry {
   /** "" for every project, ABOUT_ME, or a project's id. */
   value: string;
   name: string;
-  swatch: ProjectRamp | "sun" | "all";
+  swatch: { index: number; ramp: ProjectRamp; memories: number } | "sun" | "all";
   /** Sessions under the other filters (agent, search). */
   count: number;
   /** When the newest of them started, or null. */
@@ -21,7 +21,7 @@ export interface RailEntry {
 }
 
 /**
- * The projects rail, sunken beside the list: every project as a small lit planet with when it was
+ * The projects rail, sunken beside the list: every project as a miniature star system with when it was
  * last active, the agents used and a count. One radio group (one Tab stop, the arrows move); the
  * selection is a raised thumb that slides to the chosen row.
  */
@@ -118,7 +118,13 @@ export function ProjectRail({
               onClick={() => onChange(e.value)}
               onKeyDown={(ev) => onKey(ev, i)}
             >
-              <Swatch kind={e.swatch} />
+              {e.swatch === "all" ? (
+                <span className={styles.allSwatch} aria-hidden="true" />
+              ) : e.swatch === "sun" ? (
+                <ProjectSystem index={3} />
+              ) : (
+                <ProjectSystem projectId={e.value} {...e.swatch} />
+              )}
               <span className={styles.projectText}>
                 <span className={styles.projectName}>{e.name}</span>
                 <span className={styles.projectSub}>
@@ -141,14 +147,5 @@ export function ProjectRail({
         })}
       </div>
     </nav>
-  );
-}
-
-function Swatch({ kind }: { kind: RailEntry["swatch"] }) {
-  if (kind === "all") return <span className={styles.allSwatch} aria-hidden="true" />;
-  return (
-    <span className={styles.swatch} aria-hidden="true">
-      <PlanetSwatch ramp={kind} size={14} />
-    </span>
   );
 }

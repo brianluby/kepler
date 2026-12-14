@@ -5,22 +5,8 @@ import { ClearIcon, PlusIcon } from "../components/icons";
 import { useLinkMemories, useUnlinkMemories } from "../data/mutations";
 import { useAppState } from "../state/app-state";
 import styles from "./Links.module.css";
-import { quoted } from "./labels";
+import { linkLabel, quoted } from "./labels";
 import { MemoryPicker } from "./MemoryPicker";
-
-/** A link named from this memory's side. */
-function linkLabel(link: LinkView): string {
-  switch (link.kind) {
-    case "related":
-      return "Related";
-    case "supersedes":
-      return link.direction === "out" ? "Replaces" : "Replaced by";
-    case "derived_from":
-      return link.direction === "out" ? "Derived from" : "Source of";
-    case "conflicts_with":
-      return "Conflicts with";
-  }
-}
 
 const KINDS: { value: LinkView["kind"]; label: string }[] = [
   { value: "related", label: "Related" },

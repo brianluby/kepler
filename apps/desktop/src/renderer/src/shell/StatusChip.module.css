@@ -4,7 +4,7 @@
   min-width: 0;
 }
 
-/* A quiet chip: a faint fill, an edge, a faint light along its top. 26px high. */
+/* A quiet chip: a faint fill and a solid edge. 26px high. */
 .chip {
   display: flex;
   align-items: center;

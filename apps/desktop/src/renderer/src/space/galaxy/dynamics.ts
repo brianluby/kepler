@@ -1,6 +1,7 @@
 // Maps the active shared store to one world-space hierarchy. References
 // into the backend response are read-only. Only scene nodes move per frame.
-import type { SceneMoon, SpaceScene } from "@kepler/backend/protocol";
+import type { ProjectRamp, SceneMoon, SpaceScene } from "@kepler/backend/protocol";
+import { projectStarIndex } from "./stellar";
 export interface Topic {
   id: string;
   name: string;
@@ -14,6 +15,7 @@ export interface Star {
   sessionCount: number;
   projectId: string | null;
   i: number;
+  ramp?: ProjectRamp;
   memories: SceneMoon[];
   topics: Topic[];
   free: SceneMoon[];
@@ -125,7 +127,7 @@ export function build(data: SpaceScene): Star[] {
     ...data.planets.map((p, i) => ({
       ...p,
       id: p.projectId,
-      i: i >= 3 ? i + 1 : i,
+      i: projectStarIndex(i),
       topics: [],
       memories: [],
       free: [],

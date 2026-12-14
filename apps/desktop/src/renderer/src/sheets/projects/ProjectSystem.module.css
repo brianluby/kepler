@@ -1,0 +1,61 @@
+.system {
+  width: var(--system-size, 62px);
+  height: auto;
+  aspect-ratio: 64 / 56;
+  flex: none;
+  display: block;
+  pointer-events: none;
+}
+
+.drift,
+.surface,
+.outer,
+.inner {
+  transform-origin: 0 0;
+  transform-box: view-box;
+}
+
+/* Rotate before projecting onto the inclined plane. Counter-rotate the
+   satellite so its compensated ellipse stays round along the whole orbit. */
+.outer {
+  --distance: 27px;
+  --phase: 14deg;
+}
+.inner {
+  --distance: 19px;
+  --phase: 205deg;
+}
+.outer,
+.inner {
+  transform: rotate(var(--phase)) translateX(var(--distance)) rotate(calc(-1 * var(--phase)));
+}
+
+@keyframes orbit {
+  to {
+    transform: rotate(calc(var(--phase) + 1turn)) translateX(var(--distance))
+      rotate(calc(-1 * var(--phase) - 1turn));
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .outer {
+    animation: orbit var(--orbit-outer) var(--orbit-ease) infinite;
+  }
+  .inner {
+    animation: orbit var(--orbit-inner) var(--orbit-ease) infinite;
+  }
+  .drift {
+    animation: turn var(--orbit-dust) var(--orbit-ease) infinite;
+  }
+  .surface {
+    animation: turn var(--orbit-surface) var(--orbit-ease) infinite;
+  }
+  .system[data-offscreen] :is(.outer, .inner, .surface, .drift) {
+    animation-play-state: paused;
+  }
+}

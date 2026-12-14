@@ -1,61 +1,39 @@
-/* The Projects sheet (redesign 2026-12-14). A toolbar: Active | Archived, a filter, a sort and New
-   project. Under it About me as the sun, then the projects as a grid of cards (ProjectCard). */
 .toolbar {
   display: flex;
   flex: none;
   flex-wrap: wrap;
   gap: 8px 12px;
   align-items: center;
-  padding: 8px 24px 12px;
+  padding: 6px 20px 12px;
 }
 
-/* Active | Archived: a sunken track with the chosen one raised in it, as the project page's tabs.
-   26px tabs and a 3px track make it the height of the field beside it. */
 .views {
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-button);
-  background: var(--well);
-  box-shadow: var(--recess);
+  display: flex;
+  gap: 22px;
+  margin-right: auto;
 }
-
 .view {
-  height: calc(var(--height-search) - 6px);
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-small);
-  background: transparent;
+  padding: 0 2px;
+  height: 36px;
   color: var(--tertiary);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-  transition:
-    background-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
+  font: 500 13px var(--font-sans);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
 }
-
 .view[aria-selected="true"] {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--selected-ring);
+  border-color: currentColor;
   color: var(--text);
 }
-
 .view:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
-
 @media (hover: hover) and (pointer: fine) {
-  .view:hover:not([aria-selected="true"]) {
-    background: var(--tint-2);
+  .view:hover {
     color: var(--text);
   }
 }
-
 /* The filter: a sunken well, as the other sheets' search. */
 .search {
   position: relative;
@@ -64,7 +42,7 @@
   align-items: center;
   gap: 6px;
   min-width: 160px;
-  max-width: 320px;
+  max-width: 248px;
   height: var(--height-search);
   padding: 0 6px 0 10px;
   border-radius: var(--radius-button);
@@ -131,27 +109,31 @@
   outline-offset: 1px;
 }
 
-/* Sort and the one action sit at the right, and drop under the others together when it is narrow. */
-.end {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  margin-left: auto;
-}
-
 .sort {
-  display: inline-flex;
-  gap: 8px;
+  display: flex;
   align-items: center;
+  gap: 8px;
   color: var(--tertiary);
-  font-size: var(--size-caption);
+  font-size: 13px;
 }
-
 .sort select {
   height: var(--height-search);
+  font-size: 13px;
 }
-
+@media (max-width: 680px) {
+  .views {
+    width: 100%;
+  }
+  .sort span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .search {
+    max-width: none;
+    flex-basis: 110px;
+    min-width: 96px;
+  }
+}
 .body {
   display: flex;
   flex: 1;
@@ -160,7 +142,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 3px 24px 24px;
+  padding: 3px 20px 24px;
   container-type: inline-size;
 }
 
@@ -170,41 +152,13 @@
 }
 
 .group {
-  display: flex;
   flex: none;
-  flex-direction: column;
-  gap: 10px;
 }
-
-/* "You" and "Projects" (with how many): a small caption over each part. */
-.caption {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  margin: 0;
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: var(--size-caption);
-  font-weight: var(--weight-caption);
-}
-
-.count {
-  color: var(--tertiary);
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Two columns in the narrow stage, more as it widens; the cards stretch to fill each row. */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
-  margin: 0;
+.list {
   padding: 0;
+  margin: 0;
   list-style: none;
 }
-
 @keyframes appear {
   from {
     opacity: 0;
@@ -212,103 +166,132 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .form {
-    animation: none;
-  }
-}
-
-/* ---- New project ----
-   A toolbar button. Pressed, a card opens above the cards: the planet it will become on the
-   left (it follows the ramp you pick), the name and description, the ramp and actions below. */
+/* New project shares the active list's left edge and the same orbit artwork. */
 .form {
-  box-sizing: border-box;
-  flex: none;
   animation: appear var(--dur-fast) var(--ease);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 20px;
-  border-radius: var(--radius-card);
+  display: grid;
+  grid-template-columns: clamp(128px, 20cqi, 238px) minmax(0, 1fr);
+  flex: none;
   border: 1px solid var(--hairline);
+  border-radius: var(--radius-well);
   background: var(--lifted);
 }
-
-.formHead {
-  display: flex;
-  gap: 18px;
-  align-items: flex-start;
+.preview {
+  --system-size: min(18cqi, 186px);
+  display: grid;
+  place-items: center;
+  background: var(--galaxy-void);
+  border-radius: var(--radius-well) 0 0 var(--radius-well);
+  border-right: 1px solid var(--hairline);
 }
-
-.formPlanet {
-  flex: none;
-  padding-top: 2px;
-}
-
 .formWords {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px 24px;
+  min-width: 0;
+}
+.nameGroup,
+.descriptionGroup,
+.colourGroup {
+  display: grid;
   gap: 8px;
   min-width: 0;
 }
-
+.formWords label,
+.colourGroup > span {
+  color: var(--text-secondary);
+  font: 500 13px var(--font-sans);
+}
+.descriptionGroup label span {
+  color: var(--tertiary);
+  font-size: 12px;
+  font-weight: 400;
+  margin-left: 5px;
+}
 .nameField,
 .descriptionField {
   width: 100%;
-  padding: 7px 11px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-button);
   background: var(--well);
   box-shadow: var(--recess);
   color: var(--text);
+  font: 14px / 1.45 var(--font-sans);
   resize: none;
   transition: box-shadow var(--dur-fast) var(--ease);
 }
-
-.nameField {
-  font-family: var(--font-sans);
-  font-size: 18px;
-  font-weight: 500;
-}
-
 .descriptionField {
-  font-family: var(--font-memory);
-  font-size: 14px;
-  line-height: 1.5;
+  resize: vertical;
+  min-height: 54px;
 }
-
 .nameField::placeholder,
 .descriptionField::placeholder {
   color: var(--tertiary);
 }
-
 .nameField:hover,
 .descriptionField:hover {
   box-shadow: var(--recess-on);
 }
-
 .nameField:focus-visible,
 .descriptionField:focus-visible {
   outline: none;
   box-shadow: var(--recess-focus);
 }
-
 .formFoot {
-  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
+  align-items: flex-end;
+  gap: 16px;
   justify-content: space-between;
-  padding-top: 14px;
-  border-top: 1px solid var(--divider);
 }
-
+.colourGroup {
+  flex: 1 1 415px;
+  container-type: inline-size;
+}
 .formActions {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
+}
+.form > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 12px 20px;
+}
+@container (max-width: 760px) {
+  .form {
+    grid-template-columns: 116px minmax(0, 1fr);
+  }
+  .preview {
+    --system-size: 108px;
+  }
+  .formWords {
+    padding: 16px;
+  }
+}
+@container (max-width: 590px) {
+  .form {
+    display: block;
+    position: relative;
+  }
+  .nameGroup {
+    margin-left: 78px;
+  }
+  .preview {
+    position: absolute;
+    top: 20px;
+    left: 8px;
+    background: none;
+    border: none;
+    --system-size: 76px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .form {
+    animation: none;
+  }
 }
 
 .srOnly {
@@ -368,15 +351,6 @@
   white-space: nowrap;
 }
 
-/* Every ramp taken and none picked: Kepler chooses on save, so the planet is an outline for now. */
-.formPlanetEmpty {
-  display: block;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 var(--line-width) var(--edge-3);
-}
-
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
@@ -397,10 +371,5 @@
   .view[aria-selected="true"]:not(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
-  }
-
-  .formPlanetEmpty:not(:focus-visible) {
-    outline: 1px solid ButtonText;
-    outline-offset: -1px;
   }
 }

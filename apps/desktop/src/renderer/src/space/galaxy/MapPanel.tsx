@@ -1,13 +1,33 @@
 import type { HostApi } from "@kepler/backend/protocol";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
+import {
+  BackIcon,
+  ChevronIcon,
+  ClearIcon,
+  LinkIcon,
+  MemoryIcon,
+  PinIcon,
+  PlusIcon,
+  SessionsIcon,
+  SpaceIcon,
+} from "../../components/icons";
+import { ResizeHandle } from "../../components/ResizeHandle";
 import { keys, useMemories } from "../../data/queries";
 import { rpc } from "../../host";
+import { ProjectSystem } from "../../sheets/projects/ProjectSystem";
 import { groupRows, MemoryGroups } from "../PlanetList";
 import type { Body, Galaxy, Star } from "./dynamics";
 import { StarMark, WorldMark } from "./Marks";
 
 interface Props {
+  size: {
+    width: number;
+    min: number;
+    max: number;
+    setWidth: (width: number) => void;
+    resetWidth: () => void;
+  };
   scene: Galaxy;
   pair: [string, string] | null;
   compare: (p: [string, string] | null) => void;
@@ -24,7 +44,41 @@ interface Props {
   remember: (list: string[]) => void;
 }
 type Request = Parameters<HostApi["editTopic"]>[0];
+function Collection({
+  title,
+  icon,
+  count,
+  children,
+  initial = false,
+}: {
+  title: string;
+  icon: ReactNode;
+  count: number;
+  children: ReactNode;
+  initial?: boolean;
+}) {
+  const [expanded, toggle] = useState(initial);
+  if (!count) return null;
+  return (
+    <section className="collection">
+      <button
+        className="collectionTitle"
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => toggle(!expanded)}
+      >
+        {icon}
+        <span>{title}</span>
+        <span className="quantity">{count}</span>
+        <ChevronIcon />
+      </button>
+      {expanded && <div className="children">{children}</div>}
+    </section>
+  );
+}
+
 export function MapPanel({
+  size,
   scene,
   compare,
   pair,
@@ -107,6 +161,12 @@ export function MapPanel({
     if (belongs(to)) return [[to, from]];
     return [];
   });
+  const linked = new Map<Body, Body[]>();
+  for (const [source, target] of related) {
+    const targets = linked.get(source) ?? [];
+    targets.push(target);
+    linked.set(source, targets);
+  }
   const others = star.topics.filter((t) => t !== topic);
   const rows = topic?.list ?? star.free;
   const shown = showAll ? rows : rows.slice(0, 60);
@@ -130,26 +190,49 @@ export function MapPanel({
       });
   }
   return (
-    <aside className="branchPanel" aria-label="Organize topics">
+    <aside className="branchPanel" aria-label="Organize topics" style={{ width: size.width }}>
+      <ResizeHandle
+        edge="left"
+        label="Resize the topics panel"
+        onReset={size.resetWidth}
+        x={{
+          measure: () => size.width,
+          min: size.min,
+          max: () => size.max,
+          grow: -1,
+          onChange: size.setWidth,
+        }}
+      />
       <header>
-        <StarMark index={star.i} large />
-        <div className="identity">
-          <h2>{star.name}</h2>
-          <span>
-            {star.memories.length} {star.memories.length === 1 ? "memory" : "memories"} /{" "}
-            {star.topics.length} {star.topics.length === 1 ? "topic" : "topics"}
-          </span>
-        </div>
+        <ProjectSystem
+          index={star.i}
+          projectId={star.projectId ?? undefined}
+          ramp={star.ramp}
+          memories={star.memories.length}
+        />
+        <h2>{star.name}</h2>
         <button type="button" className="cross" aria-label="Close project" onClick={leave}>
-          ×
+          <ClearIcon />
         </button>
       </header>
       <div className="switcher">
-        <button type="button" aria-pressed={!allMemories} onClick={() => showMemories(false)}>
-          Topics
+        <button
+          type="button"
+          aria-label="Topics"
+          aria-pressed={!allMemories}
+          onClick={() => showMemories(false)}
+        >
+          <SpaceIcon />
+          Topics <span className="quantity">{star.topics.length}</span>
         </button>
-        <button type="button" aria-pressed={allMemories} onClick={() => showMemories(true)}>
-          All memories
+        <button
+          type="button"
+          aria-label="All memories"
+          aria-pressed={allMemories}
+          onClick={() => showMemories(true)}
+        >
+          <MemoryIcon />
+          All memories <span className="quantity">{star.memories.length}</span>
         </button>
       </div>
       {allMemories ? (
@@ -162,20 +245,8 @@ export function MapPanel({
       ) : (
         <>
           <div className="branchBody" inert={busy}>
-            {selected === undefined && (
+            {selected === undefined && !form && (
               <>
-                <div className="line">
-                  <strong>Topics</strong>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      pick([]);
-                      begin("new");
-                    }}
-                  >
-                    + New topic
-                  </button>
-                </div>
                 {[...star.topics, { id: null, name: "Asteroid belt", list: star.free }].map((t) => (
                   <button
                     type="button"
@@ -187,20 +258,40 @@ export function MapPanel({
                     aria-label={t.name + " " + t.list.length}
                     onClick={() => setTopic(selected === t.id ? undefined : t.id)}
                   >
-                    <WorldMark index={t.id && "slot" in t ? t.slot + star.i * 3 : null} />
+                    <WorldMark
+                      index={"slot" in t ? t.slot + star.i * 3 : null}
+                      count={t.list.length}
+                    />
                     <b>{t.name}</b>
-                    <span>{t.list.length}</span>
+                    <span className="quantity">{t.list.length}</span>
+                    <ChevronIcon />
                   </button>
                 ))}
+                <button
+                  className="addTopic"
+                  type="button"
+                  onClick={() => {
+                    pick([]);
+                    begin("new");
+                  }}
+                >
+                  <PlusIcon />
+                  New topic
+                </button>
               </>
             )}
             {selected !== undefined && (
               <>
-                <button type="button" className="return" onClick={() => setTopic(undefined)}>
-                  ← All topics
+                <button
+                  type="button"
+                  className="return"
+                  aria-label="← All topics"
+                  onClick={() => setTopic(undefined)}
+                >
+                  <BackIcon /> All topics
                 </button>
                 <div className="line detail">
-                  <WorldMark index={topic ? topic.slot + star.i * 3 : null} />
+                  <WorldMark index={topic ? topic.slot + star.i * 3 : null} count={rows.length} />
                   <strong>{label}</strong>
                   {!topic && star.free.length >= 3 && !form && !picked.length && (
                     <button type="button" onClick={() => void suggest()}>
@@ -245,6 +336,8 @@ export function MapPanel({
                         : "New topic"}
                     <input
                       aria-label="Topic name"
+                      // biome-ignore lint/a11y/noAutofocus: this form opens on an explicit edit action
+                      autoFocus
                       value={name}
                       onChange={(e) => rename(e.target.value)}
                       maxLength={80}
@@ -327,69 +420,75 @@ export function MapPanel({
                 )}
               </>
             )}
-            {selected === undefined && !star.memories.length && (
-              <p>No memories here yet. Saved memories will appear here.</p>
+            {selected === undefined && !form && (
+              <>
+                {!star.memories.length && <p>No memories yet.</p>}
+                <Collection title="Pinned" icon={<PinIcon />} count={pinned.length} initial>
+                  {pinned.map((m) => (
+                    <button type="button" key={m.id} data-row-id={m.id} onClick={() => read(m.id)}>
+                      {m.title}
+                    </button>
+                  ))}
+                </Collection>
+                <Collection title="Sessions" icon={<SessionsIcon />} count={sessions.length}>
+                  {sessions.map((m) => (
+                    <button type="button" key={m.id} data-row-id={m.id} onClick={() => read(m.id)}>
+                      {m.title}
+                    </button>
+                  ))}
+                </Collection>
+              </>
             )}
-            {selected === undefined && pinned.length > 0 && (
-              <div className="links">
-                <h3>Pinned</h3>
-                {pinned.map((m) => (
-                  <button type="button" key={m.id} data-row-id={m.id} onClick={() => read(m.id)}>
-                    {m.title}
-                  </button>
+            {!form && (
+              <Collection
+                title="Linked memories"
+                count={related.length}
+                icon={<LinkIcon />}
+                initial={selected !== undefined || !!pair}
+              >
+                {Array.from(linked, ([a, targets]) => (
+                  <div className="connection" key={a.id}>
+                    <strong>{a.title}</strong>
+                    {targets.map((b) => {
+                      const local = b.star.id === a.star.id;
+                      const owner = local ? (b.topic?.name ?? "Asteroid belt") : b.star.name;
+                      const active = pair?.[0] === a.id && pair[1] === b.id;
+                      return (
+                        <button
+                          type="button"
+                          key={b.id}
+                          aria-pressed={active}
+                          aria-label={`${a.title} ↔ ${owner} / ${b.title}`}
+                          title={`${owner} / ${b.title}`}
+                          onClick={() => compare(active ? null : [a.id, b.id])}
+                        >
+                          {local ? (
+                            <WorldMark index={b.topic ? b.topic.slot + b.star.i * 3 : null} />
+                          ) : (
+                            <StarMark index={b.star.i} />
+                          )}
+                          <span>{b.title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 ))}
-              </div>
-            )}
-            {selected === undefined && sessions.length > 0 && (
-              <div className="links">
-                <h3>Sessions</h3>
-                {sessions.map((m) => (
-                  <button type="button" key={m.id} data-row-id={m.id} onClick={() => read(m.id)}>
-                    {m.title}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!!related.length && (
-              <div className="links">
-                <div className="line">
-                  <strong>Linked memories</strong>
-                  <span>{related.length}</span>
-                </div>
-                {related.map(([a, b]) => (
-                  <button
-                    type="button"
-                    key={a.id + b.id}
-                    aria-pressed={pair?.[0] === a.id && pair?.[1] === b.id}
-                    onClick={() =>
-                      compare(pair?.[0] === a.id && pair?.[1] === b.id ? null : [a.id, b.id])
-                    }
-                  >
-                    {a.title}
-                    <small>
-                      ↔ {b.star.id === a.star.id ? (b.topic?.name ?? "Asteroid belt") : b.star.name}{" "}
-                      / {b.title}
-                    </small>
-                  </button>
-                ))}
-              </div>
+              </Collection>
             )}
           </div>
           {error && <div role="alert">{error}</div>}
-          <footer>
-            <span>
-              {busy
-                ? "Saving…"
-                : star.memories.length + (star.memories.length === 1 ? " memory" : " memories")}
-            </span>
-            <button
-              type="button"
-              disabled={busy || !undo.length}
-              onClick={() => void edit({ action: "undo", undoId: undo.at(-1) })}
-            >
-              Undo
-            </button>
-          </footer>
+          {(busy || undo.length > 0) && (
+            <footer>
+              <span role="status">{busy ? "Saving…" : "Topic changes"}</span>
+              <button
+                type="button"
+                disabled={busy || !undo.length}
+                onClick={() => void edit({ action: "undo", undoId: undo.at(-1) })}
+              >
+                Undo
+              </button>
+            </footer>
+          )}
         </>
       )}
     </aside>

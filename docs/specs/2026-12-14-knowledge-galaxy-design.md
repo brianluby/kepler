@@ -60,3 +60,9 @@ Retain stable topic IDs, attribution and reversible changes. Respect manual plac
 ## Verification
 
 Run the galaxy and topic tests in the desktop and backend packages. After building, the desktop space end-to-end tests exercise camera rotation, organization, reload, search, archive and WebGL recovery in a sandbox. The development bridge in `apps/desktop/scripts/dev-bridge.mjs` opens a separate sample database.
+
+## Memories sidebar and Space panel
+
+**Agreed.** The Memories sidebar uses the animated project stars and personal cloud from Projects. The Space panel uses graphics and counts to reduce repeated text.
+
+**Builder.** The focused project’s star or cloud heads the panel. Topics and All memories show totals. Each topic has a planet with up to three moon marks and an exact memory count. The asteroid belt has its own ring. Pinned memories start expanded. Sessions and linked memories open on request at project level. Within a topic, links start expanded. Each source title appears once above its linked destinations. A destination icon identifies its topic or project, with its name available on hover and in the accessible label. Undo appears after an edit.

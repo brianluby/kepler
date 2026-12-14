@@ -8,12 +8,8 @@ export type Agent = ConnectClient | "you";
 
 export const AGENTS: readonly Agent[] = [...CONNECT_CLIENTS, "you"];
 
-/**
- * The bands drawn in the chart, bottom of the stack first. "You" is too rare to stack. The other
- * coding agents (Cursor, Copilot…) share one band: the agreed agent colours cover only the Claude
- * apps and Codex (decisions, 2026-12-11), and no new colours are added for them.
- */
-export const CHART_AGENTS = ["claude-code", "claude-desktop", "codex", "other"] as const;
+/** Bottom of the stack first. Configuration-only clients share the Other agents band. */
+export const CHART_AGENTS = ["claude-code", "claude-desktop", "codex", "other", "you"] as const;
 export type ChartAgent = (typeof CHART_AGENTS)[number];
 
 /** The chart band an agent's memories are counted in. */
@@ -76,12 +72,13 @@ const empty = (): Record<ChartAgent, number> => ({
   "claude-desktop": 0,
   codex: 0,
   other: 0,
+  you: 0,
 });
 
 /**
  * Memories added per bucket over the last `range` days, oldest first. 7 and 30 days are daily;
- * 90 days is weekly (13 bars, the newest holding the last six days). Memories by You are left out
- * of the stack but still counted in `sumRange`.
+ * 90 days is weekly (13 bars, the newest holding the last six days). The same rows
+ * appear in the period total, the stack and the list opened by clicking a bar.
  */
 export function addedSeries(
   rows: readonly Row[],
@@ -90,7 +87,8 @@ export function addedSeries(
   now: Date,
 ): Bucket[] {
   const per = range === 90 ? 7 : 1;
-  const first = new Date(startOfDay(now).getTime() - (range - 1) * DAY);
+  // Subtract calendar days, not hours. Crossing a clock change must not shift the first bucket.
+  const first = new Date(now.getFullYear(), now.getMonth(), now.getDate() - range + 1);
   const buckets: Bucket[] = [];
   for (let start = 0; start < range; start += per) {
     buckets.push({
@@ -104,10 +102,9 @@ export function addedSeries(
     const back = daysBack(new Date(row.createdAt), now);
     if (back < 0 || back >= range) continue;
     const agent = agentOf(row, clientOf);
-    if (agent === "you") continue;
     const bucket = buckets[Math.floor((range - 1 - back) / per)];
     if (!bucket) continue;
-    bucket.counts[chartBand(agent)] += 1;
+    bucket.counts[agent === "you" ? "you" : chartBand(agent)] += 1;
     bucket.total += 1;
   }
   return buckets;
@@ -156,14 +153,15 @@ export interface AgentStats {
   agent: Agent;
   memories: number;
   sessions: number;
-  /** The newest memory or session start, as an ISO time, or null. */
+  /** Newest memory update or session activity. */
   last: string | null;
 }
 
 /** Memories and sessions per agent, busiest first; agents with nothing are left out. */
 export function agentStats(
   rows: readonly (Row & Pick<MemoryListRow, "updatedAt">)[],
-  sessions: readonly Pick<SessionView, "id" | "client" | "startedAt">[],
+  sessions: readonly (Pick<SessionView, "id" | "client" | "startedAt"> &
+    Partial<Pick<SessionView, "endedAt">>)[],
 ): AgentStats[] {
   const clientOf = clientsById(sessions);
   const found = new Map<Agent, AgentStats>();
@@ -186,7 +184,7 @@ export function agentStats(
   for (const s of sessions) {
     const entry = of(s.client);
     entry.sessions += 1;
-    touch(entry, s.startedAt);
+    touch(entry, s.endedAt ?? s.startedAt);
   }
   return AGENTS.flatMap((a) => found.get(a) ?? []).sort((a, b) => b.memories - a.memories);
 }

@@ -6,7 +6,17 @@ import {
   type UpdateSnapshot,
 } from "../../../../shared/updates";
 import controls from "../../components/controls.module.css";
-import { FailedIcon, SummarizedIcon, UpdateIcon, WaitingIcon } from "../../components/icons";
+import {
+  ClockIcon,
+  FailedIcon,
+  GraphicsIcon,
+  HistoryIcon,
+  ImportIcon,
+  SummarizedIcon,
+  UpdateIcon,
+  VersionIcon,
+  WaitingIcon,
+} from "../../components/icons";
 import { useUpdates } from "../../updates/useUpdates";
 import { ExternalLink } from "./AboutSection";
 import { ErrorText, formatWhen, Rows, Section, SettingRow } from "./Section";
@@ -14,15 +24,8 @@ import styles from "./settings.module.css";
 import { UPDATES_COPY } from "./settings-copy";
 import { useAppInfo } from "./useAppInfo";
 
-/**
- * Updates: a status card. The version this build runs, large; under it what the updater is doing,
- * in words (state is never colour alone), with a glyph that says the same; one button on the
- * right: Check for updates, Download on a Mac once a version is found (it opens the release page),
- * or Restart to update once a version is ready. A download shows its progress in a track. A sunken
- * strip below says which releases this build takes, how often it checks, when it last found
- * nothing newer, and how a new version installs. Below the card, the opt-in anonymous usage count
- * (main/usage-ping.ts).
- */
+const releases = "https://github.com/ngotrunghieu7579-netizen/kepler/releases";
+
 export function UpdatesSection() {
   const { snapshot, check, restart, download } = useUpdates();
   const info = useAppInfo();
@@ -32,9 +35,28 @@ export function UpdatesSection() {
   const answered = snapshot !== null && status !== "idle";
   const version = snapshot?.current ?? info.data?.version;
   const state = snapshot?.state;
+  const preview = version === "dev (browser)";
+  const unavailable = status === "unavailable";
 
   let action: ReactNode = null;
-  if (snapshot && status !== "unavailable") {
+  if (unavailable) {
+    action = (
+      <a className={controls.secondary} href={releases} target="_blank" rel="noreferrer">
+        View releases
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          aria-hidden="true"
+        >
+          <path d="M3 13 13 3M4 3h9v9" />
+        </svg>
+      </a>
+    );
+  } else if (snapshot) {
     action =
       status === "available" ? (
         <button
@@ -78,19 +100,26 @@ export function UpdatesSection() {
     <Section id="updates">
       <div className={styles.update} data-status={status ?? "idle"}>
         <div className={styles.updateTop}>
-          <span className={styles.updateGlyph} aria-hidden="true">
-            <StatusGlyph status={status} />
-          </span>
+          <OrbitArt />
           <div className={styles.updateWords}>
-            <p className={styles.updateVersion}>
-              <span className={styles.updateName}>Kepler</span>
-              {version && <span className={styles.updateNumber}>{version}</span>}
-            </p>
+            <h3 className={styles.updateVersion}>
+              Kepler
+              {version && (
+                <span className={styles.updateNumber}>{preview ? "Browser preview" : version}</span>
+              )}
+            </h3>
             <p className={styles.updateStatus} role={answered ? "status" : undefined}>
-              {answered ? describeUpdate(snapshot) : UPDATES_COPY.idle}
+              <span className={styles.updateGlyph} aria-hidden="true">
+                {preview ? <GraphicsIcon /> : <StatusGlyph status={status} />}
+              </span>
+              {unavailable
+                ? "This build doesn't check for updates."
+                : answered
+                  ? describeUpdate(snapshot)
+                  : UPDATES_COPY.idle}
             </p>
+            {action}
           </div>
-          {action && <div className={styles.updateAction}>{action}</div>}
         </div>
         {state?.status === "downloading" && (
           <div
@@ -104,15 +133,51 @@ export function UpdatesSection() {
             <span className={styles.updateFill} style={{ width: `${state.percent}%` }} />
           </div>
         )}
-        {snapshot && status !== "unavailable" && <UpdateFacts snapshot={snapshot} />}
       </div>
+      {snapshot && <UpdateFacts snapshot={snapshot} />}
       <ErrorText error={error} />
       <UsageCountRow />
     </Section>
   );
 }
 
-/** The glyph beside the version: what the updater is doing, repeated in the words beside it. */
+/** An engraved globe with a broken orbit, clipped to the right edge of the status panel. */
+function OrbitArt() {
+  return (
+    <svg
+      className={styles.orbitArt}
+      viewBox="0 0 256 180"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+    >
+      <g transform="translate(150 90) rotate(-24)">
+        <ellipse rx="154" ry="77" opacity=".23" strokeDasharray="2 4" />
+        <ellipse rx="124" ry="47" opacity=".34" />
+        <ellipse rx="111" ry="23" opacity=".65" />
+        <circle r="58" fill="var(--well)" stroke="var(--tertiary)" />
+        {Array.from({ length: 41 }, (_, i) => {
+          const y = (i - 20) * 2.8;
+          const x = Math.sqrt(58 ** 2 - y ** 2);
+          return (
+            <path
+              key={y}
+              d={`M${-x} ${y} Q0 ${y + x * 0.29} ${x} ${y}`}
+              strokeWidth={1.9 - i * 0.038}
+              opacity={1 - i * 0.019}
+            />
+          );
+        })}
+        <path d="M-111 0a111 23 0 0 0 222 0" stroke="var(--well)" strokeWidth="6" />
+        <path d="M-111 0a111 23 0 0 0 222 0" strokeWidth="1.3" />
+        <circle cx="-84" cy="15" r="4" fill="currentColor" stroke="var(--well)" />
+        <circle cx="-72" cy="-38.3" r="3" fill="var(--well)" />
+        <circle cx="88" cy="-33" r="2" fill="currentColor" />
+      </g>
+    </svg>
+  );
+}
+
 function StatusGlyph({ status }: { status: string | undefined }) {
   if (status === "up-to-date") return <SummarizedIcon />;
   if (status === "checking" || status === "downloading" || status === "restarting")
@@ -121,39 +186,77 @@ function StatusGlyph({ status }: { status: string | undefined }) {
   return <UpdateIcon />;
 }
 
-/**
- * Which releases, how often, when last, and how it installs: a sunken strip of facts. Not shown
- * for a build that never checks: its status line says so, and there is nothing else to tell.
- */
 function UpdateFacts({ snapshot }: { snapshot: UpdateSnapshot }) {
-  const last =
-    snapshot.state.status === "up-to-date" ? snapshot.state.checkedAt : snapshot.lastUpToDate;
-  // The notes worth reading: the new version's once one is found, else this build's own.
-  const notes = "version" in snapshot.state ? snapshot.state.version : snapshot.current;
+  const { state, current, mode } = snapshot;
+  const unavailable = state.status === "unavailable";
+  const last = state.status === "up-to-date" ? state.checkedAt : snapshot.lastUpToDate;
+  const notes = "version" in state ? state.version : current;
   return (
-    <>
+    <div className={styles.updateDetails}>
+      <h3>{unavailable ? "Desktop updates" : "Update details"}</h3>
       <dl className={styles.updateFacts}>
+        {!unavailable && (
+          <div>
+            <dt>
+              <VersionIcon />
+              Release channel
+            </dt>
+            <dd>{allowsPrerelease(current) ? "Betas included" : "Stable only"}</dd>
+          </div>
+        )}
         <div>
-          <dt>Releases</dt>
-          <dd>{allowsPrerelease(snapshot.current) ? "Betas included" : "Stable only"}</dd>
+          <dt>
+            <ClockIcon />
+            Automatic checks
+          </dt>
+          <dd>At startup, then every 4 hours</dd>
         </div>
-        <div>
-          <dt>Checks</dt>
-          <dd>At start, then every 4 hours</dd>
-        </div>
-        <div>
-          <dt>Last up to date</dt>
-          <dd>{last ? formatWhen(last) : "Not yet"}</dd>
-        </div>
-        <div>
-          <dt>Installs</dt>
-          <dd>{snapshot.mode === "notify" ? "From the disk image" : "When you restart"}</dd>
-        </div>
+        {unavailable ? (
+          <>
+            <div>
+              <dt>
+                <ImportIcon />
+                Windows
+              </dt>
+              <dd>Downloads automatically. Restart to install.</dd>
+            </div>
+            <div>
+              <dt>
+                <GraphicsIcon />
+                macOS
+              </dt>
+              <dd>Download and open the disk image.</dd>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <dt>
+                <HistoryIcon />
+                Last up to date
+              </dt>
+              <dd>{last ? formatWhen(last) : "Not yet"}</dd>
+            </div>
+            <div>
+              <dt>
+                <ImportIcon />
+                Installation
+              </dt>
+              <dd>{mode === "notify" ? "From the disk image" : "When you restart"}</dd>
+            </div>
+            <div>
+              <dt>
+                <VersionIcon />
+                Release notes
+              </dt>
+              <dd>
+                <ExternalLink href={releasePageUrl(notes)}>{`What's new in ${notes}`}</ExternalLink>
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
-      <p className={styles.updateNotes}>
-        <ExternalLink href={releasePageUrl(notes)}>{`What's new in ${notes}`}</ExternalLink>
-      </p>
-    </>
+    </div>
   );
 }
 

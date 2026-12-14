@@ -1,7 +1,5 @@
 .star,
-.cloud,
-.world,
-.belt {
+.cloud {
   display: inline-block;
   flex: none;
   width: 16px;
@@ -29,9 +27,9 @@
     radial-gradient(var(--rim) 25%, transparent 36%) center / 3px 3px;
   transform: rotate(-25deg) scaleX(1.48);
 }
-.belt {
-  height: 10px;
-  background: repeating-conic-gradient(var(--tertiary) 0deg 10deg, transparent 10deg 26deg);
-  mask: radial-gradient(ellipse closest-side, transparent 58%, var(--text) 65%);
-  transform: rotate(-24deg) scaleX(1.22);
+.world {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: block;
 }

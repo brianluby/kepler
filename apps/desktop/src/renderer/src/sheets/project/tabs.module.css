@@ -1,6 +1,6 @@
 /* The project page's tabs (decisions, 2026-12-11).
-   Every colour is a token. Agent colours (--agent-*) appear only here: the chart, the agents table and the marks.
-   Motion answers a click only: the period pill slides, a session opens. Kind bars draw at their final width. */
+   Every colour is a token. Chart series use neutral steps.
+   Motion answers a click only: chart segments respond to selection, a session opens. Kind bars draw at their final width. */
 
 .help {
   margin: 0;
@@ -54,610 +54,637 @@
     0 0 0 var(--line-width) var(--edge-2);
 }
 
-/* ---- Overview ----
-   One vertical rhythm: 28px between blocks, 12px from a block's heading to what it holds. The
-   figures are one plain row and the chart sits flat on the page; below them two independent
-   columns (no row to line them up, so no dead space), each a stack of titled blocks whose
-   content sits in a lifted card or group. */
+/* ---- Overview: totals, time and composition share the same two column lines. ---- */
 .overview {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
+  container-type: inline-size;
+  --gap: clamp(22px, 3.6cqi, 48px);
   padding-bottom: 8px;
 }
-
-/* The four figures are one plain row of label and value pairs: no tiles, no card. */
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 32px;
-  margin: 0;
-}
-
-.fact {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-}
-
-.factLabel {
-  color: var(--tertiary);
-  font-size: 13px;
-}
-
-.factValue {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-size: 24px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.blockTitle {
-  margin: 0;
+.overview button {
   font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 600;
+  color: inherit;
 }
-
-.columns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 28px;
-  align-items: flex-start;
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  min-width: 0;
-}
-
-.columns > :first-child {
-  flex: 999 1 420px;
-}
-
-.columns > :last-child {
-  flex: 1 1 260px;
-}
-
-/* The chart */
-.chartBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.chartHead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-
-.chartWords {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* What the pointer is on, or the period's total: one small line, not a headline. */
-.readout {
-  min-height: 19px;
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 0;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  padding: 2px 0 22px;
 }
-
-/* The period switch: three equal options with room between them, the raised thumb sliding under
-   the chosen one (one option plus the 4px gap per step). */
-.segmented {
+.facts[data-personal] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fact {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 88px);
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--radius-well);
-  background: var(--well);
-  box-shadow: var(--recess);
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 7px 12px;
+  padding: 0 12px 0 clamp(14px, 2.2cqi, 28px);
+  border-left: 1px solid var(--hairline);
 }
-
-/* The thumb: raised above the track, as in the reading pane's tabs. */
-.pill {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 88px;
-  height: 32px;
-  border-radius: var(--radius-row);
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
-  transition: transform calc(var(--dur) * var(--motion)) var(--ease);
-}
-
-.segment {
-  position: relative;
-  height: 32px;
-  padding: 0 14px;
+.fact:first-child {
   border: 0;
-  border-radius: var(--radius-row);
-  background: transparent;
-  color: var(--tertiary);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  transition:
-    color var(--dur-fast) var(--ease),
-    transform calc(var(--dur-fast) * var(--motion)) var(--ease);
+  padding-left: 0;
 }
-
-.segment:hover {
-  color: var(--text);
-}
-
-.segment[aria-pressed="true"] {
-  color: var(--text);
-}
-
-.segment:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.plotRow {
+.fact dt {
+  grid-column: 1 / -1;
   display: flex;
-  gap: 10px;
-}
-
-/* The scale: each number centred on its line (the top line, the middle one, the baseline). */
-.yAxis {
-  position: relative;
-  min-width: 2ch;
-  height: 240px;
-  color: var(--tertiary);
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-size: 11px;
-  line-height: 1;
-  text-align: right;
-}
-.yAxis > * {
-  position: absolute;
-  right: 0;
-  transform: translateY(-50%);
-}
-.yAxis > :nth-child(1) {
-  top: 0;
-}
-.yAxis > :nth-child(2) {
-  top: 50%;
-}
-.yAxis > :nth-child(3) {
-  top: 100%;
-}
-
-.plot {
-  position: relative;
-  isolation: isolate; /* the midline sits behind the bars */
-  display: flex;
-  flex: 1;
-  gap: 6px;
-  align-items: flex-end;
-  min-width: 0;
-  height: 240px;
-  padding: 0;
-  border-top: 1px solid var(--divider);
-  border-bottom: 1px solid var(--hairline);
-}
-
-/* The chart's midline: a 1px line halfway up, behind the bars. */
-.plot::before {
-  position: absolute;
-  right: 0;
-  left: 0;
-  top: 50%;
-  z-index: -1;
-  border-top: 1px solid var(--divider);
-  content: "";
-  pointer-events: none;
-}
-
-.plot[data-range="90"] {
-  gap: 10px;
-}
-
-.plot[data-range="30"] {
-  gap: 3px;
-}
-
-.plot[data-range="7"] {
-  gap: 16px;
-}
-
-.bar {
-  position: relative;
-  z-index: 1; /* over the average line, which runs behind the bars */
-  display: flex;
-  flex: 1;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  min-width: 0;
-  height: 100%;
+  gap: 8px;
+  color: var(--text-secondary);
+  font: 500 13px var(--font-sans);
+}
+.fact :where(dt) svg {
+  color: var(--tertiary);
+}
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.factValue {
+  color: var(--text);
+  font: 500 23px / 1.2 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.overview .factValue button {
+  background: transparent;
   padding: 0;
   border: 0;
-  background: none;
   font: inherit;
+  letter-spacing: inherit;
 }
-
-/* A bar with memories opens them; an empty one has nothing to open. */
-.bar:not([aria-disabled]) {
-  cursor: pointer;
+.factValue button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
-
-.bar:focus-visible {
-  outline: none;
-}
-
-.stack {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-  /* A bar keeps a column's shape however few bars share the width; it sits in the middle of its
-     slot, over its date. */
-  width: 100%;
-  max-width: 36px;
-  overflow: hidden;
-  /* Rounded-square tops, a gentler foot on the baseline. Too big a corner for a thin or short bar
-     is scaled down by the browser, so nothing distorts. */
-  border-radius: 8px 8px 2px 2px;
-  transform-origin: bottom;
-  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
-}
-
-.plot[data-range="30"] .stack {
-  border-radius: 5px 5px 2px 2px;
-}
-
-.bar[data-on] .stack {
-  box-shadow: 0 0 0 1.5px var(--text);
-}
-
-.seg {
-  display: block;
-  transition: height calc(var(--dur) * var(--motion)) var(--ease);
-}
-
-.bar:focus-visible .stack {
+.factValue button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
-
-/* An empty day or week: a small rounded tick on the baseline. */
-.zero {
-  display: block;
-  height: 3px;
-  margin: 0 18%;
-  border-radius: var(--radius-bar);
-  background: var(--hairline);
+.fact:last-child .factValue {
+  font: 600 24px / 1.15 var(--font-sans);
+  letter-spacing: -0.02em;
 }
-
-/* The average: a quiet line behind the bars, so it never cuts through one or passes for the
-   baseline. */
-.average {
-  position: absolute;
-  z-index: 0;
-  right: 0;
-  left: 0;
-  border-top: 1px solid var(--muted);
-  pointer-events: none;
-}
-
-.ticks {
-  display: flex;
-  gap: 6px;
-  margin-top: -6px;
-  padding-left: calc(2ch + 10px);
+.hint {
   color: var(--tertiary);
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-size: 11px;
+  font-size: 12px;
 }
-
-.ticks[data-range="90"] {
+.charts,
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(322px, 1fr);
+  gap: var(--gap);
+  border-top: 1px solid var(--hairline);
+  padding-top: 22px;
+}
+.charts {
+  padding-bottom: 22px;
+}
+.columns {
+  align-items: start;
+}
+.block,
+.chartBlock,
+.mix {
+  container-type: inline-size;
+  min-width: 0;
+}
+.column {
+  display: grid;
+  gap: 26px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.blockTitle {
+  margin: 0;
+  font: 600 15px / 1.35 var(--font-sans);
+}
+.block > .blockTitle {
+  margin-bottom: 12px;
+}
+.chartHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
 }
-
-.ticks[data-range="30"] {
-  gap: 3px;
-}
-
-.ticks[data-range="7"] {
-  gap: 16px;
-}
-
-.ticks > span {
+.segmented {
   display: flex;
-  flex: 1;
-  justify-content: center; /* under its bar; a label wider than its slot spills evenly both ways */
-  min-width: 0;
-  white-space: nowrap;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--radius-button);
+  background: var(--well);
+  box-shadow: var(--recess);
 }
-
+.overview .segment {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tertiary);
+  background: transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    transform calc(var(--dur-fast) * var(--motion)) var(--ease);
+}
+.overview .segment[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--selected-ring);
+}
+.segment:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.readout {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 10px 0 18px;
+  font-size: 12px;
+  color: var(--tertiary);
+}
+.readout strong {
+  color: var(--text);
+  font: 500 16px / 1.25 var(--font-mono);
+}
+.chartArea {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  --plot: clamp(138px, 25cqi, 174px);
+}
+.yAxis {
+  height: var(--plot);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  font: 11px / 0 var(--font-mono);
+  color: var(--tertiary);
+}
+.graph {
+  min-width: 0;
+}
+.plot {
+  position: relative;
+  display: flex;
+  height: var(--plot);
+  padding: 0;
+}
+.guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--divider);
+  pointer-events: none;
+}
+.guide[data-base] {
+  background: var(--hairline);
+}
+.bar {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+}
+.bar[aria-disabled] {
+  cursor: default;
+}
+.bar:focus-visible {
+  outline: none;
+}
+.stack {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 70%;
+  max-width: 38px;
+  min-height: 3px;
+  border-radius: var(--radius-bar) var(--radius-bar) 0 0;
+  overflow: hidden;
+  transform-origin: bottom;
+  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
+}
+.bar[aria-disabled] .stack {
+  width: 52%;
+  max-width: 22px;
+  background: var(--line-strong);
+}
+.bar[data-on]:not([aria-disabled]) {
+  background: var(--tint-2);
+}
+.bar:focus-visible .stack {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.seg {
+  flex-basis: 0;
+  background: currentColor;
+}
+.seg + .seg {
+  box-shadow: inset 0 -1px var(--sheet);
+}
+.noData {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  background: var(--sheet);
+}
+.tooltip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  padding: 11px 12px;
+  width: min(172px, 68%);
+  background: var(--popover);
+  border-radius: var(--radius-card);
+  box-shadow: var(--elevation-popover);
+  color: var(--body);
+  font-size: 12px;
+  pointer-events: none;
+  transform: translateX(14px);
+}
+.tooltip[data-side="left"] {
+  transform: translateX(calc(-100% - 14px));
+}
+.tooltip > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tooltip > span:where(:last-child) {
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline);
+}
+.tooltip b,
+.chartFoot b {
+  font: 11px var(--font-mono);
+  color: var(--text);
+}
+.ticks {
+  display: flex;
+  margin: 9px 0 0;
+  font: 11px / 1.3 var(--font-sans);
+  color: var(--tertiary);
+  text-align: center;
+}
+.ticks span {
+  display: grid;
+  justify-content: center;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.ticks span:where(:first-child) {
+  justify-content: start;
+}
+.ticks span:where(:last-child) {
+  justify-content: end;
+}
 .chartFoot {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
-  justify-content: space-between;
-  padding-left: calc(2ch + 10px);
+  margin-top: 16px;
+  font-size: 12px;
   color: var(--tertiary);
-  font-size: 13px;
 }
-
-.legend {
+.chartFoot span {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 7px;
   align-items: center;
 }
-
-.avgKey,
-.legendItem {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--text-secondary);
-}
-
-.avgKey i {
-  width: 14px;
-  border-top: 1px solid var(--muted);
-}
-
-.legendItem i {
+.chartFoot i,
+.kind i {
   width: 9px;
   height: 9px;
-  border-radius: 50%;
+  flex: none;
+  border-radius: var(--radius-bar);
+}
+.avg {
+  margin-left: auto;
 }
 
-/* Agents table */
+/* A ring and a labelled key. Each segment and key row are part of the same button. */
+.mix {
+  display: flex;
+  flex-direction: column;
+}
+.mix .blockTitle {
+  line-height: 30px;
+}
+.mix .help {
+  margin-top: 16px;
+}
+.distribution {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  --diameter: clamp(106px, 36cqi, 178px);
+  gap: clamp(12px, 4cqi, 24px);
+  min-height: calc(var(--diameter) + 24px);
+}
+.centre {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  width: var(--diameter);
+  flex: none;
+  color: var(--tertiary);
+  font-size: 12px;
+}
+.centre strong {
+  color: var(--text);
+  font: 500 clamp(15px, 5cqi, 24px) var(--font-mono);
+  letter-spacing: -0.04em;
+}
+.arc {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--diameter);
+  height: var(--diameter);
+  transform: translateY(-50%);
+  pointer-events: none;
+  stroke-width: 12;
+}
+.arc circle {
+  pointer-events: visibleStroke;
+  transition: stroke-width calc(var(--dur-fast) * var(--motion)) var(--ease);
+}
+.kind[data-on] circle {
+  stroke-width: 16;
+}
+.kinds,
+.recent {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.kinds {
+  flex: 1;
+  min-width: 0;
+}
+.kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-row);
+  font-size: 13px;
+  text-align: left;
+}
+.kind:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.kind[data-on] {
+  background: var(--tint-2);
+}
+.kindName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.count,
+.pct {
+  font: 12px var(--font-mono);
+  text-align: right;
+}
+.pct {
+  min-width: 5.5ch;
+  color: var(--tertiary);
+  font-size: 11px;
+}
+
+/* Agents and records align under their respective charts. */
 .agents {
   width: 100%;
   border-collapse: collapse;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
-  font-size: 14px;
+  font-size: 13px;
 }
-
 .agents th,
 .agents td {
-  padding: 12px 16px;
-  text-align: left;
+  padding: 10px 8px;
+  text-align: right;
   font-weight: 400;
+  vertical-align: middle;
 }
-
+.agents th:where(:first-child) {
+  text-align: left;
+  padding-left: 0;
+}
+.agents tr > :last-child {
+  padding-right: 0;
+}
 .agents thead th {
+  font: 500 12px var(--font-sans);
   color: var(--tertiary);
-  font-size: 13px;
+  padding-top: 0;
 }
-
-.agents tbody tr {
+.agents tbody tr,
+.recent li + li {
   border-top: 1px solid var(--divider);
 }
-
-.agents tbody th {
-  font-weight: 500;
-}
-
 .agentName {
   display: inline-flex;
-  gap: 10px;
   align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
-
-.agents .num {
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+.agents td.num {
+  font: 12px var(--font-mono);
 }
-
-.agents thead .num {
-  font-family: var(--font-sans);
-  font-stretch: normal;
-}
-
 .when {
   color: var(--text-secondary);
   white-space: nowrap;
 }
-
 .share {
-  display: inline-flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(40px, 90px) minmax(3ch, auto);
+  gap: 8px;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: end;
 }
-
-/* Share bars: 2px ends on the track and the fill. A fill is never shorter than it is tall, so
-   even a small share is a short block, not a sliver. Neutral greys only: the top kind is lighter. */
 .track {
-  display: block;
-  height: 6px;
+  height: 4px;
+  background: var(--hairline);
   border-radius: var(--radius-bar);
-  background: var(--divider);
-  overflow: hidden;
 }
-
-.share .track {
-  width: 64px;
-}
-
 .fill {
   display: block;
-  min-width: 6px;
   height: 100%;
-  border-radius: var(--radius-bar);
-  background: var(--tertiary);
+  border-radius: inherit;
 }
-
-.fill[data-top] {
-  background: var(--text-secondary);
-}
-
-.kinds {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
-}
-
-.kind {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  width: 100%;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: var(--radius-row);
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-sans);
-  text-align: left;
-  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
-}
-
-.kind:focus-visible {
-  outline: 2px solid var(--focus);
-}
-
-.kindLine {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  font-size: 14px;
-}
-
-.kindName {
-  flex: 1;
-}
-
-.count,
-.pct {
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-variant-numeric: tabular-nums;
-}
-
-.count {
-  color: var(--text-secondary);
-  font-size: 12.5px;
-}
-
-.pct {
-  min-width: 4ch;
-  color: var(--tertiary);
-  font-size: 11.5px;
-  text-align: right;
-}
-
-.chev {
-  display: inline-grid;
-  color: var(--tertiary);
-  opacity: 0;
-  transform: translateX(calc(-4px * var(--motion)));
-  transition:
-    opacity var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
-}
-
-/* Recent activity and Documents: one lifted group, the rows inside it with 1px dividers between
-   them (none above the first or below the last). */
-.recent {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
-}
-
-.recent > li + li {
-  border-top: 1px solid var(--divider);
-}
-
-.recentRow {
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  width: 100%;
-  padding: 12px 16px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  text-align: left;
-}
-
+.recentRow,
 .docRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  display: flex;
+  gap: 10px;
   align-items: center;
   width: 100%;
-  padding: 12px 16px;
+  padding: 9px 5px;
   border: 0;
   background: transparent;
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  text-align: left;
-}
-
-.recentKind,
-.recentWho {
-  color: var(--tertiary);
   font-size: 13px;
-  white-space: nowrap;
+  text-align: left;
+  border-radius: var(--radius-row);
+  transition: background-color var(--dur-fast) var(--ease);
 }
-
+.recentRow svg,
+.docRow svg {
+  flex: none;
+  color: var(--tertiary);
+}
+.recentWords {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.recentKind {
+  display: flex;
+}
 .recentTitle {
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.docRow .recentTitle {
+  flex: 1;
+}
+.recentWho {
+  font: 12px var(--font-sans);
+  color: var(--tertiary);
+}
+time.recentWho {
+  white-space: nowrap;
+}
+.recentRow:active,
+.docRow:active {
+  background: var(--raised);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fact:has(button:hover) dt,
+  .overview .segment:hover {
+    color: var(--text);
+  }
+  .factValue button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+  }
+}
+@container (max-width: 1030px) {
+  .fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+@container (max-width: 720px) {
+  .charts,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .distribution {
+    max-width: 540px;
+  }
+}
+@container (max-width: 530px) {
+  .facts,
+  .facts[data-personal] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+  .fact:nth-child(odd) {
+    border: 0;
+    padding-left: 0;
+  }
+  .agents td,
+  .agents th {
+    padding-inline: 4px;
+  }
+  .share {
+    display: inline-flex;
+  }
+  .track {
+    display: none;
+  }
+  .avg {
+    margin-left: 0;
+  }
+}
+@container (max-width: 395px) {
+  .kind {
+    gap: 6px;
+    padding-inline: 3px;
+  }
+  .distribution {
+    --diameter: 106px;
+    gap: 12px;
+  }
+  .chartHead {
+    gap: 8px;
+  }
+  .overview .segment {
+    padding-inline: 7px;
+  }
+  .agents tr > :last-child {
+    display: none;
+  }
+  .tooltip {
+    width: max-content;
+    max-width: 48%;
+    padding: 8px;
+    transform: translateX(4px);
+  }
+  .tooltip[data-side="left"] {
+    transform: translateX(calc(-100% - 4px));
+  }
+}
+@container (max-width: 355px) {
+  .pct {
+    display: none;
+  }
+}
+@container (max-width: 315px) {
+  .distribution {
+    --diameter: 90px;
+    gap: 9px;
+  }
+  .centre {
+    font-size: 10px;
+  }
+  .kind {
+    font-size: 12px;
+  }
+  .facts .factValue {
+    font-size: 19px;
+  }
 }
 
 /* ---- Memories ---- */
@@ -1223,11 +1250,6 @@
     background: var(--tint-2);
   }
 
-  .kind:hover .chev {
-    opacity: 1;
-    transform: translateX(0);
-  }
-
   .stripButton:not([aria-pressed="true"]):hover,
   .chip:not([aria-pressed="true"]):hover,
   .quiet:hover {
@@ -1252,7 +1274,6 @@
 .chip:active,
 .spanChip:active,
 .stripButton:active,
-.kind:active,
 .quiet:active {
   transform: scale(var(--press-scale));
 }
@@ -1265,6 +1286,14 @@
     outline-offset: 0;
   }
 
+  .kind[data-on] {
+    outline: 1px solid Highlight;
+  }
+  .seg {
+    background: CanvasText;
+    border: 1px solid Canvas;
+  }
+  .tooltip,
   .markTile,
   .segmented,
   .agents,
@@ -1285,7 +1314,7 @@
 
   .stripButton[aria-pressed="true"]:not(:focus-visible),
   .chip[aria-pressed="true"]:not(:focus-visible),
-  .pill,
+  .overview .segment[aria-pressed="true"]:not(:focus-visible),
   .memRow[aria-current="true"]:not(:focus-visible),
   .card[data-open] {
     outline: 2px solid Highlight;

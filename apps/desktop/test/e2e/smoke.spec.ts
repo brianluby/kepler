@@ -49,6 +49,12 @@ test("search, edit with history, every sheet, dark mode, quit: no console errors
   if (!(await memoriesHeading.isVisible())) await listButton.click();
   await expect(memoriesHeading).toBeVisible();
 
+  // A link is a real destination in the reader. Keep the project context in its name.
+  const reader = page.getByRole("article", { name: "Memory" });
+  await expect(
+    reader.getByRole("button", { name: /Bún chả at lunch only.*Hanoi trip/ }),
+  ).toBeVisible();
+
   // Ctrl+K, a Vietnamese query, the hit. Keyword search works without the embedding model.
   await page.keyboard.press("Control+K");
   const palette = page.getByRole("dialog", { name: "Search everything" });
@@ -78,12 +84,40 @@ test("search, edit with history, every sheet, dark mode, quit: no console errors
   };
   await open("Sessions", "Sessions");
   await expect(page.getByText("Planning the Hanoi food list")).toBeVisible();
+  // History leaves only the compact session list. Close it to restore the three-pane grid.
+  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(panel).toBeHidden();
+  // Grab a divider away from its centre. Its guide is monochrome and its grip stays short.
+  const splitter = page.getByRole("separator", { name: "Resize the session list" });
+  await expect(splitter).toHaveAttribute("aria-valuenow", "400");
+  await splitter.hover();
+  const bounds = await splitter.boundingBox();
+  if (!bounds) throw new Error("No session list divider");
+  const original = Number(await splitter.getAttribute("aria-valuenow"));
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 3;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(splitter).toHaveAttribute("data-dragging", "");
+  expect(await splitter.evaluate((el) => getComputedStyle(el, "::after").height)).toBe("24px");
+  expect(await splitter.evaluate((el) => getComputedStyle(el, "::before").backgroundColor)).toBe(
+    "rgb(81, 83, 89)",
+  );
+  await page.mouse.move(x - 32, y, { steps: 3 });
+  await page.mouse.up();
+  await expect(splitter).toHaveAttribute("aria-valuenow", String(original - 32));
+  await splitter.press("ArrowRight");
+  await expect(splitter).toHaveAttribute("aria-valuenow", String(original - 16));
   await open("Projects", "Projects");
   await expect(
     page
       .getByRole("list", { name: "Projects" })
       .getByRole("button", { name: "Hanoi trip", exact: true }),
   ).toBeVisible();
+  await open("Sessions", "Sessions");
+  await expect(splitter).toHaveAttribute("aria-valuenow", String(original - 16));
+  await splitter.dblclick();
+  await expect(splitter).toHaveAttribute("aria-valuenow", String(original));
   await open("List", "Memories");
   await open("Settings", "Settings");
 

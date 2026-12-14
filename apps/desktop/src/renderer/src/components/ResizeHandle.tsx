@@ -9,6 +9,8 @@ import { clampSize } from "./sizes";
  * a surface that stays centred, where one edge moving widens both sides.
  */
 export interface ResizeAxis {
+  /** Layout's next width. The DOM measurement still describes the previous render. */
+  value?: number;
   measure: () => number;
   min: number;
   /** Read when a drag or key press starts: the room there is now. */
@@ -47,6 +49,7 @@ export function ResizeHandle({
   className?: string;
 }) {
   const drag = useRef<{
+    pointerId: number;
     px: number;
     py: number;
     w: number;
@@ -63,14 +66,22 @@ export function ResizeHandle({
   useEffect(() => () => stopDrag.current(), []);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || drag.current) return;
+    const handle = e.currentTarget;
+    const pointerId = e.pointerId;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    handle.setPointerCapture(pointerId);
+    handle.dataset.dragging = "";
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") stopDrag.current();
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      stopDrag.current();
     };
     const stop = () => {
       drag.current = null;
+      delete handle.dataset.dragging;
+      if (handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId);
       delete document.documentElement.dataset.resizing;
       window.removeEventListener("blur", stop);
       window.removeEventListener("keydown", onKey, true);
@@ -80,6 +91,7 @@ export function ResizeHandle({
     window.addEventListener("blur", stop);
     window.addEventListener("keydown", onKey, true);
     drag.current = {
+      pointerId,
       px: e.clientX,
       py: e.clientY,
       w: x?.measure() ?? 0,
@@ -92,7 +104,7 @@ export function ResizeHandle({
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || d.pointerId !== e.pointerId) return;
     if (x) {
       const w = d.w + (e.clientX - d.px) * x.grow * (x.factor ?? 1);
       x.onChange(clampSize(w, x.min, d.maxW));
@@ -104,10 +116,7 @@ export function ResizeHandle({
   };
 
   const end = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    stopDrag.current();
+    if (drag.current?.pointerId === e.pointerId) stopDrag.current();
   };
 
   const axis = x ?? y;
@@ -147,7 +156,8 @@ export function ResizeHandle({
       aria-label={label}
       aria-orientation={x ? "vertical" : "horizontal"}
       aria-valuemin={axis?.min}
-      aria-valuenow={axis ? Math.round(axis.measure()) : undefined}
+      aria-valuemax={axis?.max()}
+      aria-valuenow={axis ? Math.round(axis.value ?? axis.measure()) : undefined}
       title="Drag to resize. Double-click to reset."
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -207,6 +217,7 @@ export function PaneSplitter({
       className={[styles.splitter, className].filter(Boolean).join(" ")}
       onReset={onReset}
       x={{
+        value: width,
         measure: () => (pane.current ? columnWidth(pane.current) : width),
         min,
         max: () => max,

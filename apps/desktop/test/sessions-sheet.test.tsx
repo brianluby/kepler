@@ -392,6 +392,16 @@ describe("the sessions list", () => {
     expect(shown().sheet).toBe("list");
   });
 
+  it("keeps Space colours when recent sessions move a project to the top", async () => {
+    serve([session("a", { projectId: "p2" })]);
+    renderSheet();
+    const recent = await screen.findByRole("radio", { name: "Quán, 1 session" });
+    expect(recent.querySelector('svg[data-star="ivory"][data-orbit="sage"]')).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: /^About me/ }).querySelector('svg[data-star="cloud"]'),
+    ).toBeTruthy();
+  });
+
   it("filters by any agent, by project in the rail and by words in the title or gist", async () => {
     serve([
       session("a", { title: "Code one", projectId: "p1" }),

@@ -121,6 +121,7 @@ export function ReadingPanel() {
         label={wide ? "Resize the history panel" : "Resize the reading panel"}
         onReset={resetStored}
         x={{
+          value: width,
           measure: measureOf(panel, "width"),
           min: Math.min(wide ? PANEL_MIN_WIDE : PANEL_MIN, viewport - PANEL_LEAVES),
           max: () => window.innerWidth - PANEL_LEAVES,

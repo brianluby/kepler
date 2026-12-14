@@ -255,6 +255,7 @@ for (const size of SIZES) {
           .getByRole("list", { name: "Projects" })
           .getByRole("button", { name: "Kepler", exact: true })
           .click();
+        await page.getByRole("button", { name: "Open project" }).click();
         await expect(page.getByRole("heading", { name: "Documents", level: 3 })).toBeVisible();
       });
       await step(s, "documents", async () => {

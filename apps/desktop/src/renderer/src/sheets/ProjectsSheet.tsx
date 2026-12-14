@@ -4,7 +4,9 @@ import controls from "../components/controls.module.css";
 import { ClearIcon, PlusIcon, SearchIcon } from "../components/icons";
 import { useCreateProject, useRestoreProject } from "../data/mutations";
 import { useMemories, useProjects, useRefreshProjects, useSessions } from "../data/queries";
+import { projectStarIndex } from "../space/galaxy/stellar";
 import { useAppState } from "../state/app-state";
+import { RAMP_NAMES } from "../theme/tokens";
 import { ABOUT_ME } from "./BulkBar";
 import { DocumentsPage } from "./docs/DocumentsPage";
 import { parseDocTarget } from "./docs/tree-model";
@@ -12,7 +14,8 @@ import { PlanetSwatch } from "./PlanetSwatch";
 import { ProjectPage } from "./ProjectPage";
 import styles from "./ProjectsSheet.module.css";
 import { dailyAdded, STRIP_DAYS } from "./projects/activity";
-import { type CardData, ProjectCard, SunCard } from "./projects/ProjectCard";
+import { PersonalRow, ProjectHeader, ProjectRow } from "./projects/ProjectRow";
+import { ProjectSystem } from "./projects/ProjectSystem";
 import {
   firstUnusedRamp,
   memoriesLabel,
@@ -48,12 +51,7 @@ function sortProjects<T extends { name: string; memoryCount: number; id: string 
   );
 }
 
-/**
- * The Projects sheet. A toolbar (Active or Archived, a filter, a sort, New project), then About
- * me on its own as the sun ("You"), then the projects as a grid of cards: a planet on its orbit,
- * the name, thirty days of activity and the figures in words. A card opens the project's page.
- * The palette can open the sheet at a project (`sheetTarget` is its id).
- */
+// Palette targets open the full page directly. In the index, rows expand in place.
 export function ProjectsSheet() {
   const [{ sheetTarget, sheetSeq }] = useAppState();
   const asked = sheetTarget ? parseDocTarget(sheetTarget) : null;
@@ -114,6 +112,8 @@ export function ProjectsSheet() {
     p.name.toLowerCase().includes(needle) ||
     p.description.toLowerCase().includes(needle);
   const active = all.filter((p) => !p.archived);
+  // The host lists active projects in Space order (created_at, rowid), before any UI sort.
+  const starIndices = new Map(active.map((p, i) => [p.id, projectStarIndex(i)]));
   const shown = sortProjects(active.filter(matches), sort, stats);
   const archived = sortProjects(
     all.filter((p) => p.archived && matches(p)),
@@ -121,20 +121,36 @@ export function ProjectsSheet() {
     stats,
   );
   // About me counts the sessions that belong to no project too, as its page lists them.
-  const about: CardData = {
-    name: "About me",
+  const about = {
     ...(stats.get(null) ?? NO_STATS),
     sessions: (sessions.data ?? []).filter((s) => s.projectId === null).length,
-    series: series.get(null) ?? NO_DAYS,
   };
   // It is not a project, so a filter that is not part of its name hides it.
   const showSun = "about me".includes(needle);
 
+  const loadError = projects.error ?? memories.error ?? sessions.error;
   const tabId = (v: View) => `${ids}-tab-${v}`;
   const panelId = `${ids}-panel`;
 
   return (
-    <SheetFrame title="Projects">
+    <SheetFrame
+      title="Projects"
+      actions={
+        !(creating && view === "active") && (
+          <button
+            type="button"
+            className={controls.primary}
+            onClick={() => {
+              setView("active");
+              setCreating(true);
+            }}
+          >
+            <PlusIcon />
+            New project
+          </button>
+        )
+      }
+    >
       <div className={styles.toolbar}>
         <Views view={view} onView={setView} tabId={tabId} panelId={panelId} />
         <label className={styles.search} data-empty={query === "" ? "" : undefined}>
@@ -166,39 +182,29 @@ export function ProjectsSheet() {
             </button>
           )}
         </label>
-        <div className={styles.end}>
-          <label className={styles.sort}>
-            <span>Sort</span>
-            <select
-              className={controls.select}
-              value={sort}
-              onChange={(event) => setSort(event.target.value as Sort)}
-            >
-              <option value="recent">Recent</option>
-              <option value="name">Name</option>
-              <option value="memories">Most memories</option>
-            </select>
-          </label>
-          {!(creating && view === "active") && (
-            <button
-              type="button"
-              className={controls.primary}
-              onClick={() => {
-                setView("active");
-                setCreating(true);
-              }}
-            >
-              <PlusIcon />
-              New project
-            </button>
-          )}
-        </div>
+
+        <label className={styles.sort}>
+          <span>Sort by</span>
+          <select
+            className={controls.select}
+            value={sort}
+            onChange={(event) => setSort(event.target.value as Sort)}
+          >
+            <option value="recent">Last active</option>
+            <option value="name">Name</option>
+            <option value="memories">Most memories</option>
+          </select>
+        </label>
       </div>
 
       <div className={styles.body} role="tabpanel" id={panelId} aria-labelledby={tabId(view)}>
-        {projects.isError ? (
+        {loadError ? (
           <p className={styles.empty} role="alert">
-            {`Couldn't reach Kepler's back end. ${projects.error.message}`}
+            {`Couldn't reach Kepler's back end. ${loadError.message}`}
+          </p>
+        ) : projects.isPending || memories.isPending || sessions.isPending ? (
+          <p role="status" className={styles.empty}>
+            Loading projects…
           </p>
         ) : view === "archived" ? (
           <Archived projects={archived} filtered={needle !== ""} />
@@ -215,46 +221,34 @@ export function ProjectsSheet() {
               />
             )}
 
-            {projects.isSuccess && showSun && (
-              <section className={styles.group} aria-labelledby={`${ids}-you`}>
-                <h2 className={styles.caption} id={`${ids}-you`}>
-                  You
-                </h2>
-                <SunCard data={about} onOpen={() => setPageId(ABOUT_ME)} />
+            {shown.length > 0 && (
+              <section className={styles.group} aria-labelledby={`${ids}-projects`}>
+                <ProjectHeader id={`${ids}-projects`} count={shown.length} />
+                <ul className={styles.list} aria-label="Projects">
+                  {shown.map((p) => (
+                    <ProjectRow
+                      key={p.id}
+                      project={p}
+                      starIndex={starIndices.get(p.id) ?? 0}
+                      stats={stats.get(p.id) ?? NO_STATS}
+                      series={series.get(p.id) ?? NO_DAYS}
+                      rows={memories.data ?? []}
+                      onOpen={() => setPageId(p.id)}
+                    />
+                  ))}
+                </ul>
               </section>
             )}
-
-            {!projects.isSuccess ? null : active.length === 0 ? (
-              !creating && (
-                <p className={styles.empty}>No projects yet. Claude can start one, or you can.</p>
-              )
-            ) : (
-              <section className={styles.group} aria-labelledby={`${ids}-projects`}>
-                <h2 className={styles.caption} id={`${ids}-projects`}>
-                  Projects
-                  <span className={styles.count}>{shown.length}</span>
-                </h2>
-                {shown.length === 0 ? (
-                  <p className={styles.empty}>No project matches</p>
-                ) : (
-                  <ul className={styles.grid} aria-label="Projects">
-                    {shown.map((p) => (
-                      <ProjectCard
-                        key={p.id}
-                        id={p.id}
-                        ramp={p.color}
-                        data={{
-                          name: p.name,
-                          ...(p.description.trim() !== "" ? { description: p.description } : {}),
-                          ...(stats.get(p.id) ?? NO_STATS),
-                          memories: p.memoryCount,
-                          series: series.get(p.id) ?? NO_DAYS,
-                        }}
-                        onOpen={() => setPageId(p.id)}
-                      />
-                    ))}
-                  </ul>
-                )}
+            {!creating && shown.length === 0 && (!needle || !showSun) && (
+              <p className={styles.empty}>
+                {needle
+                  ? "No project matches"
+                  : "No projects yet. Choose New project to start one."}
+              </p>
+            )}
+            {showSun && (
+              <section aria-label="You">
+                <PersonalRow stats={about} onOpen={() => setPageId(ABOUT_ME)} />
               </section>
             )}
           </>
@@ -343,7 +337,13 @@ function NewProject({
   const [description, setDescription] = useState("");
   // Shown as the default; only sent if the person picks one, so Kepler's own choice stands otherwise.
   const [picked, setPicked] = useState<ProjectRamp | null>(null);
-  const ramp = picked ?? firstUnusedRamp(projects);
+  // Once all colours are taken, match the host's cycle, which counts archived projects too.
+  const ramp =
+    picked ??
+    firstUnusedRamp(projects) ??
+    RAMP_NAMES[projects.length % RAMP_NAMES.length] ??
+    "slate-blue";
+  const starIndex = projectStarIndex(projects.filter((p) => !p.archived).length);
 
   const submit = () => {
     if (name.trim() === "" || create.isPending) return;
@@ -378,18 +378,12 @@ function NewProject({
         }
       }}
     >
-      <div className={styles.formHead}>
-        <span className={styles.formPlanet}>
-          {ramp ? (
-            <PlanetSwatch ramp={ramp} size={56} />
-          ) : (
-            <span className={styles.formPlanetEmpty} />
-          )}
-        </span>
-        <div className={styles.formWords}>
-          <label htmlFor={nameId} className={styles.srOnly}>
-            Name
-          </label>
+      <div className={styles.preview}>
+        <ProjectSystem index={starIndex} ramp={ramp} />
+      </div>
+      <div className={styles.formWords}>
+        <div className={styles.nameGroup}>
+          <label htmlFor={nameId}>Name</label>
           <input
             id={nameId}
             className={styles.nameField}
@@ -400,28 +394,33 @@ function NewProject({
             autoFocus
             onChange={(event) => setName(event.target.value)}
           />
-          <label htmlFor={descriptionId} className={styles.srOnly}>
-            Description
+        </div>
+        <div className={styles.descriptionGroup}>
+          <label htmlFor={descriptionId}>
+            Description <span aria-hidden="true">Optional</span>
           </label>
           <textarea
             id={descriptionId}
             className={styles.descriptionField}
-            placeholder="What it's about, in a line or two"
+            placeholder="What’s this project about?"
             rows={2}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
         </div>
-      </div>
-      <div className={styles.formFoot}>
-        <RampPicker value={ramp} onChange={setPicked} label="Ramp" />
-        <div className={styles.formActions}>
-          <button type="button" className={controls.button} onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="submit" className={controls.primary} disabled={name.trim() === ""}>
-            Create project
-          </button>
+        <div className={styles.formFoot}>
+          <div className={styles.colourGroup}>
+            <span>Orbit colour</span>
+            <RampPicker value={ramp} onChange={setPicked} label="Ramp" />
+          </div>
+          <div className={styles.formActions}>
+            <button type="button" className={controls.button} onClick={onCancel}>
+              Cancel
+            </button>
+            <button type="submit" className={controls.primary} disabled={name.trim() === ""}>
+              Create project
+            </button>
+          </div>
         </div>
       </div>
       {create.isError && (

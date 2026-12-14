@@ -48,6 +48,7 @@ interface Drag {
   aim?: Aim;
 }
 interface Props {
+  panelWidth: number;
   scene: Galaxy;
   stars: Star[];
   focus: string | null;
@@ -66,6 +67,7 @@ interface Props {
   compare: (pair: [string, string] | null) => void;
 }
 export function Atlas({
+  panelWidth,
   scene,
   stars,
   focus,
@@ -108,7 +110,8 @@ export function Atlas({
   const [inspection, inspect] = useState<string | null>(null);
 
   const [readerWidth, measure] = useState(420);
-  const reader = memory ? readerWidth : 0;
+  // The camera reserves the actual width of whichever right pane is visible.
+  const reader = memory ? readerWidth : focus ? panelWidth : 0;
   useLayoutEffect(() => {
     if (!memory) return;
     const panel = document.querySelector<HTMLElement>("[data-reading-panel]");

@@ -1,5 +1,5 @@
 // How the panel names people, kinds and dates. Sentence case, no all-caps, no "A · B" strings.
-import type { Memory, MemoryVersion } from "@kepler/backend/protocol";
+import type { LinkView, Memory, MemoryVersion } from "@kepler/backend/protocol";
 import { AGENT_INFO, CONFIG_AGENTS, type ConfigAgent } from "../data/agents";
 
 type Caller = MemoryVersion["changedBy"];
@@ -53,3 +53,17 @@ export const formatDay = (iso: string) => day.format(new Date(iso));
 export const formatMoment = (iso: string) => moment.format(new Date(iso));
 
 export const quoted = (title: string) => `“${title}”`;
+
+/** A link named from this memory's side. */
+export function linkLabel(link: LinkView): string {
+  switch (link.kind) {
+    case "related":
+      return "Related";
+    case "supersedes":
+      return link.direction === "out" ? "Replaces" : "Replaced by";
+    case "derived_from":
+      return link.direction === "out" ? "Derived from" : "Source of";
+    case "conflicts_with":
+      return "Conflicts with";
+  }
+}

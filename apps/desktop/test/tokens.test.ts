@@ -68,6 +68,15 @@ describe("tokens.css", () => {
     for (const name of THEMED_TOKENS) expect(base[name], name).toBeTruthy();
   });
 
+  it("keeps tighter corners on fixed panels and controls than on floating windows", () => {
+    expect(
+      ["window", "island", "well", "card", "button", "row", "small", "bar"].map(
+        (role) => base[`radius-${role}`],
+      ),
+    ).toEqual(["6px", "6px", "4px", "4px", "3px", "2px", "2px", "1px"]);
+    expect(base["recess-focus"]).toBe(base["ring-field"]);
+  });
+
   it("has a dark, mid and light value for each of the ten ramps", () => {
     expect(RAMP_NAMES).toEqual(PROJECT_RAMPS);
     for (const ramp of PROJECT_RAMPS) {
@@ -88,8 +97,8 @@ describe("tokens.css", () => {
       "text-secondary": "#C6C7CB",
       tertiary: "#A4A6AC",
       muted: "#7D7F85",
-      hairline: "#2D2F35",
-      divider: "#1F2125",
+      hairline: "#35373D",
+      divider: "#282A30",
       focus: "#F4F4F2",
       accent: "#99ADF7",
       "accent-strong": "#BBCBFF",

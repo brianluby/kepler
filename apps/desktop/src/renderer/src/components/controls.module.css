@@ -95,7 +95,7 @@
   composes: button;
   background: var(--primary);
   color: var(--on-primary);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .primary:hover {

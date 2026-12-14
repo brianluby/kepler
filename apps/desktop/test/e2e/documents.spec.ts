@@ -84,6 +84,7 @@ test("documents: adopted from disk, read, edited with history, changed outside, 
     .getByRole("list", { name: "Projects" })
     .getByRole("button", { name: "Kepler", exact: true })
     .click();
+  await page.getByRole("button", { name: "Open project" }).click();
   await expect(page.getByRole("heading", { name: "Documents", level: 3 })).toBeVisible();
   await shot("1-project-page");
   await page.getByRole("button", { name: "Launch plan" }).click();

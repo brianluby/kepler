@@ -1,5 +1,5 @@
 /* The rail: a column flush to the window's left edge, under the title bar, split from the space
-   by a 1px line. Square where it meets the window (0px); its items are 6px tiles. */
+   by a 1px line. Square where it meets the window (0px); its items use the control radius. */
 .rail {
   position: relative;
   z-index: var(--layer-dock); /* its tooltips go over a sheet and the reading panel */

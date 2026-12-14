@@ -89,9 +89,16 @@ test("galaxy rotation, project focus, topic edits, reader, search and live archi
     await expect(list.getByRole("heading", { name, exact: true })).toBeVisible();
   };
   await open("Kepler");
+  const edge = list.getByRole("separator", { name: "Resize the topics panel" });
+  const initial = Number(await edge.getAttribute("aria-valuenow"));
+  await edge.press("ArrowRight");
+  await expect(list).toHaveCSS("width", `${initial - 16}px`);
+  await edge.press("Enter");
+  await expect(list).toHaveCSS("width", `${initial}px`);
   await entry("All memories").click();
   await expect(list.getByRole("heading", { name: /Decisions/ })).toBeVisible();
   await entry("Topics").click();
+  await list.getByRole("button", { name: /^Sessions/, expanded: false }).click();
   await expect(entry("Settings sheet layout")).toBeVisible();
   await entry("Renderer 2").click();
   await expect(entry("Quality tiers")).toBeVisible();
@@ -132,6 +139,7 @@ test("galaxy rotation, project focus, topic edits, reader, search and live archi
   await page.keyboard.press("Escape");
   await expect(entry("Quality tiers")).toBeVisible();
   await page.keyboard.press("Escape");
+  await list.getByRole("button", { name: /^Sessions/, expanded: false }).click();
   await expect(entry("Settings sheet layout")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(list).toHaveCount(0);
@@ -140,6 +148,12 @@ test("galaxy rotation, project focus, topic edits, reader, search and live archi
   // The reader follows a cross-project search result. Escape returns
   // to the new project's topics.
   await open("Hanoi trip");
+  await expect(list.locator('header svg[data-star="ivory"]')).toBeVisible();
+  const links = list.getByRole("button", { name: /^Linked memories/ });
+  await expect(links).toHaveAttribute("aria-expanded", "false");
+  await links.click();
+  await expect(list.getByRole("button", { name: /↔/ }).first()).toBeVisible();
+  await links.click();
   await page.keyboard.press("Control+K");
   const palette = page.getByRole("dialog", { name: "Search everything" });
   await palette.getByRole("combobox").fill("Raised bed size");

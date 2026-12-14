@@ -130,7 +130,7 @@
   display: block;
   min-height: 28px;
   padding: 4px 13px;
-  border-radius: calc(var(--radius-card) - 4px);
+  border-radius: var(--radius-small);
   color: var(--text-secondary);
   font-size: 13px;
   cursor: pointer;
@@ -522,159 +522,151 @@ input.check[aria-disabled="true"] {
   background: var(--success);
 }
 
-/* ---- Updates: a status card (UpdatesSection.tsx) ---- */
-/* The version large, what the updater is doing in words beside a glyph that says the same, one
-   button; a progress track while it downloads; a sunken strip of facts below. */
+/* ---- Updates ---- */
 .update {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 20px;
-  padding: 20px;
-  border-radius: var(--radius-well);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
+  container-type: inline-size;
+  border: 1px solid var(--hairline);
+  background: var(--well);
+  border-radius: var(--radius-card);
+  overflow: hidden;
 }
-
 .updateTop {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
   align-items: center;
+  min-height: 180px;
+  padding: 24px;
 }
-
-/* The status glyph stands bare beside the version: no tile round it. */
-.updateGlyph {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
+.orbitArt {
+  position: absolute;
+  right: 0;
+  width: min(42%, 256px);
+  pointer-events: none;
   color: var(--text-secondary);
 }
-
-.updateGlyph svg {
-  width: 20px;
-  height: 20px;
-}
-
-/* The glyph's tone repeats the words beside it; it never says anything they don't. */
-.update[data-status="up-to-date"] .updateGlyph {
-  color: var(--success);
-}
-
-.update[data-status="ready"] .updateGlyph,
-.update[data-status="available"] .updateGlyph {
-  color: var(--text);
-}
-
-.update[data-status="error"] .updateGlyph {
-  color: var(--failure-text);
-}
-
 .updateWords {
+  width: 60%;
   display: flex;
-  flex: 1 1 220px;
   flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  align-items: flex-start;
+  gap: 10px;
 }
-
+.updateWords a {
+  text-decoration: none;
+}
 .updateVersion {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
+  gap: 6px 12px;
+  align-items: center;
   margin: 0;
-}
-
-.updateName {
-  color: var(--text-secondary);
-  font: 600 15px / 1.2 var(--font-sans);
-}
-
-.updateNumber {
-  min-width: 0;
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-stretch: var(--mono-stretch);
-  font-size: 26px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
+  font: 600 25px / 1.2 var(--font-sans);
   letter-spacing: -0.02em;
+  color: var(--text);
+}
+.updateNumber {
+  padding-left: 12px;
+  border-left: 1px solid var(--line-strong);
+  color: var(--text-secondary);
+  font: 500 13px / 1.35 var(--font-mono);
+  letter-spacing: normal;
   overflow-wrap: anywhere;
 }
-
+.update[data-status="unavailable"] .updateNumber {
+  font-family: var(--font-sans);
+}
 .updateStatus {
-  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
   color: var(--text-secondary);
-  font-size: 13.5px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-
-.updateAction {
-  flex: none;
-  margin-left: auto;
+.updateGlyph {
+  display: flex;
+  margin-top: 2px;
+  color: var(--tertiary);
 }
-
-/* The download's progress: a sunken track, filled in the text's own grey (not the accent). */
+.update[data-status="error"] .updateGlyph {
+  color: var(--failure-text);
+}
 .updateTrack {
   height: 6px;
-  overflow: hidden;
-  border-radius: var(--radius-bar);
-  background: var(--well);
-  box-shadow: var(--recess);
+  background: var(--hairline);
 }
-
 .updateFill {
   display: block;
   height: 100%;
-  border-radius: inherit;
-  background: var(--text-secondary);
+  background: var(--text);
   transition: width calc(var(--dur) * var(--motion)) var(--ease);
 }
-
+.updateDetails {
+  margin: 28px 0 24px;
+  container-type: inline-size;
+}
+.updateDetails h3 {
+  margin: 0 0 12px;
+  font: 600 15px / 1.35 var(--font-sans);
+  color: var(--text);
+}
 .updateFacts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px 20px;
   margin: 0;
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  border-block: 1px solid var(--hairline);
+  font: 400 13px / 1.5 var(--font-sans);
 }
-
 .updateFacts > div {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 1.55fr;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 15px 0;
 }
-
+.updateFacts > div + div {
+  border-top: 1px solid var(--divider);
+}
 .updateFacts dt {
-  color: var(--tertiary);
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-weight: 500;
 }
-
+.updateFacts svg {
+  color: var(--tertiary);
+}
 .updateFacts dd {
   margin: 0;
-  color: var(--text);
-  font-size: 13px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
-
-/* The usage count below the card: the gap the page's other groups keep between them. */
-.update ~ .rows {
-  margin-top: 16px;
+@container (max-width: 490px) {
+  .updateTop {
+    padding: 18px;
+  }
+  .updateWords {
+    width: 68%;
+  }
+  .orbitArt {
+    right: -3%;
+  }
+  .updateFacts > div {
+    grid-template-columns: 1fr;
+    padding: 12px 0;
+  }
+  .updateFacts dd {
+    padding-left: 26px;
+  }
 }
-
-.updateNotes {
-  margin: -4px 0 0;
-  font-size: 13px;
+@container (max-width: 365px) {
+  .orbitArt {
+    display: none;
+  }
+  .updateWords {
+    width: 100%;
+  }
 }
 
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one

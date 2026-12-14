@@ -596,11 +596,15 @@ async function captureSheets(win: BrowserWindow, dir: string): Promise<void> {
 
   await dock("Projects");
   await sleep(400);
-  // The first tile after New project and About me, if there is a project.
+  // Expand the first project, then enter its page.
   const project = await js<boolean>(
-    `(() => { const b = document.querySelector('ul[aria-label="Projects"] > li:nth-child(3) button'); if (b) b.click(); return !!b; })()`,
+    `(() => { const b = document.querySelector('ul[aria-label="Projects"] > li:first-child button[aria-expanded]'); if (b) b.click(); return !!b; })()`,
   );
   if (project) {
+    await sleep(200);
+    await js(
+      `document.querySelector('ul[aria-label="Projects"] > li:first-child [aria-hidden="false"] button')?.click()`,
+    );
     await sleep(600);
     await shootBoth(win, dir, "project-page");
   } else console.log("[check] sheets: no project to open");

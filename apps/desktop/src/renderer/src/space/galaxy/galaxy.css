@@ -96,7 +96,7 @@
   font-weight: 500;
   line-height: 18px;
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-row);
 }
 .knowledge .point:hover .title,
 .knowledge .point:focus-visible .title {
@@ -134,7 +134,7 @@
   font: 10px var(--font-mono);
   background: var(--raised);
   border: 1px solid var(--hairline);
-  border-radius: 4px;
+  border-radius: var(--radius-row);
   padding: 1px 4px;
   margin-right: 3px;
 }
@@ -144,7 +144,7 @@
   padding: 8px 11px;
   background: var(--popover);
   border: 1px solid var(--hairline);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   z-index: 3;
   font-size: 13px;
   pointer-events: none;
@@ -163,7 +163,7 @@
   letter-spacing: -0.02em;
 }
 .knowledge .back {
-  border-radius: 4px;
+  border-radius: var(--radius-row);
   padding: 6px 9px;
 }
 .knowledge .back:hover,
@@ -175,7 +175,8 @@
   top: 0;
   bottom: 0;
   right: 0;
-  width: min(400px, 46%);
+  /* SpaceCanvas shares the fitted width with the camera. */
+  container-type: inline-size;
   background: var(--panel);
   border-left: 1px solid var(--hairline);
   display: flex;
@@ -196,8 +197,14 @@
   padding: 15px 19px;
 }
 .knowledge .branchPanel header {
-  border-bottom: 1px solid var(--hairline);
+  --system-size: 70px;
+  gap: 12px;
+  padding: 14px 14px 10px;
 }
+.knowledge .branchPanel h2 {
+  flex: 1;
+}
+
 .knowledge .branchPanel h2 {
   margin: 0;
   font: 600 19px var(--font-sans);
@@ -210,19 +217,23 @@
   padding-block: 10px;
 }
 .knowledge .branchPanel .branchBody {
-  padding: 8px 15px 18px;
+  padding: 8px 14px 18px;
+  overscroll-behavior: contain;
   overflow: auto;
   flex: 1;
 }
 .knowledge .branchPanel :where(.branchBody, .switcher, header, footer) button {
-  border-radius: 4px;
+  border-radius: var(--radius-row);
   padding: 5px 7px;
   font-size: 13px;
   color: var(--text-secondary);
 }
 .knowledge .branchPanel .cross {
-  font-size: 21px;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
 .knowledge .branchPanel .line {
   padding: 8px 0 8px 5px;
@@ -238,7 +249,7 @@
 }
 .knowledge .branchPanel .row {
   width: 100%;
-  padding: 9px 10px;
+  padding: 4px 8px;
   justify-content: space-between;
   border: 1px solid transparent;
   text-align: left;
@@ -280,7 +291,7 @@
 .knowledge .branchPanel form {
   background: var(--sheet);
   padding: 12px 12px 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   margin-block: 6px;
 }
 .knowledge .branchPanel label,
@@ -298,7 +309,7 @@
   background: var(--void);
   border: 1px solid var(--line-strong);
   color: var(--text);
-  border-radius: 4px;
+  border-radius: var(--radius-row);
   font: inherit;
 }
 .knowledge .branchPanel .save {
@@ -358,32 +369,83 @@
 .knowledge .tip span {
   display: block;
 }
-.knowledge .links {
+/* Additional material stays behind compact, counted disclosure rows. */
+.knowledge .branchPanel .collection {
   border-top: 1px solid var(--hairline);
-  margin-top: 16px;
-  padding: 12px 4px;
 }
-.knowledge .links .line {
-  padding: 0 3px;
+.knowledge .branchPanel .collectionTitle,
+.knowledge .branchPanel .addTopic,
+.knowledge .branchPanel .return {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 16px;
+  min-height: 42px;
 }
-.knowledge .links button {
-  display: block;
-  text-align: left;
+.knowledge .branchPanel .collectionTitle {
   width: 100%;
-  margin-bottom: 5px;
-  padding: 6px 4px;
-  line-height: 1.38;
-  color: var(--text);
+  min-height: 46px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--body);
 }
-.knowledge .links small {
+.knowledge .branchPanel .quantity {
+  margin-left: auto;
+  font: 12px var(--font-mono);
+  color: var(--tertiary);
+}
+.knowledge .collectionTitle svg {
+  color: var(--tertiary);
+}
+.knowledge .collectionTitle[aria-expanded="true"] svg:last-child {
+  transform: rotate(90deg);
+}
+.knowledge .branchPanel .children {
+  padding: 0 4px 10px 32px;
+}
+.knowledge .branchPanel .children button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  min-height: 34px;
+  width: 100%;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.knowledge .branchPanel .connection strong {
   display: block;
-  color: var(--text-secondary);
-  font: 12px var(--font-sans);
-  margin-top: 3px;
+  color: var(--text);
+  font-weight: 500;
+  font-size: 13px;
+  padding: 8px 6px 4px;
+  overflow-wrap: anywhere;
 }
-.knowledge .links button[aria-pressed="true"] {
+.knowledge .branchPanel .connection button {
+  position: relative;
+  padding-left: 14px;
+  border-left: 1px solid var(--line-strong);
+  margin-left: 6px;
+}
+.knowledge .connection button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 9px;
+  border-top: 1px solid var(--line-strong);
+}
+.knowledge .connection button svg {
+  width: 20px;
+  height: 20px;
+}
+.knowledge .connection button[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1px var(--selected-ring);
   background: var(--selected);
+}
+.knowledge .branchPanel .addTopic {
+  width: 100%;
+  margin: 0 0 10px;
+  gap: 19px;
 }
 .knowledge .branchPanel {
   z-index: 8;
@@ -487,27 +549,18 @@
     display: none;
   }
 }
-.knowledge .identity {
-  flex: 1;
-  min-width: 0;
-  margin-left: 6px;
-}
-.knowledge .identity span {
-  color: var(--tertiary);
-  font-size: 12px;
-}
-.knowledge .branchPanel header {
-  padding: 22px 18px 16px;
-  border-bottom: none;
-}
 .knowledge .switcher {
   display: flex;
-  gap: 18px;
+  gap: 20px;
   border-bottom: 1px solid var(--hairline);
-  padding: 0 20px;
+  padding: 0 22px;
+  flex-wrap: wrap;
 }
 .knowledge .branchPanel .switcher button {
-  font: 500 14px var(--font-sans);
+  font: 500 13px var(--font-sans);
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 9px 2px 11px;
   color: var(--tertiary);
   border-bottom: 2px solid transparent;
@@ -526,15 +579,57 @@
   font-weight: 500;
   color: var(--body);
 }
-.knowledge .branchPanel .row::after {
-  content: "›";
+.knowledge .branchPanel .row > svg:last-child {
   color: var(--tertiary);
-  font-size: 18px;
 }
 .knowledge .branchPanel .row[data-belt] {
-  margin-top: 8px;
+  margin-top: 6px;
   border-top: 1px solid var(--divider);
   border-radius: 0;
+}
+@container (max-width: 320px) {
+  .knowledge .branchPanel header {
+    --system-size: 52px;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .knowledge .branchPanel .switcher {
+    padding-inline: 12px;
+    gap: 12px;
+  }
+  .knowledge .branchPanel .switcher svg {
+    display: none;
+  }
+  .knowledge .branchPanel .branchBody {
+    padding-inline: 6px;
+  }
+  .knowledge .branchPanel .row {
+    gap: 6px;
+  }
+  .knowledge .branchPanel .line {
+    flex-wrap: wrap;
+  }
+}
+@container (max-width: 235px) {
+  .knowledge .branchPanel .switcher {
+    gap: 4px;
+  }
+  .knowledge .branchPanel .switcher .quantity {
+    display: none;
+  }
+  .knowledge .branchPanel header {
+    --system-size: 38px;
+  }
+  .knowledge .branchPanel h2 {
+    font-size: 15px;
+  }
+  .knowledge .branchPanel .collectionTitle {
+    gap: 5px;
+    padding-inline: 4px;
+  }
+  .knowledge .branchPanel .children {
+    padding-left: 4px;
+  }
 }
 .knowledge .branchPanel .entry {
   min-height: 40px;
@@ -545,11 +640,6 @@
 }
 .knowledge .branchPanel .return {
   margin-top: 6px;
-}
-.knowledge .links h3 {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 6px 4px;
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .knowledge .branchPanel .branchBody button {
@@ -563,7 +653,7 @@
 }
 @media (forced-colors: active) {
   .knowledge .branchPanel .row[aria-pressed="true"],
-  .knowledge .links button[aria-pressed="true"] {
+  .knowledge .connection button[aria-pressed="true"] {
     outline: 1px solid Highlight;
     outline-offset: -2px;
   }

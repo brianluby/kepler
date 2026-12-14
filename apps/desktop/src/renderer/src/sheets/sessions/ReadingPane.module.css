@@ -179,7 +179,7 @@
   box-shadow:
     var(--rim-top),
     0 0 0 var(--line-width) var(--edge-1),
-    0 2px 6px var(--shade);
+    var(--lift-1);
   transform: translateX(var(--x, 0));
   transition:
     transform calc(var(--dur) * var(--motion)) var(--ease),

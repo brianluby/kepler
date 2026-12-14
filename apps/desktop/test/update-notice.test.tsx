@@ -188,6 +188,30 @@ describe("Settings → Updates", () => {
     expect(screen.getByText("Couldn't update. GitHub couldn't be reached.")).toBeTruthy();
   });
 
+  it("labels the browser preview and offers the releases page without pretending to check", async () => {
+    bridge.get.mockResolvedValueOnce({
+      ...snap({ status: "unavailable" }),
+      current: "dev (browser)",
+    });
+    await renderUpdates();
+    expect(await screen.findByText("Browser preview")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "View releases" }).getAttribute("href")).toBe(
+      "https://github.com/ngotrunghieu7579-netizen/kepler/releases",
+    );
+    expect(screen.queryByRole("button", { name: "Check for updates" })).toBeNull();
+    expect(screen.queryByText("Release channel")).toBeNull();
+  });
+
+  it("shows the offered release and disk image instructions in notify mode", async () => {
+    bridge.get.mockResolvedValueOnce(snap({ status: "available", version: "0.2.0" }));
+    await renderUpdates();
+    expect(await screen.findByText("From the disk image")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "What's new in 0.2.0" }).getAttribute("href")).toMatch(
+      /releases\/tag\/v0\.2\.0$/,
+    );
+    expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+  });
+
   it("in a development build: says it doesn't check, with no button", async () => {
     bridge.get.mockResolvedValueOnce(snap({ status: "unavailable" }));
     await renderUpdates();

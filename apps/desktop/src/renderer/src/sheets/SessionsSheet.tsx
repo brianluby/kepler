@@ -1,7 +1,8 @@
 // biome-ignore-all lint/a11y/useFocusableInteractive: the tree holds the focus and names the active row (aria-activedescendant)
 // biome-ignore-all lint/a11y/useKeyWithClickEvents: the tree takes the keys (arrows, Enter) for its active row
-import type { ConnectClient, ProjectRamp, SessionRowView } from "@kepler/backend/protocol";
+import type { ConnectClient, ProjectSummary, SessionRowView } from "@kepler/backend/protocol";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -14,15 +15,19 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ChevronIcon } from "../components/icons";
+import { ResizeHandle } from "../components/ResizeHandle";
+import { useElementWidth, useStoredSize } from "../components/sizes";
 import { CONNECT_CLIENTS } from "../data/agents";
 import { clientStatus, getConnectStore } from "../data/connect";
 import { useProjects, useSessions } from "../data/queries";
+import { projectStarIndex } from "../space/galaxy/stellar";
 import { useAppState } from "../state/app-state";
 import { SessionPage } from "./SessionPage";
 import styles from "./SessionsSheet.module.css";
 import { SheetFrame } from "./SheetFrame";
 import { AgentGlyph } from "./sessions/AgentGlyph";
 import { EscStep } from "./sessions/EscStep";
+import { sessionLayout } from "./sessions/layout";
 import { buildList, groupIndexOf, heightOf, type Item, type Row } from "./sessions/list-model";
 import { ProjectRail, type RailEntry } from "./sessions/ProjectRail";
 import { BlankPane, FoldPane, type PaneTab, ReadingPane } from "./sessions/ReadingPane";
@@ -32,8 +37,6 @@ import { useVirtualList } from "./virtual";
 
 /** The "About me" value of the project filter (a project id is never this). */
 const ABOUT_ME = "__about_me__";
-
-type Project = { id: string; name: string; color: ProjectRamp; archived: boolean };
 
 /** What the sheet keeps while a session's page is open, so coming back finds it as it was. */
 interface View {
@@ -117,6 +120,10 @@ function Browser({
   const { client, project, query, archived, picked, tab, openAll, closedGroups, openFolds } = view;
   const [, dispatch] = useAppState();
   const treeId = useId();
+  const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  const [railPref, setRail, resetRail] = useStoredSize("sessions.projects");
+  const [listPref, setList, resetList] = useStoredSize("sessions.list");
+  const layout = sessionLayout(useElementWidth(grid) ?? 1200, railPref, listPref);
   const sessions = useSessions(archived ? { include_archived: true } : {});
   const projects = useProjects(true);
   // Read only: the status chip starts the store and keeps it current.
@@ -127,10 +134,7 @@ function Browser({
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   const now = useMemo(() => new Date(), [sessions.data]);
 
-  const byId = useMemo(
-    () => new Map(((projects.data ?? []) as Project[]).map((p) => [p.id, p])),
-    [projects.data],
-  );
+  const byId = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p])), [projects.data]);
 
   // ---- The filters, each count leaving its own filter out ----
   const q = query.trim().toLocaleLowerCase();
@@ -185,9 +189,13 @@ function Browser({
       if (s.projectId)
         lastOf.set(s.projectId, Math.max(lastOf.get(s.projectId) ?? 0, Date.parse(s.startedAt)));
     }
-    const listed = ((projects.data ?? []) as Project[])
-      .filter((p) => !p.archived || lastOf.has(p.id))
-      .sort((a, b) => (lastOf.get(b.id) ?? 0) - (lastOf.get(a.id) ?? 0));
+    // Assign active stars in Space order before sorting the rail by session activity.
+    // Archived projects have no current orbit, so use their original list position.
+    let active = 0;
+    const listed = (projects.data ?? [])
+      .map((p, i) => ({ p, index: projectStarIndex(p.archived ? i : active++) }))
+      .filter(({ p }) => !p.archived || lastOf.has(p.id))
+      .sort((a, b) => (lastOf.get(b.p.id) ?? 0) - (lastOf.get(a.p.id) ?? 0));
     // About me comes first, as in the List and the Projects sheet.
     return [
       entry("", "All projects", "all", forProjects),
@@ -198,11 +206,11 @@ function Browser({
         forProjects.filter((s) => s.projectId === null),
         "Projects",
       ),
-      ...listed.map((p) =>
+      ...listed.map(({ p, index }) =>
         entry(
           p.id,
           p.name,
-          p.color,
+          { index, ramp: p.color, memories: p.memoryCount },
           forProjects.filter((s) => s.projectId === p.id),
         ),
       ),
@@ -444,13 +452,37 @@ function Browser({
           <p>{empty.text}</p>
         </div>
       ) : (
-        <div className={styles.body}>
+        <div
+          ref={setGrid}
+          className={styles.body}
+          style={
+            {
+              "--rail-size": `${layout.rail.width}px`,
+              "--list-size": `${layout.list.width}px`,
+            } as CSSProperties
+          }
+        >
           <ProjectRail
             entries={rail}
             value={project}
             onChange={(v) => update({ project: v })}
             now={now}
           />
+          {layout.rail.resizable && (
+            <ResizeHandle
+              edge="left"
+              label="Resize session projects"
+              className={styles.railEdge}
+              x={{
+                measure: () => layout.rail.width,
+                min: layout.rail.min,
+                max: () => layout.rail.max,
+                grow: 1,
+                onChange: setRail,
+              }}
+              onReset={resetRail}
+            />
+          )}
           <div
             ref={list}
             className={styles.list}
@@ -510,6 +542,21 @@ function Browser({
             )}
           </div>
 
+          {layout.list.resizable && (
+            <ResizeHandle
+              edge="left"
+              label="Resize the session list"
+              className={styles.listEdge}
+              x={{
+                measure: () => layout.list.width,
+                min: layout.list.min,
+                max: () => layout.list.max,
+                grow: 1,
+                onChange: setList,
+              }}
+              onReset={resetList}
+            />
+          )}
           <div className={styles.paneSlot} data-reading-pane="">
             {noMatch || !paneRow ? (
               <BlankPane text="Nothing to read here." />
@@ -562,7 +609,7 @@ function Line({
   selected: boolean;
   now: Date;
   showProject: boolean;
-  projectOf(s: SessionRowView): Project | null | undefined;
+  projectOf(s: SessionRowView): ProjectSummary | null | undefined;
   query: string;
   onClick(): void;
   onOpen(): void;

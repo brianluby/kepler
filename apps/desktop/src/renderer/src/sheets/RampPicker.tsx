@@ -2,7 +2,7 @@ import type { ProjectRamp } from "@kepler/backend/protocol";
 import { useId } from "react";
 import controls from "../components/controls.module.css";
 import { RAMP_NAMES } from "../theme/tokens";
-import { PlanetSwatch } from "./PlanetSwatch";
+import { OrbitPaint } from "./projects/ProjectSystem";
 import styles from "./RampPicker.module.css";
 
 /** How each ramp is said aloud and shown: the stored name, in words. */
@@ -45,7 +45,12 @@ export function RampPicker({
             checked={value === ramp}
             onChange={() => onChange(ramp)}
           />
-          <PlanetSwatch ramp={ramp} size={26} />
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <defs>
+              <OrbitPaint id={`${name}-${ramp}`} ramp={ramp} />
+            </defs>
+            <circle cx="12" cy="12" r="11.75" fill={`url(#${name}-${ramp})`} />
+          </svg>
           <span className={controls.hidden}>{RAMP_LABEL[ramp]}</span>
         </label>
       ))}

@@ -15,6 +15,7 @@ import {
 } from "../src/renderer/src/components/sizes";
 import { panelWidth, SHEET_MIN } from "../src/renderer/src/panel/ReadingPanel";
 import { listLayout } from "../src/renderer/src/sheets/MemoryBrowser";
+import { sessionLayout } from "../src/renderer/src/sheets/sessions/layout";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -100,6 +101,32 @@ describe("stored sizes", () => {
     expect(two).toEqual({ columns: "two", nav: 260 });
   });
 
+  it("keeps a reader at side-panel widths unless the user chose a wider rail", () => {
+    expect(listLayout(831, null, null, false)).toEqual({ columns: "three", nav: 231, list: 300 });
+    expect(listLayout(831, null, 268, false)).toEqual({ columns: "three", nav: 231, list: 268 });
+    expect(listLayout(831, 260, null, false)).toEqual({ columns: "two", nav: 260 });
+  });
+
+  it("fits the Sessions panes without losing the reader or exposing hidden resize targets", () => {
+    for (const width of [640, 641, 820, 960, 961, 1200, 1900]) {
+      for (const stored of [null, 1, 5000]) {
+        const { rail, list } = sessionLayout(width, stored, stored);
+        expect(rail.resizable).toBe(width > 960);
+        expect(list.resizable).toBe(width > 640);
+        if (width <= 960) expect(rail.width).toBe(60);
+        if (width > 640) {
+          expect(width - 20 - rail.width - list.width).toBeGreaterThanOrEqual(300);
+          expect(list.width).toBeGreaterThanOrEqual(list.min);
+          expect(list.width).toBeLessThanOrEqual(list.max);
+        }
+      }
+    }
+    expect(sessionLayout(1430, 265, 455)).toMatchObject({
+      rail: { width: 265 },
+      list: { width: 455 },
+    });
+  });
+
   it("switches to another key's size, and resets", () => {
     writeSize("sheet.wide.width", 900);
     const { result, rerender } = renderHook(({ k }) => useStoredSize(k), {
@@ -152,6 +179,7 @@ describe("ResizeHandle drag state (UI-11)", () => {
     edge.releasePointerCapture = () => {};
     fireEvent.pointerDown(edge, { button: 0, pointerId: 1, clientX: 10 });
     expect(document.documentElement.dataset.resizing).toBe("ew");
+    expect(edge.hasAttribute("data-dragging")).toBe(true);
   };
 
   it("is cleared when the handle unmounts mid-drag", () => {
@@ -164,7 +192,8 @@ describe("ResizeHandle drag state (UI-11)", () => {
   it("is cleared by Esc, by the window losing focus, and by a pointer cancel", () => {
     render(<ResizeHandle edge="left" x={axis} onReset={() => {}} label="e" />);
     start();
-    fireEvent.keyDown(window, { key: "Escape" });
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(false);
+    expect(screen.getByRole("separator").hasAttribute("data-dragging")).toBe(false);
     expect(document.documentElement.dataset.resizing).toBeUndefined();
     start();
     fireEvent.blur(window);
@@ -211,7 +240,8 @@ describe("PaneSplitter measures the column a pane fills", () => {
     fireEvent.pointerDown(edge, { button: 0, clientX: 100, clientY: 0, pointerId: 1 });
     fireEvent.pointerMove(edge, { clientX: 101, clientY: 0, pointerId: 1 });
     expect(screen.getByRole("status").textContent).toBe("257");
-    expect(edge.getAttribute("aria-valuenow")).toBe("256");
+    // The DOM still measures 256 in this render. Announce the width being applied.
+    expect(edge.getAttribute("aria-valuenow")).toBe("257");
   });
 
   it("adds nothing for a pane without margins", () => {

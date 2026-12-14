@@ -136,11 +136,38 @@ describe("the memory browser (List sheet)", () => {
     expect(option(/Always in the briefing\s*1/).getAttribute("aria-selected")).toBe("true");
     expect(option(/All memories\s*3/)).toBeTruthy();
     expect(option(/About me\s*1/)).toBeTruthy();
+    expect(option(/About me\s*1/).querySelector('svg[data-star="cloud"]')).toBeTruthy();
+    expect(option(/Thesis\s*1/).querySelector('svg[data-star="blue"]')).toBeTruthy();
     expect(option(/Decision\s*1/)).toBeTruthy();
     expect(await within(places).findByRole("option", { name: /Archived\s*1/ })).toBeTruthy();
     // The first memory of the place is chosen and read on the right (the fake host titles it by id).
     const memory = screen.getByRole("article", { name: "Memory" });
     expect(await within(memory).findByRole("heading", { name: "Memory a" })).toBeTruthy();
+  });
+
+  it("shows linked memory titles with their project and opens them in the reading panel", async () => {
+    serve(ROWS);
+    const base = host.handlers.getMemory;
+    host.handlers.getMemory = (p) => ({
+      ...(base?.(p) as object),
+      links: [
+        { type: "memory", id: "c", kind: "related", direction: "out", title: "Phở at Bát Đàn" },
+        {
+          type: "session",
+          id: "s",
+          kind: "derived_from",
+          direction: "out",
+          title: "Trip planning",
+        },
+      ],
+    });
+    renderBrowser();
+    const reader = within(screen.getByRole("article", { name: "Memory" }));
+    const target = await reader.findByRole("button", { name: "Phở at Bát Đàn, Quán, Related" });
+    expect(target.querySelector('svg[data-star="ivory"]')).toBeTruthy();
+    expect(reader.getByRole("button", { name: "Trip planning, Derived from" })).toBeTruthy();
+    await userEvent.setup().click(target);
+    expect(shown().selectedMemoryId).toBe("c");
   });
 
   it("a project lists its memories; Edit opens the chosen one in the reading panel", async () => {
