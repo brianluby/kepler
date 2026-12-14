@@ -17,8 +17,15 @@ those headings into coloured tags. A tag with no section here makes no release.
   ask "which of my skills fits this?" (`skill_search`), list your skills, read one, and move one to
   another category when you ask. A skill you remove from every agent stays in the library, marked
   "no longer installed". Kepler only reads your skill folders and never changes them, and it checks
-  them again every 5 minutes and when they change (a skill that is only a link into another agent's folder follows too, and a removal is confirmed within about 12 seconds). This is the back end only: the app's own Skills
-  section comes later.
+  them again every 5 minutes and when they change (a skill that is only a link into another agent's folder follows too, and a removal is confirmed within about 12 seconds).
+- **A Skills sheet to browse that library.** Skills sits on the rail under Projects with how many
+  are installed. Pick a category, an agent or a plugin on the left, or search with /: close
+  matches come first and weaker ones wait behind a button. The chosen skill shows its text, every
+  agent and folder that has it (and whether that copy differs), and its history, with each
+  version compared line by line. Move a skill to another category or let Kepler sort it again,
+  open its folder, archive it (with Undo) and restore it, and delete a skill no agent has any more
+  for good. Rescan reads the agents' folders again. The places fold to icons when you drag them
+  narrow or press Ctrl+B, and both pane edges remember where you left them.
 
 ### Changed
 
