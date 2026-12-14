@@ -8,59 +8,21 @@
   color: var(--text-secondary);
 }
 
-/* The versions are rows in one lifted group; a quiet 1px line between rows. */
 .list {
-  margin: 12px 0 0;
-  padding: 4px 6px;
+  margin: 0;
+  padding: 0;
   list-style: none;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-1),
-    var(--lift-1);
 }
 
 .version {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 10px;
-  border-radius: var(--radius-row);
+  padding: 14px 0;
 }
 
 .version + .version {
-  box-shadow: 0 -1px 0 var(--divider);
-}
-
-/* Compare and Restore are quiet chips; an open Compare is the chosen one (controls' own). */
-.version button:not([aria-expanded="true"]) {
-  background: var(--tint-1);
-  color: var(--text);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
-}
-
-.version button:disabled {
-  background: transparent;
-  box-shadow: none;
-}
-
-.version button:not([aria-expanded="true"]):hover:not(:disabled) {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
-}
-
-.version button[aria-expanded="true"] {
-  background: var(--raised);
-  color: var(--text);
-  box-shadow:
-    var(--rim-top),
-    inset 0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
+  box-shadow: 0 -1px 0 var(--hairline);
 }
 
 .versionHead {
@@ -77,12 +39,6 @@
 }
 
 .current {
-  padding: 1px 8px;
-  border-radius: var(--radius-small);
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    inset 0 0 0 var(--line-width) var(--selected-ring);
   color: var(--text);
   font-size: 12px;
   font-weight: 500;
@@ -108,8 +64,7 @@
   margin-top: 6px;
   padding: 12px 14px;
   border-radius: var(--radius-button);
-  background: var(--well);
-  box-shadow: var(--recess);
+  background: var(--raised);
   user-select: text;
 }
 
@@ -148,20 +103,4 @@
 .removed {
   color: var(--text-secondary);
   text-decoration: line-through 1px var(--text-secondary);
-}
-
-/* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
-   are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
-@media (forced-colors: active) {
-  .list,
-  .compare,
-  .version button:not([aria-expanded="true"]):not(:focus-visible) {
-    outline: 1px solid ButtonText;
-  }
-
-  .current,
-  .version button[aria-expanded="true"]:not(:focus-visible) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
 }

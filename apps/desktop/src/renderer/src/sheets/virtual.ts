@@ -1,6 +1,6 @@
 // A fixed-row-height virtual list: the rows in view plus a little more are in the page, the
 // rest is empty space of the right height. Hand-written (no library to pin or audit).
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 
 /** What a scroller of zero height (not laid out yet, or a test) is taken to show. */
 const FALLBACK_VIEWPORT = 640;
@@ -97,102 +97,5 @@ export function useVirtualRows(
     totalHeight: count * rowHeight,
     reveal,
     pageSize: Math.max(1, Math.floor(view.viewport / rowHeight) - 1),
-  };
-}
-
-export interface VirtualList extends RowRange {
-  onScroll(): void;
-  totalHeight: number;
-  /** Where each row starts, from the top of the list. */
-  offsetOf(index: number): number;
-  reveal(index: number): void;
-  /** About how many rows fit, for Page Up and Page Down. */
-  pageSize: number;
-}
-
-/** The last index whose row starts at or above `y`. */
-function indexAt(offsets: readonly number[], y: number): number {
-  let lo = 0;
-  let hi = Math.max(0, offsets.length - 2);
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if ((offsets[mid] ?? 0) <= y) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo;
-}
-
-/**
- * Like useVirtualRows, for rows of a few fixed heights (`sizes[i]` is row i's): headings can be
- * shorter than rows. Only the first visible row is kept, so scrolling re-renders once per row.
- */
-export function useVirtualList(
-  scroller: HTMLElement | null,
-  sizes: readonly number[],
-  overscan = 6,
-): VirtualList {
-  const offsets = useMemo(() => {
-    const out = [0];
-    for (const s of sizes) out.push((out[out.length - 1] ?? 0) + s);
-    return out;
-  }, [sizes]);
-  const latest = useRef(offsets);
-  latest.current = offsets;
-  const [view, setView] = useState({ first: 0, viewport: FALLBACK_VIEWPORT });
-
-  const measure = useCallback(() => {
-    const el = scroller;
-    if (!el) return;
-    const next = {
-      first: indexAt(latest.current, Math.max(0, el.scrollTop)),
-      viewport: el.clientHeight || FALLBACK_VIEWPORT,
-    };
-    setView((old) => (old.first === next.first && old.viewport === next.viewport ? old : next));
-  }, [scroller]);
-
-  useLayoutEffect(() => {
-    measure();
-    const el = scroller;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [measure, scroller]);
-
-  // The rows changed (a group folded, a filter): the first visible row is found again.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: offsets is what changed
-  useLayoutEffect(() => measure(), [offsets, measure]);
-
-  const reveal = useCallback(
-    (index: number) => {
-      const el = scroller;
-      if (!el) return;
-      const o = latest.current;
-      const viewport = el.clientHeight || FALLBACK_VIEWPORT;
-      const top = o[index] ?? 0;
-      const bottom = o[index + 1] ?? top;
-      let scrollTop = el.scrollTop;
-      if (top < scrollTop) scrollTop = top;
-      else if (bottom > scrollTop + viewport) scrollTop = bottom - viewport;
-      if (scrollTop === el.scrollTop) return;
-      el.scrollTop = scrollTop;
-      setView({ first: indexAt(o, scrollTop), viewport });
-    },
-    [scroller],
-  );
-
-  const count = sizes.length;
-  const total = offsets[count] ?? 0;
-  const top = Math.min(offsets[view.first] ?? 0, Math.max(0, total - view.viewport));
-  const first = indexAt(offsets, top);
-  const last = indexAt(offsets, top + view.viewport);
-  return {
-    start: Math.max(0, Math.min(first - overscan, count)),
-    end: Math.max(0, Math.min(last + 1 + overscan, count)),
-    onScroll: measure,
-    totalHeight: total,
-    offsetOf: (index) => offsets[index] ?? 0,
-    reveal,
-    pageSize: Math.max(1, Math.floor(view.viewport / 60) - 1),
   };
 }

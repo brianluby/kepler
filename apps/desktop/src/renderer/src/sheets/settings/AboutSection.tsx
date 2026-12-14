@@ -46,11 +46,9 @@ const MARTIAN = "https://github.com/evilmartians/mono";
 const OFL = "https://openfontlicense.org/";
 const LUCIDE = "https://lucide.dev/";
 // The agents' marks (components/brand/README.md): Simple Icons' path data is CC0; GitHub Copilot's
-// comes from Primer Octicons and Antigravity's from LobeHub Icons, both MIT, whose licence texts
-// ship in licenses/.
+// comes from Primer Octicons, MIT, whose licence text ships in licenses/.
 const SIMPLE_ICONS = "https://simpleicons.org/";
 const OCTICONS = "https://primer.style/foundations/icons";
-const LOBEHUB = "https://github.com/lobehub/lobe-icons";
 const MIT = "https://opensource.org/license/mit";
 const ISC = "https://lucide.dev/license";
 
@@ -58,7 +56,7 @@ const ISC = "https://lucide.dev/license";
  * A link out. Links open in the browser: the window never navigates, and main sends https links
  * opened in a new window to the default browser.
  */
-export function ExternalLink({ href, children }: { href: string; children: string }) {
+function ExternalLink({ href, children }: { href: string; children: string }) {
   return (
     <a className={styles.link} href={href} target="_blank" rel="noreferrer">
       {children}
@@ -185,7 +183,7 @@ export function AboutSection() {
         )}
       </Rows>
       <ErrorText error={error} />
-      <Result>{copied ? ABOUT_COPY.copied : ""}</Result>
+      {copied && <Result>{ABOUT_COPY.copied}</Result>}
       <Result ref={keep.holder}>{shownAgain ? CHECKLIST_COPY.shownAgain : ""}</Result>
 
       <h3 className={styles.subheading}>Credits</h3>
@@ -212,8 +210,7 @@ export function AboutSection() {
       </p>
       <p className={styles.text}>
         Agent marks from <ExternalLink href={SIMPLE_ICONS}>Simple Icons</ExternalLink> (CC0), and
-        GitHub Copilot's from <ExternalLink href={OCTICONS}>Primer Octicons</ExternalLink> and
-        Antigravity's from <ExternalLink href={LOBEHUB}>LobeHub Icons</ExternalLink>, both licensed
+        GitHub Copilot's from <ExternalLink href={OCTICONS}>Primer Octicons</ExternalLink>, licensed
         under the <ExternalLink href={MIT}>MIT License</ExternalLink>. Each mark is its owner's
         trademark and names the agent only.
       </p>

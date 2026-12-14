@@ -42,17 +42,13 @@ export function SummariesSection() {
             id={modelId}
             className={controls.select}
             value={current ?? ""}
-            disabled={!model.data}
-            // While it saves the select stays focusable (aria-disabled, never disabled) and
-            // ignores a change, so focus is not dropped to <body>.
-            aria-disabled={setModel.isPending || undefined}
-            onChange={(event) => {
-              if (setModel.isPending) return;
+            disabled={!model.data || setModel.isPending}
+            onChange={(event) =>
               setModel.mutate(
                 { model: event.target.value as "haiku" | "sonnet" },
                 { onSuccess: () => refresh("summaryModel") },
-              );
-            }}
+              )
+            }
           >
             {handSet && (
               <option value={current}>{`${current} (${SUMMARIES_COPY.setByHand})`}</option>
@@ -76,11 +72,8 @@ export function SummariesSection() {
             <button
               type="button"
               className={controls.secondary}
-              aria-disabled={retry.isPending || undefined}
-              onClick={() => {
-                if (retry.isPending) return;
-                retry.mutate({}, { onSuccess: () => refresh("jobStatus") });
-              }}
+              disabled={retry.isPending}
+              onClick={() => retry.mutate({}, { onSuccess: () => refresh("jobStatus") })}
             >
               Retry
             </button>

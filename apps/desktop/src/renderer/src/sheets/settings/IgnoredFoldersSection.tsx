@@ -1,9 +1,8 @@
-import { useEffect, useRef } from "react";
 import controls from "../../components/controls.module.css";
 import { IgnoredFolderIcon } from "../../components/icons";
 import { useHostMutation } from "../../data/mutations";
 import { useIgnoredPaths, useRefreshSettings } from "../../data/queries";
-import { ErrorText, fileName, Rows, Section, SettingRow, sectionDomId } from "./Section";
+import { ErrorText, fileName, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
 import { IGNORED_COPY } from "./settings-copy";
 
@@ -19,25 +18,6 @@ export function IgnoredFoldersSection() {
   const unignore = useHostMutation("unignorePath");
   const paths = ignored.data ?? [];
 
-  // An un-ignored folder's row goes away with the button that had focus: focus goes to the button
-  // that took its place (or the one before it), and to the page's heading when none is left,
-  // never <body>. Focus the person moved elsewhere meanwhile is left alone.
-  const focusAfter = useRef<number | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the list changes
-  useEffect(() => {
-    const at = focusAfter.current;
-    if (at === null) return;
-    focusAfter.current = null;
-    const active = document.activeElement;
-    if (active !== null && active !== document.body) return;
-    const section = document.getElementById(sectionDomId("ignored-folders"));
-    const buttons = section?.querySelectorAll<HTMLButtonElement>("button");
-    const next = buttons && buttons.length > 0 ? buttons[Math.min(at, buttons.length - 1)] : null;
-    (next ?? document.getElementById(`${sectionDomId("ignored-folders")}-title`))?.focus({
-      preventScroll: true,
-    });
-  }, [ignored.data]);
-
   return (
     <Section id="ignored-folders">
       <p className={styles.lead}>{IGNORED_COPY.lead}</p>
@@ -46,7 +26,7 @@ export function IgnoredFoldersSection() {
       )}
       {paths.length > 0 && (
         <Rows>
-          {paths.map((p, index) => (
+          {paths.map((p) => (
             <SettingRow
               key={p.path}
               icon={<IgnoredFolderIcon />}
@@ -56,19 +36,10 @@ export function IgnoredFoldersSection() {
               <button
                 type="button"
                 className={controls.secondary}
-                aria-disabled={unignore.isPending || undefined}
-                onClick={() => {
-                  if (unignore.isPending) return;
-                  unignore.mutate(
-                    { path: p.path },
-                    {
-                      onSuccess: () => {
-                        focusAfter.current = index;
-                        refresh("ignoredPaths");
-                      },
-                    },
-                  );
-                }}
+                disabled={unignore.isPending}
+                onClick={() =>
+                  unignore.mutate({ path: p.path }, { onSuccess: () => refresh("ignoredPaths") })
+                }
               >
                 Un-ignore
               </button>

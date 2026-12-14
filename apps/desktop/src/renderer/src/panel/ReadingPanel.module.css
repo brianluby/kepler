@@ -62,39 +62,7 @@
 .tools {
   display: flex;
   flex: none;
-  gap: 6px;
-}
-
-/* The toolbar's buttons, and Back to the memory (History), are quiet chips: a faint fill, a rim
-   of light, an edge. */
-.scroll > button,
-.tools > button,
-.tools > div > button {
-  background: var(--tint-1);
-  color: var(--text);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
-}
-
-.scroll > button:hover,
-.tools > button:hover,
-.tools > div > button:hover {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
-}
-
-/* Open (the More menu): the chosen chip, raised, with its ring. */
-.tools > button[aria-expanded="true"],
-.tools > button[aria-pressed="true"],
-.tools > div > button[aria-expanded="true"] {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    inset 0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
+  gap: 2px;
 }
 
 .project {
@@ -156,10 +124,9 @@
 
 .notice {
   margin: 0 0 14px;
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding: 9px 12px;
+  border-radius: var(--radius-button);
+  background: var(--raised);
   color: var(--text-secondary);
   font-size: 12.5px;
   line-height: 1.45;
@@ -176,7 +143,7 @@
 }
 
 .text:hover {
-  background: var(--tint-2);
+  background: var(--raised);
 }
 
 .title {
@@ -210,17 +177,15 @@
   overflow-wrap: anywhere;
 }
 
-/* Kind, project and pin: a facts well, labels on the left, controls on the right. */
+/* Kind, project and pin: labels on the left, controls on the right. */
 .details {
   display: grid;
   /* A track of its own width, not the widest select's: a long project name must not widen the panel. */
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 18px 0 0;
-  padding: 12px 14px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding: 14px 0 0;
+  box-shadow: 0 -1px 0 var(--divider);
 }
 
 .detail {
@@ -235,21 +200,6 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-}
-
-/* A select inside the well is a small raised chip, so it doesn't sink into the well twice. */
-.detail > select,
-.detail > select:hover {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
-}
-
-.detail > select:hover {
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
 }
 
 .detailLabel {
@@ -303,21 +253,5 @@
   .panel,
   .panel:focus {
     outline: 1px solid CanvasText;
-  }
-
-  .details,
-  .notice,
-  .scroll > button:not(:focus-visible),
-  .tools > button:not(:focus-visible),
-  .tools > div > button:not(:focus-visible),
-  .detail > select:not(:focus-visible) {
-    outline: 1px solid ButtonText;
-  }
-
-  .tools > button[aria-expanded="true"]:not(:focus-visible),
-  .tools > button[aria-pressed="true"]:not(:focus-visible),
-  .tools > div > button[aria-expanded="true"]:not(:focus-visible) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
   }
 }

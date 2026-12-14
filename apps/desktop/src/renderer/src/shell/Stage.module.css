@@ -43,7 +43,7 @@
   background: var(--sheet);
   box-shadow: var(--elevation-island);
   --rail-bg: transparent;
-  --rail-shadow: none;
+  --rail-line: transparent;
 }
 
 .stage[data-open][data-wide] {

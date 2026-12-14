@@ -374,12 +374,6 @@ export function ExplainPopover({
         setOpen(false);
         trigger.current?.focus();
       }}
-      onBlur={(event) => {
-        // Tabbing (or any focus move) out of the link and its popover closes it, as a press elsewhere
-        // does. Focus that goes nowhere (the window losing it) leaves it open.
-        const next = event.relatedTarget;
-        if (open && next instanceof Node && !event.currentTarget.contains(next)) setOpen(false);
-      }}
     >
       <button
         ref={trigger}

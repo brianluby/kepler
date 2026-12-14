@@ -1272,23 +1272,6 @@ describe("What does connecting change?", () => {
     await user.pointer({ keys: "[/MouseLeft]", target: document.body });
   });
 
-  it("moving focus out of the link and the dialog (Tab away) closes it", async () => {
-    const user = userEvent.setup();
-    renderSection();
-    const code = await row("claude-code");
-    const trigger = within(section()).getByRole("button", { name: "What does connecting change?" });
-    await user.click(trigger);
-    const dialog = await within(section()).findByRole("dialog");
-    // Focus moving between the link and the dialog keeps it open.
-    act(() => trigger.focus());
-    expect(within(section()).queryByRole("dialog")).toBe(dialog);
-    // Focus going to a control elsewhere closes it, and stays there.
-    const connect = within(code).getByRole("button", { name: /^Connect Claude Code/ });
-    act(() => connect.focus());
-    await waitFor(() => expect(within(section()).queryByRole("dialog")).toBeNull());
-    expect(document.activeElement).toBe(connect);
-  });
-
   it("a press on plain space closes it without pulling focus back into the list", async () => {
     const user = userEvent.setup();
     renderSection();

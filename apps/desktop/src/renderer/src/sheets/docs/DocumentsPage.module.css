@@ -28,21 +28,16 @@
   display: grid;
   flex: 1;
   grid-template-columns: var(--pane-width, 264px) minmax(0, 1fr);
-  gap: 12px;
+  gap: 28px;
   min-height: 0;
 }
 
-/* Three layers, as in the Sessions sheet: the tree and the recycle folder in a sunken well, the
-   document on a lifted pane, both on the sheet. */
 .side {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
-  padding: 12px;
-  border-radius: var(--radius-well);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding-left: 8px;
 }
 
 .main {
@@ -50,18 +45,11 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 16px 20px;
-  border-radius: var(--radius-well);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
 }
 
-/* The edge to drag sits in the middle of the 12px gap. */
+/* The edge to drag sits in the middle of the 28px gap. */
 .split > .splitter[role="separator"] {
-  left: calc(var(--pane-width) + 2px);
+  left: calc(var(--pane-width) + 10px);
 }
 
 @container (max-width: 680px) {
@@ -72,7 +60,7 @@
   .split {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(120px, 34%) minmax(0, 1fr);
-    gap: 12px;
+    gap: 16px;
   }
 }
 
@@ -95,6 +83,7 @@
 .tree {
   flex: 1;
   min-height: 0;
+  margin-left: -8px;
   padding: 2px 0;
   border-radius: var(--radius-row);
   overflow-y: auto;
@@ -105,7 +94,7 @@
 /* Dropping on the empty part of the tree moves to the top of the project. */
 .tree[data-over] {
   background: var(--selected);
-  box-shadow: inset 0 0 0 var(--line-width) var(--selected-ring);
+  box-shadow: inset 0 0 0 1px var(--selected-ring);
 }
 
 .tree > .help {
@@ -133,23 +122,20 @@
 }
 
 .node:hover {
-  background: var(--tint-2);
+  background: var(--raised);
   color: var(--text);
 }
 
-/* The open document: a raised row with a full ring, never colour alone. */
+/* The open document: a tint and a full ring, never colour alone. */
 .node[data-selected] {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    inset 0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--selected-ring);
   color: var(--text);
 }
 
 .node[data-over] {
   background: var(--selected);
-  box-shadow: inset 0 0 0 var(--line-width) var(--selected-ring);
+  box-shadow: inset 0 0 0 1px var(--selected-ring);
 }
 
 .nodeName {
@@ -191,13 +177,9 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
+  padding: 10px;
+  border-radius: var(--radius-row);
+  background: var(--raised);
 }
 
 .nameForm label {
@@ -206,12 +188,7 @@
 }
 
 .nameForm input {
-  background: var(--well);
-  box-shadow: var(--recess);
-}
-
-.nameForm input:hover {
-  box-shadow: var(--recess-on);
+  background: var(--sheet);
 }
 
 /* ---- A selected folder ---- */
@@ -242,6 +219,7 @@
   flex: none;
   flex-direction: column;
   max-height: 40%;
+  margin-left: -8px;
   padding-top: 8px;
   border-top: 1px solid var(--hairline);
 }
@@ -261,7 +239,7 @@
 }
 
 .recycleHead:hover {
-  background: var(--tint-2);
+  background: var(--raised);
   color: var(--text);
 }
 
@@ -327,11 +305,5 @@
   .node[data-over]:not(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
-  }
-
-  .side:not(:focus-visible),
-  .main:not(:focus-visible),
-  .nameForm:not(:focus-visible) {
-    outline: 1px solid ButtonText;
   }
 }

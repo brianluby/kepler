@@ -1,5 +1,5 @@
-/* The update notice: a lifted island at the bottom left (a lifted surface, an edge, a faint top
-   light). No hue: the words say what it is, the one white button is
+/* The update notice: a quiet island at the bottom left, the popover recipe (small corners, the
+   popover surface and its elevation). No hue: the words say what it is, the one white button is
    the action. It arrives the way the undo toast does. */
 .region {
   display: flex;
@@ -16,11 +16,8 @@
   min-height: 44px;
   padding: 6px 6px 6px 12px;
   border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-3);
+  background: var(--popover);
+  box-shadow: var(--elevation-popover);
   color: var(--text);
   opacity: 1;
   transform: none;
@@ -66,16 +63,9 @@
   max-width: min(440px, calc(100vw - 32px));
   margin: 0;
   padding: 6px 10px;
-  border: var(--line-width) solid var(--failure-line);
+  border: 1px solid var(--failure-line);
   border-radius: var(--radius-button);
   background: var(--failure-fill);
   color: var(--failure-text);
   font-size: 12.5px;
-}
-
-/* Windows' contrast themes remove box-shadow: the notice's edge is drawn again as an outline. */
-@media (forced-colors: active) {
-  .notice {
-    outline: 1px solid CanvasText;
-  }
 }

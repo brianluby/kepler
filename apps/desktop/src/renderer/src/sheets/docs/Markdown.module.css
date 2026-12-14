@@ -88,37 +88,23 @@
   accent-color: var(--primary);
 }
 
-/* A quote is a sunken block, not a bar down one side. */
 .markdown blockquote {
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding: 2px 0 2px 16px;
   color: var(--text-secondary);
-}
-
-.markdown blockquote > :first-child {
-  margin-top: 0;
-}
-
-.markdown blockquote > :last-child {
-  margin-bottom: 0;
 }
 
 .markdown code {
   padding: 1px 5px;
   border-radius: var(--radius-small);
-  background: var(--well);
-  box-shadow: var(--recess);
+  background: var(--raised);
   font-family: var(--font-mono);
   font-size: 0.88em;
 }
 
 .markdown pre {
   padding: 12px 14px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  border-radius: var(--radius-button);
+  background: var(--raised);
   overflow-x: auto;
   line-height: 1.5;
 }
@@ -126,7 +112,6 @@
 .markdown pre code {
   padding: 0;
   background: transparent;
-  box-shadow: none;
   font-size: 13px;
   overflow-wrap: normal;
 }
@@ -200,14 +185,4 @@
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 13px;
-}
-
-/* Windows' contrast themes remove box-shadow, so the wells drawn with one are drawn again as
-   outlines, in system colours. */
-@media (forced-colors: active) {
-  .markdown blockquote,
-  .markdown pre,
-  .markdown :not(pre) > code {
-    outline: 1px solid ButtonText;
-  }
 }

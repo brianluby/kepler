@@ -51,18 +51,6 @@ const COLOR_TOKENS = [
   "shadow-scene",
   "moon-about",
   "no-project",
-  "well",
-  "lifted",
-  "tint-1",
-  "tint-2",
-  "edge-1",
-  "edge-2",
-  "edge-3",
-  "shade",
-  "no-project-dark",
-  "no-project-light",
-  "success-tint",
-  "failure-tint",
 ] as const;
 
 /** Shadow tokens: CSS only, not for the scene. */
@@ -71,12 +59,6 @@ const SHADOW_TOKENS = [
   "elevation-popover",
   "elevation-window",
   "ring-hairline",
-  "rim-top",
-  "recess",
-  "recess-on",
-  "lift-1",
-  "lift-3",
-  "shadow-palette",
 ] as const;
 
 /**

@@ -1,11 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { useRef, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  PaneSplitter,
-  type ResizeAxis,
-  ResizeHandle,
-} from "../src/renderer/src/components/ResizeHandle";
+import { useRef } from "react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type ResizeAxis, ResizeHandle } from "../src/renderer/src/components/ResizeHandle";
 import {
   clampSize,
   fitSize,
@@ -172,54 +168,6 @@ describe("ResizeHandle drag state (UI-11)", () => {
     start();
     fireEvent.pointerCancel(screen.getByRole("separator"), { pointerId: 1 });
     expect(document.documentElement.dataset.resizing).toBeUndefined();
-  });
-});
-
-const Splitter = ({ margin }: { margin: string }) => {
-  const pane = useRef<HTMLElement>(null);
-  const [width, setWidth] = useState(256);
-  return (
-    <>
-      <output>{width}</output>
-      <PaneSplitter
-        pane={pane}
-        width={width}
-        min={180}
-        max={340}
-        onChange={setWidth}
-        onReset={() => setWidth(256)}
-        label="Resize the pane"
-      />
-      <nav ref={pane} style={{ margin }} aria-label="pane" />
-    </>
-  );
-};
-
-describe("PaneSplitter measures the column a pane fills", () => {
-  const rectOf = (px: number) =>
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-      width: px,
-    } as DOMRect);
-
-  afterEach(() => vi.restoreAllMocks());
-
-  it("adds the pane's horizontal margins to its box, so a one pixel drag moves one pixel", () => {
-    rectOf(238); // a 256px column inset by 12px and 6px
-    render(<Splitter margin="12px 6px 12px 12px" />);
-    const edge = screen.getByRole("separator", { name: "Resize the pane" });
-    edge.setPointerCapture = () => {};
-    fireEvent.pointerDown(edge, { button: 0, clientX: 100, clientY: 0, pointerId: 1 });
-    fireEvent.pointerMove(edge, { clientX: 101, clientY: 0, pointerId: 1 });
-    expect(screen.getByRole("status").textContent).toBe("257");
-    expect(edge.getAttribute("aria-valuenow")).toBe("256");
-  });
-
-  it("adds nothing for a pane without margins", () => {
-    rectOf(256);
-    render(<Splitter margin="0" />);
-    const edge = screen.getByRole("separator", { name: "Resize the pane" });
-    fireEvent.keyDown(edge, { key: "ArrowRight" });
-    expect(screen.getByRole("status").textContent).toBe("272");
   });
 });
 

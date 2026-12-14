@@ -63,10 +63,8 @@ export function ImportSection() {
           <button
             type="button"
             className={controls.secondary}
-            aria-disabled={scan.isPending || undefined}
-            onClick={() => {
-              if (!scan.isPending) scan.mutate({});
-            }}
+            disabled={scan.isPending}
+            onClick={() => scan.mutate({})}
           >
             {scan.isPending ? "Scanning…" : "Scan now"}
           </button>
@@ -91,10 +89,8 @@ export function ImportSection() {
             <button
               type="button"
               className={controls.secondary}
-              aria-disabled={backlog.isPending || undefined}
-              onClick={() => {
-                if (!backlog.isPending) setAsking(true);
-              }}
+              disabled={backlog.isPending}
+              onClick={() => setAsking(true)}
             >
               {backlog.isPending ? "Queuing summaries…" : "Summarize older sessions"}
             </button>

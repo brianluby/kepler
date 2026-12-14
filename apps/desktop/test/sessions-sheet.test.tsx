@@ -20,7 +20,6 @@ vi.mock("../src/renderer/src/host", () => ({
   },
 }));
 
-import { getConnectStore, resetConnectStore } from "../src/renderer/src/data/connect";
 import { createQueryClient, invalidateFor } from "../src/renderer/src/data/queries";
 import { clearAllDrafts, saveDraft } from "../src/renderer/src/panel/drafts";
 import { SessionsSheet } from "../src/renderer/src/sheets/SessionsSheet";
@@ -134,16 +133,8 @@ function renderSheet(over: Partial<AppState> = {}, withShell = false) {
   );
 }
 
-/** The rows of the list: sessions and folds, not the groups' headings. */
-const rowsOf = () =>
-  within(screen.getByRole("tree"))
-    .getAllByRole("treeitem")
-    .filter((i) => i.getAttribute("aria-level") !== "1");
-/** The groups' headings ("Today", "Yesterday"…). */
-const groupsOf = () =>
-  within(screen.getByRole("tree"))
-    .getAllByRole("treeitem")
-    .filter((i) => i.getAttribute("aria-level") === "1");
+/** The sessions in the timeline (not the options of the filters' selects). */
+const rowsOf = () => within(screen.getByRole("listbox")).getAllByRole("option");
 
 const openFolder = vi.fn<(path: string) => Promise<void>>(async () => {});
 
@@ -166,13 +157,12 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  resetConnectStore();
   clearAllDrafts();
   vi.useRealTimers();
 });
 
-describe("the sessions list", () => {
-  it("groups sessions by period, newest first, each with its agent, title, gist or state, and time", async () => {
+describe("the timeline", () => {
+  it("groups sessions by day, newest first, each with its title, gist or state, and time", async () => {
     serve([
       session("a", {
         title: "Plan the thesis",
@@ -189,44 +179,33 @@ describe("the sessions list", () => {
         startedAt: new Date(2026, 11, 1, 9, 0).toISOString(),
         endedAt: new Date(2026, 11, 1, 9, 25).toISOString(),
       }),
-      // Monday 30 November: earlier this (calendar) week.
-      session("c", { title: "Monday work", startedAt: new Date(2026, 10, 30, 9, 0).toISOString() }),
-      // Sunday 29 November: last week, though only three days ago.
-      session("d", { title: "Sunday work", startedAt: new Date(2026, 10, 29, 9, 0).toISOString() }),
-      session("e", { title: "October work", startedAt: new Date(2026, 9, 14, 9, 0).toISOString() }),
     ]);
     renderSheet();
-    await screen.findByRole("tree");
-    expect(groupsOf().map((g) => g.textContent)).toEqual([
-      "Today1",
-      "Yesterday1",
-      "Earlier this week1",
-      "Last week1",
-      "October1",
-    ]);
-    const rows = rowsOf();
-    expect(rows).toHaveLength(5);
+    const rows = within(await screen.findByRole("listbox")).getAllByRole("option");
+    expect(rows).toHaveLength(2);
+    expect(screen.getByText("Today")).toBeTruthy();
+    expect(screen.getByText("Yesterday")).toBeTruthy();
     const first = within(rows[0] as HTMLElement);
     expect(first.getByText("Plan the thesis")).toBeTruthy();
     expect(first.getByText("Outlined the four chapters.")).toBeTruthy();
+    const second = within(rows[1] as HTMLElement);
+    expect(second.getByText("25 min")).toBeTruthy();
     // A summarized session says what it was about; the others say where their summary stands.
     expect(first.queryByText("Summarized")).toBeNull();
-    expect(within(rows[1] as HTMLElement).getByText("Not summarized yet")).toBeTruthy();
-    // With every project shown, each row says its project.
-    expect(first.getByText("Thesis")).toBeTruthy();
-    // The first one is chosen, and the pane says its project and agent.
+    expect(second.getByText("Not summarized yet")).toBeTruthy();
+    // The first one is chosen, and the preview says its project and client.
     expect(rows[0]?.getAttribute("aria-selected")).toBe("true");
-    const pane = screen.getByRole("region", { name: "Plan the thesis" });
-    expect(within(pane).getByText("Thesis")).toBeTruthy();
-    expect(within(pane).getByText("Claude Desktop")).toBeTruthy();
+    const preview = screen.getByRole("complementary", { name: "Plan the thesis" });
+    expect(within(preview).getByText("Thesis")).toBeTruthy();
+    expect(within(preview).getByText("Claude Desktop")).toBeTruthy();
   });
 
-  it("the pane of a project's session doesn't say About me while the projects load (UI-36)", async () => {
+  it("the preview of a project's session doesn't say About me while the projects load (UI-36)", async () => {
     serve([session("a", { title: "Plan the thesis", projectId: "p1" } as Partial<SessionView>)]);
     host.handlers.listProjects = () => new Promise(() => {});
     renderSheet();
-    const pane = await screen.findByRole("region", { name: "Plan the thesis" });
-    expect(within(pane).queryByText("About me")).toBeNull();
+    const preview = await screen.findByRole("complementary", { name: "Plan the thesis" });
+    expect(within(preview).queryByText("About me")).toBeNull();
   });
 
   it("500 sessions keep the DOM small", async () => {
@@ -238,28 +217,27 @@ describe("the sessions list", () => {
     );
     serve(many);
     renderSheet();
-    await screen.findByRole("tree");
+    await screen.findByRole("listbox");
     expect(rowsOf().length).toBeLessThan(60);
-    expect(screen.getByRole("tree").getAttribute("aria-label")).toBe("Sessions");
-    expect(screen.getByRole("radio", { name: /^All(?! projects)/ }).textContent).toMatch(/500/);
+    // The windowing is honest about the whole list for screen readers.
+    expect(screen.getByRole("listbox").getAttribute("aria-label")).toBe("Sessions");
+    expect(screen.getByText("500 sessions")).toBeTruthy();
   });
 
-  it("a click chooses a session for the pane; a double-click or Open session opens it", async () => {
+  it("a click chooses a session for the preview; a double-click or Open session opens it", async () => {
     serve([session("a"), session("b", { startedAt: new Date(2026, 11, 2, 8, 0).toISOString() })]);
     const user = userEvent.setup();
     renderSheet();
-    const tree = await screen.findByRole("tree");
-    const b = within(tree).getByText("Session b").closest("[role=treeitem]") as Element;
+    const list = await screen.findByRole("listbox");
+    const b = within(list).getByText("Session b").closest("[role=option]") as Element;
     await user.click(b);
     expect(shown().sheetTarget).toBeFalsy();
-    expect(screen.getByRole("region", { name: "Session b" })).toBeTruthy();
-    // The click leaves the focus on the list, so the arrows go on working (review finding 3).
-    expect(document.activeElement).toBe(tree);
+    expect(screen.getByRole("complementary", { name: "Session b" })).toBeTruthy();
     await user.dblClick(b);
     expect(shown()).toMatchObject({ sheet: "sessions", sheetTarget: "b" });
   });
 
-  it("opens with Open session in the pane", async () => {
+  it("opens with Open session in the preview", async () => {
     serve([session("a")]);
     const user = userEvent.setup();
     renderSheet();
@@ -267,50 +245,37 @@ describe("the sessions list", () => {
     expect(shown().sheetTarget).toBe("a");
   });
 
-  it("the arrows move through headings and rows; Enter folds a group and opens a session", async () => {
+  it("moves the cursor with the arrows, skipping the day headings, and opens with Enter", async () => {
     serve([session("a"), session("b", { startedAt: new Date(2026, 11, 1, 8, 0).toISOString() })]);
     const user = userEvent.setup();
     renderSheet();
-    const tree = await screen.findByRole("tree");
-    tree.focus();
-    // a (Today) is chosen; down goes to Yesterday's heading, then to b.
+    await screen.findByRole("listbox");
+    screen.getByRole("listbox").focus();
     await user.keyboard("{ArrowDown}");
-    const heading = groupsOf()[1] as HTMLElement;
-    expect(heading.getAttribute("aria-selected")).toBe("true");
-    // On a heading the pane keeps the session chosen last.
-    expect(screen.getByRole("region", { name: "Session a" })).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Session b" })).toBeTruthy();
     await user.keyboard("{Enter}");
-    expect(heading.getAttribute("aria-expanded")).toBe("false");
-    expect(rowsOf()).toHaveLength(1);
-    await user.keyboard("{ArrowRight}");
-    expect(rowsOf()).toHaveLength(2);
-    await user.keyboard("{ArrowDown}");
-    expect(screen.getByRole("region", { name: "Session b" })).toBeTruthy();
-    // Left goes up to the row's heading.
-    await user.keyboard("{ArrowLeft}");
-    expect(groupsOf()[1]?.getAttribute("aria-selected")).toBe("true");
-    await user.keyboard("{ArrowDown}{Enter}");
     expect(shown().sheetTarget).toBe("b");
   });
 
   it("the list is one Tab stop, and a click then the arrows move the cursor (UI-16)", async () => {
-    serve([session("a"), session("b", { startedAt: new Date(2026, 11, 2, 8, 0).toISOString() })]);
+    serve([session("a"), session("b", { startedAt: new Date(2026, 11, 1, 8, 0).toISOString() })]);
     const user = userEvent.setup();
     renderSheet();
-    const tree = await screen.findByRole("tree");
-    const scroller = tree.querySelector("[data-scroller]") as HTMLElement;
+    const list = await screen.findByRole("listbox");
+    const scroller = list.querySelector("[data-scroller]") as HTMLElement;
     expect(scroller.getAttribute("tabindex")).toBe("-1");
-    await user.click(within(tree).getByText("Session a"));
-    expect(document.activeElement).toBe(tree);
+    // A click lands on the scroller (the rows aren't focusable): the list takes the focus.
+    await user.click(within(list).getByText("Session a"));
+    expect(document.activeElement).toBe(list);
     await user.keyboard("{ArrowDown}");
-    expect(screen.getByRole("region", { name: "Session b" })).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Session b" })).toBeTruthy();
   });
 
-  it("Esc in the search clears the field first, then closes the sheet (UI-38)", async () => {
+  it("Esc in Find a session clears the field first, then closes the sheet (UI-38)", async () => {
     serve([session("a")]);
     const user = userEvent.setup();
     renderSheet({}, true);
-    const field = (await screen.findByLabelText("Search sessions")) as HTMLInputElement;
+    const field = (await screen.findByLabelText("Find a session")) as HTMLInputElement;
     await user.type(field, "zz");
     await user.keyboard("{Escape}");
     expect(field.value).toBe("");
@@ -320,65 +285,7 @@ describe("the sessions list", () => {
     expect(shown().sheet).toBe("list");
   });
 
-  it("/ goes to the search as soon as the sheet opens, before anything is clicked", async () => {
-    serve([session("a")]);
-    const user = userEvent.setup();
-    renderSheet({}, true);
-    await screen.findByRole("tree");
-    // The sheet frame has the focus on opening, not the list.
-    expect(screen.getByRole("tree").contains(document.activeElement)).toBe(false);
-    await user.keyboard("/");
-    expect(document.activeElement).toBe(screen.getByLabelText("Search sessions"));
-  });
-
-  it("Esc from the list clears the find, then the search, and only then closes the sheet", async () => {
-    const s = session("a", { title: "Session a about lamps", cwd: "C:\\work" });
-    serve([s], { a: { session: s } }, ["User: lamps and more lamps\nClaude: Lamps it is."]);
-    const user = userEvent.setup();
-    renderSheet({}, true);
-    const search = (await screen.findByLabelText("Search sessions")) as HTMLInputElement;
-    await user.type(search, "lamps");
-    await user.click(await screen.findByRole("tab", { name: "Transcript" }));
-    const find = (await screen.findByLabelText("Find in transcript")) as HTMLInputElement;
-    await user.type(find, "lamp");
-    screen.getByRole("tree").focus();
-    await user.keyboard("{Escape}");
-    expect(find.value).toBe("");
-    expect(search.value).toBe("lamps");
-    await user.keyboard("{Escape}");
-    expect(search.value).toBe("");
-    expect(shown().sheet).toBe("sessions");
-    await user.keyboard("{Escape}");
-    expect(shown().sheet).toBe("list");
-  });
-
-  it("+N lists the connected agents with no sessions yet, and Esc closes it before the sheet", async () => {
-    serve([session("a", { client: "claude-desktop" })]);
-    const none = { present: false, state: "not_connected", verified: null, matches: null } as const;
-    const on = { present: true, state: "connected", verified: true, matches: true } as const;
-    host.handlers.connectionStatus = () => ({
-      claudeCode: { ...none, claudePath: null, viaShim: false, gitBash: null },
-      claudeDesktop: { ...on, needsFirstStart: false, running: false },
-      codex: on,
-      agents: { cursor: on },
-      run: null,
-    });
-    getConnectStore().start();
-    const user = userEvent.setup();
-    renderSheet({}, true);
-    const more = await screen.findByRole("button", { name: "2 more agents, no sessions yet" });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    await user.click(more);
-    expect(more.getAttribute("aria-expanded")).toBe("true");
-    const panel = document.getElementById(more.getAttribute("aria-controls") ?? "");
-    expect(panel?.textContent).toContain("Codex");
-    expect(panel?.textContent).toContain("Cursor");
-    await user.keyboard("{Escape}");
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    expect(shown().sheet).toBe("sessions");
-  });
-
-  it("Esc on a session page steps back to the list, then closes the sheet (UI-39)", async () => {
+  it("Esc on a session page steps back to the timeline, then closes the sheet (UI-39)", async () => {
     const s = session("a");
     serve([s], { a: { session: s } });
     const user = userEvent.setup();
@@ -387,12 +294,13 @@ describe("the sessions list", () => {
     await user.keyboard("{Escape}");
     expect(shown()).toMatchObject({ sheet: "sessions" });
     expect(shown().sheetTarget).toBeUndefined();
-    await screen.findByRole("tree");
+    await screen.findByRole("listbox");
     await user.keyboard("{Escape}");
+    // Without WebGL the List is what is left under the sheet.
     expect(shown().sheet).toBe("list");
   });
 
-  it("filters by any agent, by project in the rail and by words in the title or gist", async () => {
+  it("filters by client, by project and by words in the title or gist", async () => {
     serve([
       session("a", { title: "Code one", projectId: "p1" }),
       session("b", { title: "Chat one", client: "claude-desktop" }),
@@ -402,188 +310,21 @@ describe("the sessions list", () => {
         summaryState: "summarized",
         gist: "Picked a garlic variety.",
       } as Partial<SessionView>),
-      session("d", { title: "Zed chat", client: "zed" }),
-      session("e", { title: "Cursor chat", client: "cursor" }),
     ]);
     const user = userEvent.setup();
     renderSheet();
-    await screen.findByRole("tree");
-    // Every agent with a session gets its chip, the config agents too.
-    const chips = within(screen.getByRole("radiogroup", { name: "Agent" })).getAllByRole("radio");
-    expect(chips.map((c) => c.textContent?.replace(/\d+$/, ""))).toEqual([
-      "All",
-      "Claude Code",
-      "Claude Desktop",
-      "Cursor",
-      "Zed",
-    ]);
-    await user.click(screen.getByRole("radio", { name: /^Zed/ }));
+    const list = await screen.findByRole("listbox");
+    await user.click(screen.getByRole("button", { name: /^Claude Desktop/ }));
     expect(rowsOf()).toHaveLength(1);
-    expect(within(screen.getByRole("tree")).getByText("Zed chat")).toBeTruthy();
-    // The arrows move the chosen agent, as in a radio group.
-    await user.keyboard("{ArrowLeft}");
-    expect(within(screen.getByRole("tree")).getByText("Cursor chat")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: /^All(?! projects)/ }));
-    // The rail counts follow the other filters.
-    expect(screen.getByRole("radio", { name: "Thesis, 1 session" })).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: "Thesis, 1 session" }));
+    expect(within(list).getByText("Chat one")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^All/ }));
+    await user.selectOptions(screen.getByLabelText("Project"), "p1");
     expect(rowsOf()).toHaveLength(1);
-    expect(within(screen.getByRole("tree")).getByText("Code one")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: /^All projects/ }));
-    await user.type(screen.getByLabelText("Search sessions"), "garlic");
+    expect(within(screen.getByRole("listbox")).getByText("Code one")).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Project"), "");
+    await user.type(screen.getByLabelText("Find a session"), "garlic");
     expect(rowsOf()).toHaveLength(1);
-    expect(within(screen.getByRole("tree")).getByText("Other")).toBeTruthy();
-    expect(screen.getByText("1 found")).toBeTruthy();
-  });
-
-  it("a search with no match says so, and the pane has nothing to read (review finding 19)", async () => {
-    serve([session("a")]);
-    const user = userEvent.setup();
-    renderSheet();
-    await screen.findByRole("tree");
-    await user.type(screen.getByLabelText("Search sessions"), "zzz");
-    expect(screen.getByText("Nothing matches “zzz”")).toBeTruthy();
-    expect(screen.getByText("None")).toBeTruthy();
-    expect(screen.getByText("Nothing to read here.")).toBeTruthy();
-  });
-
-  it("keeps the chosen session while a search hides it, and brings it back after (review finding 4)", async () => {
-    serve([
-      session("a", { title: "Alpha" }),
-      session("b", { title: "Beta", startedAt: new Date(2026, 11, 2, 8, 0).toISOString() }),
-    ]);
-    const user = userEvent.setup();
-    renderSheet();
-    const tree = await screen.findByRole("tree");
-    await user.click(within(tree).getByText("Beta"));
-    const field = screen.getByLabelText("Search sessions");
-    await user.type(field, "alp");
-    expect(screen.getByRole("region", { name: "Alpha" })).toBeTruthy();
-    await user.clear(field);
-    expect(screen.getByRole("region", { name: "Beta" })).toBeTruthy();
-  });
-
-  it("starts each session fresh: find and what was open don't carry over, the tab does (review finding 4)", async () => {
-    const a = session("a", { title: "Alpha", cwd: "C:\\work" });
-    const b = session("b", {
-      title: "Beta",
-      cwd: "C:\\work",
-      startedAt: new Date(2026, 11, 2, 8, 0).toISOString(),
-    });
-    serve([a, b], { a: { session: a }, b: { session: b } }, ["User: hello there\nClaude: hi"]);
-    const user = userEvent.setup();
-    renderSheet();
-    await screen.findByRole("tree");
-    await user.click(screen.getByRole("tab", { name: "Transcript" }));
-    const find = (await screen.findByLabelText("Find in transcript")) as HTMLInputElement;
-    await user.type(find, "hello");
-    expect(find.value).toBe("hello");
-    await user.click(within(screen.getByRole("tree")).getByText("Beta"));
-    expect(screen.getByRole("tab", { name: "Transcript" }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
-    const again = (await screen.findByLabelText("Find in transcript")) as HTMLInputElement;
-    expect(again.value).toBe("");
-  });
-
-  it("finds in the transcript, tool steps included, and steps through the matches", async () => {
-    const a = session("a", { title: "Alpha", cwd: "C:\\work" });
-    serve([a], { a: { session: a } }, [
-      "User: read the config\nClaude: reading the config now\n→ Read(src/config.ts)\n← 12 lines\n→ Grep(config)\n← error: no matches\n",
-    ]);
-    const user = userEvent.setup();
-    renderSheet();
-    await screen.findByRole("tree");
-    await user.click(screen.getByRole("tab", { name: "Transcript" }));
-    // The run of steps is one line: what it did, and that one failed.
-    const run = await screen.findByRole("button", { name: /Read 1 file and searched once/ });
-    expect(within(run).getByText("1 failed")).toBeTruthy();
-    expect(run.getAttribute("aria-expanded")).toBe("false");
-    await user.type(screen.getByLabelText("Find in transcript"), "config");
-    // Two in the messages, the file name and the search's pattern in the steps.
-    await waitFor(() => expect(screen.getByText("1 of 4")).toBeTruthy());
-    await user.keyboard("{Enter}{Enter}");
-    expect(screen.getByText("3 of 4")).toBeTruthy();
-    // The third match is in the closed steps: they open.
-    await waitFor(() => expect(run.getAttribute("aria-expanded")).toBe("true"));
-    await user.keyboard("{Shift>}{Enter}{/Shift}");
-    expect(screen.getByText("2 of 4")).toBeTruthy();
-    // Esc clears the find first; the sheet stays.
-    await user.keyboard("{Escape}");
-    expect((screen.getByLabelText("Find in transcript") as HTMLInputElement).value).toBe("");
-  });
-
-  it("names the agent in the transcript, not Claude, and lists your prompts", async () => {
-    const a = session("a", { title: "Alpha", client: "codex", cwd: "C:\\work" });
-    serve([a], { a: { session: a } }, ["User: first ask\nClaude: done\nUser: second ask"]);
-    const user = userEvent.setup();
-    renderSheet();
-    await screen.findByRole("tree");
-    await user.click(screen.getByRole("tab", { name: "Transcript" }));
-    expect((await screen.findAllByText("first ask")).length).toBeGreaterThan(0);
-    // The facts and the one reply say Codex.
-    expect(
-      within(screen.getByRole("region", { name: "Alpha" })).getAllByText("Codex"),
-    ).toHaveLength(2);
-    const outline = screen.getByRole("navigation", { name: "Your prompts" });
-    expect(
-      within(outline)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["first ask", "second ask"]);
-  });
-
-  it("offers the resume command only for a session captured from the agent's own files", async () => {
-    serve([
-      session("a", { title: "Captured", cwd: "C:\\work" }),
-      session("b", {
-        title: "Saved by tool",
-        startedAt: new Date(2026, 11, 2, 8, 0).toISOString(),
-      }),
-    ]);
-    const user = userEvent.setup();
-    renderSheet();
-    const button = await screen.findByRole("button", { name: "Copy resume command" });
-    expect(button.getAttribute("title")).toBe("claude --resume a");
-    await user.click(within(screen.getByRole("tree")).getByText("Saved by tool"));
-    expect(screen.queryByRole("button", { name: "Copy resume command" })).toBeNull();
-  });
-
-  it("“/” goes to the search and “t” switches to the transcript, from the list", async () => {
-    serve([session("a", { cwd: "C:\\work" })], { a: { session: session("a") } }, ["User: hi"]);
-    const user = userEvent.setup();
-    renderSheet();
-    const tree = await screen.findByRole("tree");
-    tree.focus();
-    await user.keyboard("t");
-    expect(screen.getByRole("tab", { name: "Transcript" }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
-    // Still on the list: the arrows keep working.
-    expect(document.activeElement).toBe(tree);
-    await user.keyboard("t");
-    expect(screen.getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
-    await user.keyboard("/");
-    expect(document.activeElement).toBe(screen.getByLabelText("Search sessions"));
-    // Typed into the search, the keys are letters.
-    await user.keyboard("t/");
-    expect((screen.getByLabelText("Search sessions") as HTMLInputElement).value).toBe("t/");
-  });
-
-  it("the tabs move with the arrow keys", async () => {
-    serve([session("a", { cwd: "C:\\work" })]);
-    const user = userEvent.setup();
-    renderSheet();
-    const summary = await screen.findByRole("tab", { name: "Summary" });
-    summary.focus();
-    await user.keyboard("{ArrowRight}");
-    const transcript = screen.getByRole("tab", { name: "Transcript" });
-    expect(transcript.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(transcript);
-    await user.keyboard("{End}");
-    expect(screen.getByRole("tab", { name: /Memories/ }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    expect(within(screen.getByRole("listbox")).getByText("Other")).toBeTruthy();
   });
 
   it("folds a run of short, unsummarized sessions with one title, and opens the fold", async () => {
@@ -596,10 +337,10 @@ describe("the sessions list", () => {
     serve([short("t1", 30), short("t2", 20), short("t3", 10), session("long")]);
     const user = userEvent.setup();
     renderSheet();
-    await screen.findByRole("tree");
+    await screen.findByRole("listbox");
     expect(rowsOf()).toHaveLength(2);
-    expect(within(screen.getByRole("tree")).getByText("3 short sessions")).toBeTruthy();
-    screen.getByRole("tree").focus();
+    expect(within(screen.getByRole("listbox")).getByText("3 short sessions")).toBeTruthy();
+    screen.getByRole("listbox").focus();
     await user.keyboard("{Enter}");
     expect(rowsOf()).toHaveLength(5);
     await user.keyboard("{ArrowLeft}");
@@ -616,6 +357,7 @@ describe("the sessions list", () => {
     serve([short("t1", 30), short("t2", 20), short("t3", 10)]);
     const user = userEvent.setup();
     renderSheet({}, true);
+    // The fold is the only row, so it is chosen and previewed.
     await user.click(await screen.findByRole("button", { name: "Archive all 3" }));
     await waitFor(() => expect(called("archiveSession")).toHaveLength(3));
     const toast = await screen.findByRole("status", { name: "Undo" });
@@ -624,26 +366,21 @@ describe("the sessions list", () => {
     await waitFor(() => expect(called("restoreSession")).toHaveLength(3));
   });
 
-  it("archives the chosen session from the pane, then chooses the next with the focus on the list", async () => {
-    serve([
-      session("a", { title: "Throwaway" }),
-      session("b", { title: "Keeper", startedAt: new Date(2026, 11, 2, 8, 0).toISOString() }),
-    ]);
+  it("archives the chosen session from the preview", async () => {
+    serve([session("a", { title: "Throwaway" })]);
     const user = userEvent.setup();
     renderSheet();
     await user.click(await screen.findByRole("button", { name: "Archive" }));
     expect(called("archiveSession")[0]?.params).toEqual({ id: "a" });
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tree")));
-    expect(screen.getByRole("region", { name: "Keeper" })).toBeTruthy();
   });
 
   it("shows archived sessions, each with Restore", async () => {
     serve([session("a"), session("z", { title: "Old one", archived: true })]);
     const user = userEvent.setup();
     renderSheet();
-    await screen.findByRole("tree");
+    await screen.findByRole("listbox");
     await user.click(screen.getByRole("button", { name: "Archived" }));
-    expect(await within(await screen.findByRole("tree")).findByText("Old one")).toBeTruthy();
+    expect(await within(await screen.findByRole("listbox")).findByText("Old one")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Restore “Old one”" }));
     expect(called("restoreSession")[0]?.params).toEqual({ id: "z" });
   });
@@ -658,6 +395,7 @@ describe("the sessions list", () => {
         }),
       );
     serve(make("live", false));
+    // The archived list is not cached: its query stays pending until the test lets it go.
     let release: (rows: SessionView[]) => void = () => {};
     const pending = new Promise<SessionView[]>((resolve) => {
       release = resolve;
@@ -667,19 +405,19 @@ describe("the sessions list", () => {
 
     const user = userEvent.setup();
     const { container } = renderSheet();
-    await screen.findByRole("tree");
+    await screen.findByRole("listbox");
     const scroller = container.querySelector<HTMLElement>("[data-scroller]") as HTMLElement;
-    fireEvent.scroll(scroller, { target: { scrollTop: 62 * 30 } });
+    fireEvent.scroll(scroller, { target: { scrollTop: 56 * 30 } });
 
     await user.click(screen.getByRole("button", { name: "Archived" }));
     expect(await screen.findByText("Loading sessions…")).toBeTruthy();
-    expect(screen.queryByRole("tree")).toBeNull();
+    expect(screen.queryByRole("listbox")).toBeNull();
 
     await act(async () => release(make("old", true)));
-    const tree = await screen.findByRole("tree");
+    const list = await screen.findByRole("listbox");
     const fresh = container.querySelector<HTMLElement>("[data-scroller]") as HTMLElement;
     expect(fresh.scrollTop).toBe(0);
-    expect(within(tree).getByText("Session old0")).toBeTruthy();
+    expect(within(list).getByText("Session old0")).toBeTruthy();
   });
 
   it("comes back from a session page to where it was scrolled, with the focus on the list", async () => {
@@ -691,16 +429,17 @@ describe("the sessions list", () => {
     serve(many, Object.fromEntries(many.map((m) => [m.id, { session: m }])));
     const user = userEvent.setup();
     const { container } = renderSheet();
-    await screen.findByRole("tree");
+    await screen.findByRole("listbox");
     const scroller = container.querySelector<HTMLElement>("[data-scroller]") as HTMLElement;
-    fireEvent.scroll(scroller, { target: { scrollTop: 62 * 30 } });
+    fireEvent.scroll(scroller, { target: { scrollTop: 56 * 30 } });
     await user.dblClick(rowsOf()[8] as HTMLElement);
     expect(shown().sheetTarget).toBeDefined();
-    await user.click(await screen.findByRole("button", { name: "All sessions" }));
-    await screen.findByRole("tree");
+    await screen.findByRole("button", { name: "All sessions" });
+    await user.click(screen.getByRole("button", { name: "All sessions" }));
+    await screen.findByRole("listbox");
     const again = container.querySelector<HTMLElement>("[data-scroller]") as HTMLElement;
-    expect(again.scrollTop).toBe(62 * 30);
-    expect(document.activeElement).toBe(screen.getByRole("tree"));
+    expect(again.scrollTop).toBe(56 * 30);
+    expect(document.activeElement).toBe(screen.getByRole("listbox"));
   });
 
   it("says so when there is nothing", async () => {
@@ -853,7 +592,7 @@ describe("the session page", () => {
     await user.click(within(ask).getByRole("button", { name: "Discard" }));
     expect(shown()).toMatchObject({ sheet: "sessions", editing: "none", confirmDiscard: false });
     expect(shown().sheetTarget).toBeFalsy();
-    expect(await screen.findByRole("tree")).toBeTruthy();
+    expect(await screen.findByRole("listbox")).toBeTruthy();
   });
 
   it("lists the memories from the session; click opens one, Archive hides it", async () => {
@@ -898,7 +637,7 @@ describe("the session page", () => {
     await user.click(await screen.findByRole("button", { name: "All sessions" }));
     expect(shown()).toMatchObject({ sheet: "sessions" });
     expect(shown().sheetTarget).toBeUndefined();
-    expect(await screen.findByRole("tree")).toBeTruthy();
+    expect(await screen.findByRole("listbox")).toBeTruthy();
   });
 
   it("opens the session's working folder", async () => {
@@ -929,7 +668,7 @@ describe("the session page", () => {
     serve([s], { a: { session: s } });
     const user = userEvent.setup();
     renderSheet();
-    await user.dblClick(within(await screen.findByRole("tree")).getByText("Session a"));
+    await user.dblClick(within(await screen.findByRole("listbox")).getByText("Session a"));
     const back = await screen.findByRole("button", { name: "All sessions" });
     expect(document.activeElement).toBe(back);
   });

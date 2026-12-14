@@ -4,7 +4,7 @@
   min-height: 0;
   position: relative;
   display: grid;
-  padding: 2px 0 0;
+  border-top: 1px solid var(--divider);
 }
 
 .nav,
@@ -16,36 +16,24 @@
   scrollbar-color: var(--muted) transparent;
 }
 
-/* Three layers, as in the Sessions sheet: the places in a sunken well, the memories on the sheet
-   itself, and the memory being read on a lifted pane. Margins inset the well and the pane inside
-   their grid columns, so the splitters stay on the column lines between them. */
+/* Three tonal steps, all from tokens: places sit deepest, the memories on the sheet itself, and the
+   memory being read a touch lifted, so each pane reads as its own surface without a heavier line. */
 .nav {
-  margin: 0 6px 12px 12px;
-  padding: 10px 8px 16px;
-  border-radius: var(--radius-well);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding: 12px 8px 16px;
+  background: var(--panel);
 }
 
 .search {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
-  margin: 0 0 14px;
-  padding: 0 6px 0 10px;
+  height: 32px;
+  margin: 0 4px 14px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-button);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
+  background: var(--raised);
   color: var(--muted);
-  transition: box-shadow var(--dur-fast) var(--ease);
-}
-.search:hover {
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
 }
 .search:focus-within {
   outline: 2px solid var(--focus);
@@ -76,11 +64,10 @@
   display: inline-grid;
   place-items: center;
   min-width: 18px;
-  height: 20px;
-  padding: 0 5px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-small);
-  background: var(--raised);
-  box-shadow: 0 0 0 var(--line-width) var(--edge-2);
   font: 11px / 1 var(--font-mono);
   color: var(--tertiary);
 }
@@ -118,24 +105,17 @@
   cursor: pointer;
 }
 .navItem:hover {
-  background: var(--tint-2);
+  background: var(--raised);
   color: var(--text);
 }
-/* Chosen: a raised chip with a full ring and a faint top light, as in the Sessions sheet. */
 .navItem[aria-selected="true"] {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    inset 0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--selected-ring);
   color: var(--text);
 }
 /* The pane that has the keys shows it by a stronger ring on its selection, never a white fill. */
 .nav[data-active="true"] .navItem[aria-selected="true"] {
-  box-shadow:
-    var(--rim-top),
-    inset 0 0 0 var(--line-width) var(--text-secondary),
-    var(--lift-1);
+  box-shadow: inset 0 0 0 1px var(--text-secondary);
 }
 
 .navIcon {
@@ -161,6 +141,7 @@
 /* ---- The memories ---- */
 .list {
   padding: 0 8px 24px;
+  border-left: 1px solid var(--divider);
   background: var(--sheet);
 }
 
@@ -169,9 +150,6 @@
 .list:has(.box:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
-}
-.nav:has(.box:focus-visible) {
-  outline-offset: 0;
 }
 
 /* The edges to drag (the shared ResizeHandle) sit on the lines between the panes. */
@@ -271,7 +249,7 @@
   place-items: center;
   width: 14px;
   height: 14px;
-  border: var(--line-width) solid var(--hairline);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-small);
   color: transparent;
 }
@@ -330,20 +308,14 @@
   contain-intrinsic-size: auto 62px;
 }
 .row:hover {
-  background: var(--tint-2);
+  background: var(--raised);
 }
 .row[aria-selected="true"] {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    inset 0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--selected-ring);
 }
 .list[data-active="true"] .row[aria-selected="true"] {
-  box-shadow:
-    var(--rim-top),
-    inset 0 0 0 var(--line-width) var(--text-secondary),
-    var(--lift-1);
+  box-shadow: inset 0 0 0 1px var(--text-secondary);
 }
 
 .rowTitle {
@@ -403,14 +375,9 @@
 
 /* ---- The memory ---- */
 .read {
-  margin: 0 12px 12px 6px;
-  padding: 18px clamp(20px, 4vw, 44px) 32px;
-  border-radius: var(--radius-well);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-1),
-    var(--lift-1);
+  border-left: 1px solid var(--divider);
+  padding: 18px clamp(20px, 4vw, 48px) 32px;
+  background: color-mix(in srgb, var(--raised) 45%, var(--sheet));
 }
 .readActions {
   display: flex;
@@ -438,23 +405,18 @@
 }
 
 .edit {
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-button);
-  background: var(--tint-1);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
+  background: none;
   color: var(--text);
   font: 500 13px / 1 var(--font-sans);
   cursor: pointer;
 }
 .edit:hover {
+  border-color: var(--line-strong);
   background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
 }
 .edit:focus-visible {
   outline: 2px solid var(--focus);
@@ -487,10 +449,8 @@
   gap: 10px 16px;
   max-width: 68ch;
   margin: 28px 0 0;
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding-top: 18px;
+  border-top: 1px solid var(--divider);
   font: 14px / 1.4 var(--font-sans);
 }
 .facts dt {
@@ -524,8 +484,11 @@
   grid-template-rows: fit-content(38%) minmax(0, 1fr);
 }
 .browser[data-columns="one"] > .nav {
-  margin: 0 12px 8px;
   padding-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
+}
+.browser[data-columns="one"] > .list {
+  border-left: 0;
 }
 
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
@@ -539,10 +502,7 @@
     outline-offset: -2px;
   }
 
-  .toggle:not(:focus-visible),
-  .nav,
-  .read,
-  .search {
+  .toggle:not(:focus-visible) {
     outline: 1px solid ButtonText;
   }
 }

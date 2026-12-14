@@ -18,9 +18,9 @@
   gap: 10px;
   width: 100%;
   max-width: 400px;
-  padding: 24px 24px 20px;
+  padding: 22px 22px 18px;
   background: var(--panel);
-  border-radius: var(--radius-window);
+  border-radius: var(--radius-island);
   box-shadow: var(--elevation-window);
   font-family: var(--font-sans);
   animation: arrive var(--dur) var(--ease);
@@ -55,28 +55,6 @@
   margin: 0;
 }
 
-/* A block of data inside the question (a list of what goes, a path) sits in a well. */
-.body ul,
-.body ol,
-.body pre {
-  margin: 8px 0 0;
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
-}
-
-.body ul,
-.body ol {
-  padding-left: 30px;
-}
-
-.body pre {
-  overflow-x: auto;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;
@@ -102,12 +80,5 @@
 @media (forced-colors: active) {
   .dialog {
     outline: 1px solid CanvasText;
-  }
-
-  .body ul,
-  .body ol,
-  .body pre {
-    outline: 1px solid ButtonText;
-    outline-offset: -1px;
   }
 }

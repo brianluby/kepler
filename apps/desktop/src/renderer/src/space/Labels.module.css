@@ -46,7 +46,6 @@
 }
 
 .planet:hover {
-  background: var(--tint-2);
   color: var(--text);
 }
 
@@ -81,10 +80,7 @@
 .fresh {
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  background: var(--tint-2);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
+  box-shadow: 0 0 0 1px var(--line-strong);
   color: var(--text);
 }
 

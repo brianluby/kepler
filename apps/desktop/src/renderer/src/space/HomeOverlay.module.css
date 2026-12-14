@@ -36,23 +36,15 @@
 .legend {
   display: flex;
   flex-direction: column;
-  width: 240px;
+  width: 220px;
   min-height: 0;
   margin-block: auto;
-  padding: 10px 6px 12px;
-  border-radius: var(--radius-well);
-  background: var(--well);
-  box-shadow: var(--recess);
 }
 
 .latest {
   flex: none;
   width: 300px;
   margin-top: 16px;
-  padding: 10px 6px 8px;
-  border-radius: var(--radius-well);
-  background: var(--well);
-  box-shadow: var(--recess);
 }
 
 /* The legend's rows scroll on their own when they don't fit. A thin bar, the wheel and the
@@ -112,7 +104,7 @@
 
 .row:hover,
 .save:hover {
-  background: var(--tint-2);
+  background: var(--raised);
 }
 
 .row:focus-visible,

@@ -167,11 +167,9 @@ describe("Settings → Updates", () => {
     await renderUpdates();
     act(() => push(snap({ status: "downloading", version: "0.2.0", percent: 57, manual: true })));
     expect(screen.getByText("Downloading Kepler 0.2.0: 57%")).toBeTruthy();
-    const check = screen.getByRole("button", { name: "Check for updates" });
-    expect(check.getAttribute("aria-disabled")).toBe("true");
-    expect((check as HTMLButtonElement).disabled).toBe(false);
-    await userEvent.click(check);
-    expect(bridge.check).not.toHaveBeenCalled();
+    expect(
+      (screen.getByRole("button", { name: "Check for updates" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it("offers the restart once ready, even with the notice dismissed", async () => {

@@ -1,17 +1,14 @@
-/* A small lifted popover under the chip: 272px, its rows in a well inside. It drops from the chip. */
+/* A small popover under the chip: 272px, 30px rows, the menu recipe. It drops from the chip. */
 .popover {
   position: absolute;
   z-index: var(--layer-popover);
   top: calc(100% + 8px);
   left: 0;
   width: 272px;
-  padding: 4px 4px 6px;
+  padding: 4px;
   border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-3);
+  background: var(--popover);
+  box-shadow: var(--elevation-popover);
   transform-origin: 0 0;
   /* The menu recipe (MoreMenu, the palette): drops in quickly, closes at once. */
   animation: drop var(--dur-fast) var(--ease);
@@ -40,10 +37,7 @@
 
 .rows {
   margin: 0;
-  padding: 3px;
-  border-radius: var(--radius-row);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding: 0;
   list-style: none;
 }
 
@@ -123,14 +117,13 @@
 
 .action:hover {
   background: var(--raised);
-  box-shadow: 0 0 0 var(--line-width) var(--edge-2);
   color: var(--text);
 }
 
 .retryFailed {
   background: var(--failure-fill);
   color: var(--failure-text);
-  box-shadow: inset 0 0 0 var(--line-width) var(--failure-line);
+  box-shadow: inset 0 0 0 1px var(--failure-line);
 }
 
 .retryFailed:hover {
@@ -171,13 +164,7 @@
     outline: 1px solid CanvasText;
   }
 
-  .rows {
-    outline: 1px solid ButtonText;
-    outline-offset: -1px;
-  }
-
-  .retryFailed:not(:focus-visible),
-  .action:hover:not(:focus-visible) {
+  .retryFailed:not(:focus-visible) {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
   }

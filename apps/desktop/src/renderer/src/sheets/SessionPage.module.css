@@ -1,8 +1,6 @@
 /* One session. A bar of actions on top, then a column that scrolls: the title, the summary in
    the memory type, the memories, the transcript. The memory type is for the user's (title, summary, memories, what was
-   said); sans is the app. In the Sessions reading pane's language (2026-12-13): the column is one
-   lifted pane on the sheet; what is put into it (the status, the notice, a run's steps) is a
-   sunken well, and the memories and the user's messages are quiet raised chips. */
+   said); sans is the app. */
 
 .page {
   display: flex;
@@ -41,15 +39,9 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
-  max-width: 780px;
-  margin: 4px auto 0;
-  padding: 28px 32px 32px;
-  border-radius: var(--radius-well);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-1),
-    var(--lift-1);
+  max-width: 720px;
+  margin: 0 auto;
+  padding-top: 12px;
 }
 
 .state {
@@ -100,10 +92,9 @@
 
 .notice {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding: 9px 12px;
+  border-radius: var(--radius-button);
+  background: var(--raised);
   color: var(--text-secondary);
   font-size: 12.5px;
   line-height: 1.45;
@@ -118,8 +109,8 @@
   gap: 4px;
   padding: 14px 16px;
   border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  background: var(--raised);
+  box-shadow: var(--ring-hairline);
 }
 
 .statusTitle {
@@ -185,7 +176,7 @@
 }
 
 .summary:hover {
-  background: var(--tint-2);
+  background: var(--raised);
 }
 
 .summary::selection,
@@ -198,7 +189,6 @@
 .memories {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -209,18 +199,8 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 12px;
-  padding: 8px 8px 8px 14px;
-  border-radius: var(--radius-card);
-  background: var(--tint-1);
-  box-shadow: 0 0 0 var(--line-width) var(--edge-1);
-  transition:
-    background-color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-fast) var(--ease);
-}
-
-.memory:hover {
-  background: var(--raised);
-  box-shadow: 0 0 0 var(--line-width) var(--edge-3);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
 }
 
 .memoryOpen {
@@ -288,12 +268,9 @@
 }
 
 .message[data-from="user"] {
-  padding: 10px 16px;
+  padding: 8px 12px;
   border-radius: var(--radius-card);
   background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-1);
 }
 
 .who {
@@ -394,11 +371,8 @@
   flex-direction: column;
   gap: 3px;
   margin: 0;
-  padding: 10px 14px 10px 16px;
+  padding: 0 0 0 15px;
   list-style: none;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
   color: var(--text-secondary);
   font-size: 12.5px;
   line-height: 1.45;
@@ -422,12 +396,7 @@
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
-  .column,
-  .notice,
-  .status,
-  .steps,
-  .memory,
-  .message[data-from="user"] {
+  .status:not(:focus-visible) {
     outline: 1px solid ButtonText;
   }
 }

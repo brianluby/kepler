@@ -2,18 +2,9 @@
 // scripts/dev-bridge.mjs. Loaded by main.tsx only when VITE_KEPLER_BRIDGE is set, which the
 // packaged app never has. Answers and live changes arrive as Server-Sent Events; calls go out
 // as POSTs. The app's own code sees an ordinary port.
-import type { UpdateSnapshot } from "../../shared/updates";
 import type { RpcClient } from "./rpc";
 
 const NOT_HERE = "Not available in the browser preview. Use the app for this.";
-
-const DEV_UPDATES: UpdateSnapshot = {
-  current: "dev (browser)",
-  mode: "install",
-  state: { status: "unavailable" },
-  dismissed: null,
-  lastUpToDate: null,
-};
 
 /** Connects `rpc` to the bridge, and stands in for the preload's `window.kepler`. */
 export async function connectBridge(base: string, rpc: RpcClient): Promise<void> {
@@ -39,15 +30,6 @@ export async function connectBridge(base: string, rpc: RpcClient): Promise<void>
       return onboarding;
     },
     appInfo: async () => ({ version: "dev (browser)", dataDir: info.dataDir, logsDir: "" }),
-    // As a development build of the app answers: it never checks for updates.
-    updates: {
-      get: async () => DEV_UPDATES,
-      check: async () => DEV_UPDATES,
-      restart: async () => {},
-      download: async () => {},
-      dismiss: async () => {},
-      onChange: () => () => {},
-    },
     pickFolder: () => Promise.reject(new Error(NOT_HERE)),
     pickClaudeExe: () => Promise.reject(new Error(NOT_HERE)),
     openFolder: () => Promise.reject(new Error(NOT_HERE)),

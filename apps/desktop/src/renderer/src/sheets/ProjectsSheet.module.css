@@ -11,34 +11,14 @@
 }
 
 .toggle {
-  background: var(--tint-1);
-  color: var(--text);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
-}
-
-.toggle:hover {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
-}
-
-/* Pressed ("Show archived" on): raised, with the full ring. */
-.toggle[aria-pressed="true"] {
-  background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--selected-ring),
-    var(--lift-1);
+  box-shadow: var(--ring-hairline);
 }
 
 .body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -57,15 +37,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  /* The projects are one lifted group: the rows sit inside it, 1px dividers between them. */
-  flex: none;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
+  border-top: 1px solid var(--hairline);
 }
 
 .row {
@@ -75,18 +47,14 @@
   gap: 16px;
   align-items: center;
   min-height: 64px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--divider);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hairline);
   transition: background-color var(--dur-fast) var(--ease);
-}
-
-.row:last-child {
-  border-bottom: 0;
 }
 
 .row:hover,
 .row:has(.open:focus-visible) {
-  background: var(--tint-2);
+  background: var(--raised);
 }
 
 .row:has(.open:focus-visible) {
@@ -145,7 +113,7 @@
 
 .counts {
   display: grid;
-  grid-template-columns: 12ch 11ch 13ch;
+  grid-template-columns: 9.5ch 9.5ch 13ch;
   gap: 12px;
   margin: 0;
   color: var(--text-secondary);
@@ -219,11 +187,8 @@
   gap: 18px;
   padding: 20px;
   border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
+  background: var(--raised);
+  box-shadow: var(--ring-hairline);
 }
 
 .formHead {
@@ -241,21 +206,20 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
 .nameField,
 .descriptionField {
   width: 100%;
-  padding: 7px 11px;
+  padding: 4px 8px;
+  margin-left: -8px;
   border: 0;
-  border-radius: var(--radius-button);
-  background: var(--well);
-  box-shadow: var(--recess);
+  border-radius: var(--radius-control, 6px);
+  background: transparent;
   color: var(--text);
   resize: none;
-  transition: box-shadow var(--dur-fast) var(--ease);
 }
 
 .nameField {
@@ -277,13 +241,13 @@
 
 .nameField:hover,
 .descriptionField:hover {
-  box-shadow: var(--recess-on);
+  background: var(--sheet);
 }
 
 .nameField:focus-visible,
 .descriptionField:focus-visible {
+  background: var(--sheet);
   outline: 2px solid var(--focus);
-  outline-offset: 0;
 }
 
 .formFoot {
@@ -294,7 +258,7 @@
   align-items: center;
   justify-content: space-between;
   padding-top: 14px;
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--hairline);
 }
 
 .formActions {
@@ -336,30 +300,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
 }
 
 .archivedRow {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
-  padding: 6px 12px 6px 16px;
-  border-bottom: 1px solid var(--divider);
-}
-
-.archivedRow:last-child {
-  border-bottom: 0;
-}
-
-.archivedRow:hover {
-  background: var(--tint-2);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hairline);
 }
 
 .archivedName {
@@ -376,24 +324,15 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 var(--line-width) var(--edge-3);
+  box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
   .toggle:not(:focus-visible),
-  .form:not(:focus-visible),
-  .rows,
-  .archivedList,
-  .nameField:not(:focus-visible),
-  .descriptionField:not(:focus-visible) {
+  .form:not(:focus-visible) {
     outline: 1px solid ButtonText;
-  }
-
-  .toggle[aria-pressed="true"]:not(:focus-visible) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
   }
 
   .formPlanetEmpty:not(:focus-visible) {

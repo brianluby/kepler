@@ -27,7 +27,7 @@ test.afterEach(async () => {
 /** Visible list columns of the List and Sessions sheets (not the Places nav): the scrolling column. */
 async function listWidths(page: Page): Promise<{ label: string; width: number; height: number }[]> {
   return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('[role="listbox"], [role="tree"]')]
+    [...document.querySelectorAll<HTMLElement>('[role="listbox"]')]
       .filter((el) => el.getAttribute("aria-label") !== "Places")
       .filter((el) => el.getAttribute("aria-label") !== "Projects")
       .map((el) => {

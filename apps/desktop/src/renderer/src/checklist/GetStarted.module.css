@@ -52,12 +52,9 @@
 /* "n of 5": mono, in a quiet pill. */
 .pill {
   margin-right: auto;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: var(--radius-pill);
-  background: var(--tint-1);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
+  box-shadow: inset 0 0 0 1px var(--hairline);
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-stretch: var(--mono-stretch);
@@ -66,12 +63,11 @@
 
 /* A thin bar that fills as items are done. */
 .meter {
-  height: 4px;
+  height: 2px;
   margin: 0 14px;
   overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--well);
-  box-shadow: var(--recess);
+  border-radius: 2px;
+  background: var(--divider);
 }
 
 .meter i {
@@ -106,16 +102,9 @@
   font-size: 13px;
 }
 
-/* The items sit in one lifted group on the island; each row lights under the pointer. */
 .list {
-  margin: 10px 10px 10px;
-  padding: 4px;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
+  margin: 0;
+  padding: 8px 8px 10px;
   list-style: none;
 }
 
@@ -123,15 +112,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 8px;
-  border-radius: var(--radius-row);
+  padding: 6px;
   color: var(--text-secondary);
   font-size: 13px;
-  transition: background-color var(--dur-fast) var(--ease);
-}
-
-.item:hover {
-  background: var(--tint-2);
 }
 
 .item[data-done] {
@@ -205,10 +188,9 @@
   margin: 0 1px;
   padding: 1px 5px;
   border-radius: var(--radius-small);
-  background: var(--tint-1);
   box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
+    inset 0 0 0 1px var(--hairline),
+    inset 0 -1px 0 var(--line-strong);
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-stretch: var(--mono-stretch);
@@ -220,10 +202,8 @@
     border: 1px solid CanvasText;
   }
 
-  .pill,
-  .list,
-  .meter {
-    outline: 1px solid CanvasText;
+  .pill {
+    border: 1px solid CanvasText;
   }
 
   .mark {

@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
-  ANTIGRAVITY_PATH,
   CLAUDE_PATH,
   COPILOT_PATH,
   CURSOR_PATH,
@@ -26,7 +25,6 @@ describe("agent marks", () => {
     expect(COPILOT_PATH).toBe(pathIn("githubcopilot"));
     expect(GEMINI_PATH).toBe(pathIn("googlegemini"));
     expect(ZED_PATH).toBe(pathIn("zedindustries"));
-    expect(ANTIGRAVITY_PATH).toBe(pathIn("antigravity"));
   });
 
   it("every SVG file is listed in the README, and every mark an agent uses comes from one", () => {

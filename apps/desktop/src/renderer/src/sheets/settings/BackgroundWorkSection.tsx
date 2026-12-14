@@ -68,13 +68,8 @@ export function BackgroundWorkSection() {
             <button
               type="button"
               className={controls.secondary}
-              aria-disabled={
-                retry.isPending || (s.failed === 0 && s.waitingForClaude === 0) || undefined
-              }
-              onClick={() => {
-                if (retry.isPending || (s.failed === 0 && s.waitingForClaude === 0)) return;
-                retry.mutate({}, { onSuccess: () => refresh("jobStatus") });
-              }}
+              disabled={retry.isPending || (s.failed === 0 && s.waitingForClaude === 0)}
+              onClick={() => retry.mutate({}, { onSuccess: () => refresh("jobStatus") })}
             >
               Retry failed
             </button>
@@ -87,11 +82,10 @@ export function BackgroundWorkSection() {
             <button
               type="button"
               className={controls.secondary}
-              aria-disabled={pause.isPending || undefined}
-              onClick={() => {
-                if (pause.isPending) return;
-                pause.mutate({ paused: !s.paused }, { onSuccess: () => refresh("jobStatus") });
-              }}
+              disabled={pause.isPending}
+              onClick={() =>
+                pause.mutate({ paused: !s.paused }, { onSuccess: () => refresh("jobStatus") })
+              }
             >
               {s.paused ? "Resume summaries" : "Pause summaries"}
             </button>
