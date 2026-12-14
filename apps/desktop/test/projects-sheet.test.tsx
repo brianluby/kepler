@@ -199,7 +199,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the Projects sheet rows", () => {
-  it("show name, ramp swatch, counts and last activity; About me comes first", async () => {
+  it("show name, ramp swatch and the counts and last activity as figures; About me comes first", async () => {
     renderSheet();
     await screen.findByText("Active yesterday");
     expect(screen.getByRole("button", { name: "New project" })).toBeTruthy();
@@ -214,7 +214,10 @@ describe("the Projects sheet rows", () => {
     expect(thesis.textContent).toContain("20 memories");
     expect(thesis.textContent).toContain("2 sessions");
     expect(thesis.textContent).toContain("Active yesterday");
-    expect(thesis.textContent).toContain("Chapters, sources and the argument.");
+    // Text diet: the description is no longer repeated on the row, and the figures are tooltipped.
+    expect(thesis.textContent).not.toContain("Chapters, sources and the argument.");
+    expect(within(thesis).getByTitle("20 memories")).toBeTruthy();
+    expect(within(thesis).getByTitle("2 sessions")).toBeTruthy();
     expect(thesis.querySelector('[data-ramp="slate-blue"]')).toBeTruthy();
 
     const quan = tiles.find((t) =>

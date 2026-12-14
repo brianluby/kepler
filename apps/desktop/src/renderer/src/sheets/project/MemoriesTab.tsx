@@ -143,7 +143,7 @@ export function MemoriesTab({
       <p className={styles.help} aria-live="polite">
         {filtered
           ? `${shown.length} of ${memories.length} ${shown.length === 1 ? "matches" : "match"}`
-          : `${memories.length} memories, pinned first`}
+          : `${memories.length} memories`}
       </p>
 
       {shown.length === 0 ? (
@@ -190,7 +190,7 @@ export function MemoriesTab({
       )}
       {shown.length > SHOWN_MAX && (
         <p className={styles.help}>
-          Showing the newest {SHOWN_MAX} of {shown.length}. Search or pick a kind to narrow them.
+          Showing the newest {SHOWN_MAX} of {shown.length}.
         </p>
       )}
     </div>

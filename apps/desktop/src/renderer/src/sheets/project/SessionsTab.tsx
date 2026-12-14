@@ -53,7 +53,7 @@ export function SessionsTab({
         <p className={styles.help}>
           {sessions.length === 0
             ? "No sessions in this project yet."
-            : `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}${waiting > 0 ? `, ${waiting} waiting for a summary` : ", all summarized"}.`}
+            : `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}${waiting > 0 ? `, ${waiting} waiting for a summary` : ""}`}
         </p>
         {clients.length > 1 && (
           <fieldset className={styles.chips}>
@@ -90,7 +90,7 @@ export function SessionsTab({
               return (
                 <li key={s.id} className={styles.stop}>
                   <span className={styles.rail} aria-hidden="true">
-                    <AgentMark agent={s.client as Agent} size={15} tile />
+                    <AgentMark agent={s.client as Agent} size={16} />
                   </span>
                   <div className={styles.card} data-open={isOpen ? "" : undefined}>
                     <button

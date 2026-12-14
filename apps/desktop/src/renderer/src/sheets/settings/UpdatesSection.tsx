@@ -6,13 +6,7 @@ import {
   type UpdateSnapshot,
 } from "../../../../shared/updates";
 import controls from "../../components/controls.module.css";
-import {
-  FailedIcon,
-  PrivacyIcon,
-  SummarizedIcon,
-  UpdateIcon,
-  WaitingIcon,
-} from "../../components/icons";
+import { FailedIcon, SummarizedIcon, UpdateIcon, WaitingIcon } from "../../components/icons";
 import { useUpdates } from "../../updates/useUpdates";
 import { ExternalLink } from "./AboutSection";
 import { ErrorText, formatWhen, Rows, Section, SettingRow } from "./Section";
@@ -202,7 +196,6 @@ function UsageCountRow() {
       {enabled !== null && (
         <Rows>
           <SettingRow
-            icon={<PrivacyIcon />}
             title={UPDATES_COPY.usageTitle}
             titleFor={id}
             help={UPDATES_COPY.usageHelp}

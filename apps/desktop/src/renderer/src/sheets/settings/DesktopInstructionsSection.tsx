@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import controls from "../../components/controls.module.css";
-import { InstructionsIcon } from "../../components/icons";
 import { useDesktopInstructions } from "../../data/queries";
 import { ErrorText, MoreOptions, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
@@ -37,9 +36,8 @@ export function DesktopInstructionsSection({ bare }: { bare?: boolean }) {
 
   return (
     <Section id="desktop-instructions" bare={bare}>
-      <p className={styles.lead}>{DESKTOP_COPY.lead}</p>
       <Rows>
-        <SettingRow icon={<InstructionsIcon />} title={DESKTOP_COPY.title} help={DESKTOP_COPY.help}>
+        <SettingRow title={DESKTOP_COPY.title} help={DESKTOP_COPY.help}>
           <span role="status" className={styles.hint}>
             {copied ? DESKTOP_COPY.copied : ""}
           </span>

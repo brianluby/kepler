@@ -1,20 +1,20 @@
-/* The reading panel: one island on the right of the space, the island elevation. It slides
+/* The reading panel: a pane flush to the right edge of the space, split from it by a 1px line. It slides
    in from the right (--dur-slow), slides back out (--dur) and widens for History; with reduced
    motion it fades instead.
    The memory type for the memory, the app's smaller, dimmer type for everything around it. */
 .panel {
   position: absolute;
   z-index: var(--layer-panel);
-  top: 16px;
-  right: 16px;
-  bottom: 16px;
+  top: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-direction: column;
   /* The width is set inline: 420px (640px for History) until the person drags the left edge. */
-  max-width: calc(100% - 32px);
+  max-width: 100%;
   background: var(--panel);
-  border-radius: var(--radius-island);
-  box-shadow: var(--elevation-island);
+  border-left: 1px solid var(--hairline);
+  border-radius: var(--radius-flush);
   overflow: hidden;
   font-family: var(--font-sans);
   animation: slide-in var(--dur-slow) var(--ease);
@@ -32,13 +32,13 @@
 
 .panel[data-closing] {
   opacity: 0;
-  transform: translateX(calc((100% + 16px) * var(--motion)));
+  transform: translateX(calc(100% * var(--motion)));
 }
 
 @keyframes slide-in {
   from {
     opacity: 0;
-    transform: translateX(calc((100% + 16px) * var(--motion)));
+    transform: translateX(calc(100% * var(--motion)));
   }
 }
 

@@ -48,11 +48,11 @@ export function resumeCommand(s: Pick<SessionRowView, "id" | "client" | "cwd">):
   return null;
 }
 
-const PENDING_TEXT: Record<Exclude<ReturnType<typeof sessionStatus>, "summarized">, string> = {
-  failed: "The summarizer stopped on this one. Try again from the session page.",
-  queued: "Kepler is writing the summary in the background.",
-  waiting_for_claude: "Kepler will write the summary when Claude is available.",
-  not_summarized: "There's no summary yet. Open the session to read it, or to have it summarized.",
+/** What to do next, where the state's own label doesn't already say it. */
+const PENDING_TEXT: Partial<Record<ReturnType<typeof sessionStatus>, string>> = {
+  failed: "Open the session to retry.",
+  waiting_for_claude: "Starts when Claude is available.",
+  not_summarized: "Open the session to summarize it.",
 };
 
 export interface PaneProject {
@@ -385,7 +385,7 @@ function Summary({
           <span className={styles.state} data-status={status}>
             {STATUS_LABEL[status]}
           </span>
-          <p className={styles.note}>{PENDING_TEXT[status]}</p>
+          {PENDING_TEXT[status] && <p className={styles.note}>{PENDING_TEXT[status]}</p>}
         </div>
       ) : error ? (
         <p className={styles.note} role="alert">
@@ -435,7 +435,7 @@ function Memories({
   return (
     <div className={styles.summary}>
       {memories.length === 0 ? (
-        <p className={styles.note}>Nothing was saved to Kepler in this session.</p>
+        <p className={styles.note}>No memories saved.</p>
       ) : (
         <ul className={styles.memories}>
           {memories.map((m) => (
@@ -498,10 +498,7 @@ export function FoldPane({
           {title}
         </h2>
         <div className={styles.summary} data-flush="">
-          <p className={styles.note}>
-            Each ran under five minutes and was never summarized. Open the group to look at them one
-            by one, or archive them together.
-          </p>
+          <p className={styles.note}>Each under five minutes, never summarized.</p>
           {error && (
             <p className={controls.error} role="alert">
               {error}

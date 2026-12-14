@@ -41,14 +41,17 @@ import {
   joinedClients,
   joinedNext,
   type RowLines,
+  SHORT_FAILURE,
 } from "./connect-notes";
 import { ErrorText, Section } from "./Section";
 import settings from "./settings.module.css";
 
 // Settings → Connected agents (and first run's Connect step), on the one connect store (area 1,
-// part 2): no button until presence is known; one list with a row per agent on this PC (its mark,
-// name, ONE line, and one control: Connect, Reconnect, a failure's button, or Connected with a ⋯
-// menu for Check again, Restart and Disconnect); the agents that aren't here folded into one row;
+// part 2): no button until presence is known; one list with a row per agent on this PC (its bare
+// mark, name, a line only for a step, a failure or an update left behind, and one control: Connect,
+// Reconnect, a failure's button, or Connected with a ⋯ menu for Check again, Restart and
+// Disconnect); a failure is the mark with a red dot and a short reason (the sentence is its
+// tooltip); the agents that aren't here folded into one row ("N not on this PC");
 // "Connect all N" when two or more can be connected; a banner when a run connects something; and
 // "What does connecting change?" as a popover of plain sentences.
 // Nothing here ever shows a back-end message for a connect call: every failure is a code, and its
@@ -149,16 +152,6 @@ export function AgentsSection({ bare, firstRun }: { bare?: boolean; firstRun?: b
   const connectedCount = status
     ? present.filter((c) => shownState(status, c) === "connected").length
     : 0;
-  const allConnected = status !== null && present.length > 0 && connectedCount === present.length;
-  // The lead never promises what a row contradicts: briefings while Git for Windows is missing,
-  // or Claude Code sessions when Claude Code isn't on this PC.
-  const lead = !allConnected
-    ? SECTION_TEXT.lead
-    : codeMissing
-      ? SECTION_TEXT.allConnectedDesktop
-      : status?.claudeCode.gitBash === false
-        ? SECTION_TEXT.allConnectedShort
-        : SECTION_TEXT.allConnected;
 
   // The run just ended and no status read has answered since: its lines show as they are.
   const runJustEnded = snap.runUnconfirmed;
@@ -429,13 +422,26 @@ export function AgentsSection({ bare, firstRun }: { bare?: boolean; firstRun?: b
     );
   };
 
-  /** A row's one line: a note (a step, a failure, a Disconnect's end), else what its state says. */
-  const lineOf = ({ client, shown, lines }: RowData) => {
+  /** A row says Claude Code's program is missing (its folder is here): a failure without a run. */
+  const unfound = ({ client, shown }: RowData) =>
+    client === "claude-code" &&
+    shown !== "connected" &&
+    status !== null &&
+    claudeCodeUnfound(status);
+
+  /**
+   * A row's one line, only when something is going on: a note (a step, a failure, a Disconnect's
+   * end) or an update left behind. A quiet row has none. A failure shows its short reason with the
+   * sentence as a tooltip and, for a screen reader, in full.
+   */
+  const lineOf = (data: RowData) => {
+    const { shown, lines } = data;
     const note = lines.primary;
     const swap = armed.current || undefined;
     if (note) {
       const failed = note.tone === "failed";
       const working = note.tone === "progress";
+      const short = failed ? note.short : undefined;
       return (
         <div
           key={`${note.key}:${note.text}`}
@@ -447,14 +453,26 @@ export function AgentsSection({ bare, firstRun }: { bare?: boolean; firstRun?: b
           data-result-line
         >
           {working && <span className={styles.spinner} aria-hidden="true" />}
-          <span>{note.text}</span>
+          {short ? (
+            <>
+              <span className={styles.sr}>{note.text}</span>
+              <span aria-hidden="true" title={note.text}>
+                {short}
+              </span>
+            </>
+          ) : (
+            <span>{note.text}</span>
+          )}
         </div>
       );
     }
-    if (client === "claude-code" && shown !== "connected" && status && claudeCodeUnfound(status)) {
+    if (unfound(data)) {
       return (
         <div key="unfound" className={styles.line} data-tone="failed" data-swap={swap}>
-          <span>{SECTION_TEXT.programNotFound}</span>
+          <span className={styles.sr}>{SECTION_TEXT.programNotFound}</span>
+          <span aria-hidden="true" title={SECTION_TEXT.programNotFound}>
+            {SHORT_FAILURE.claude_not_found}
+          </span>
         </div>
       );
     }
@@ -466,18 +484,20 @@ export function AgentsSection({ bare, firstRun }: { bare?: boolean; firstRun?: b
         </div>
       );
     }
-    return (
-      <div key={shown} className={styles.line} data-swap={swap}>
-        <span>{shown === "missing" ? SECTION_TEXT.notHere : gainText(client)}</span>
-      </div>
-    );
+    return null;
   };
 
   const row = (data: RowData) => (
     <li key={data.client} className={styles.row} data-client={data.client} data-shown={data.shown}>
-      <MarkTile client={data.client} />
+      <MarkTile
+        client={data.client}
+        failed={data.lines.primary?.tone === "failed" || unfound(data)}
+      />
       <div className={styles.meta}>
-        <div className={styles.name}>{CLIENT_NAMES[data.client]}</div>
+        {/* What the agent gains from Kepler is a tooltip, not a line on every row. */}
+        <div className={styles.name} title={gainText(data.client)}>
+          {CLIENT_NAMES[data.client]}
+        </div>
         {lineOf(data)}
       </div>
       <div className={styles.right}>{control(data)}</div>
@@ -493,9 +513,6 @@ export function AgentsSection({ bare, firstRun }: { bare?: boolean; firstRun?: b
     <Section id="agents" bare={bare}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: focus is only watched here, so it can be brought back when a focused control goes away */}
       <div ref={root} className={settings.connect} tabIndex={-1} onFocus={onFocus} onBlur={onBlur}>
-        {/* First run has its own lead above the list, and the banner says what connecting did. */}
-        {!firstRun && <p className={settings.lead}>{lead}</p>}
-
         {!status && !statusError && (
           <p className={settings.result} role="status">
             {STATUS_TEXT.checking}

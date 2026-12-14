@@ -1,7 +1,7 @@
 import type { ProjectRamp, ProjectSummary } from "@kepler/backend/protocol";
 import { useEffect, useId, useMemo, useState } from "react";
 import controls from "../components/controls.module.css";
-import { PlusIcon } from "../components/icons";
+import { ClockIcon, MemoryIcon, PlusIcon, SessionsIcon } from "../components/icons";
 import { useCreateProject, useRestoreProject } from "../data/mutations";
 import { useMemories, useProjects, useRefreshProjects, useSessions } from "../data/queries";
 import { useAppState } from "../state/app-state";
@@ -16,6 +16,7 @@ import {
   memoriesLabel,
   memoriesNoun,
   type ProjectStats,
+  sessionsLabel,
   sessionsNoun,
   sinceLabel,
   sortForTiles,
@@ -25,13 +26,28 @@ import {
 import { RampPicker } from "./RampPicker";
 import { SheetFrame } from "./SheetFrame";
 
+const DAY_MS = 86_400_000;
+const startOfDay = (time: number) => {
+  const d = new Date(time);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+/** When it was last active, in a few characters: "today", "3d", or the date after a week. */
+function ago(iso: string, now: number = Date.now()): string {
+  const days = Math.floor((startOfDay(now) - startOfDay(Date.parse(iso))) / DAY_MS);
+  if (days <= 0) return "today";
+  if (days < 7) return `${days}d`;
+  return dayFormat.format(new Date(iso));
+}
+
 const NO_STATS: ProjectStats = { memories: 0, sessions: 0, lastActivity: null };
 
 /**
  * The Projects sheet: About me first (the sun), then one full-width row per project, biggest
- * first. A row gives the name and description the sheet's width and lines the counts up in
- * columns, so projects read and compare at a glance. A row opens the project's page. The palette can open the sheet at a
- * project (`sheetTarget` is its id).
+ * first. A row is the name and, right-aligned in mono, its memories, sessions and when it was
+ * last active (each named by an icon, the words in a tooltip), so projects compare at a glance.
+ * A row opens the project's page. The palette can open the sheet at a project (`sheetTarget` is
+ * its id).
  */
 export function ProjectsSheet() {
   const [{ sheetTarget, sheetSeq }] = useAppState();
@@ -128,19 +144,12 @@ export function ProjectsSheet() {
               />
             )}
             <ul className={styles.rows} aria-label="Projects">
-              <Row
-                ramp="sun"
-                name="About me"
-                description="What Claude knows about you, whichever project you're in."
-                stats={about}
-                onOpen={() => setPageId(ABOUT_ME)}
-              />
+              <Row ramp="sun" name="About me" stats={about} onOpen={() => setPageId(ABOUT_ME)} />
               {active.map((p) => (
                 <Row
                   key={p.id}
                   ramp={p.color}
                   name={p.name}
-                  description={p.description}
                   stats={{ ...(stats.get(p.id) ?? NO_STATS), memories: p.memoryCount }}
                   onOpen={() => setPageId(p.id)}
                 />
@@ -150,10 +159,7 @@ export function ProjectsSheet() {
         )}
 
         {projects.isSuccess && active.length === 0 && !creating && (
-          <p className={styles.empty}>
-            No projects yet. A project holds the memories, sessions and folders for one piece of
-            work. Claude can start one, or you can.
-          </p>
+          <p className={styles.empty}>No projects yet. Claude can start one, or you can.</p>
         )}
 
         {showArchived && <Archived projects={archived} />}
@@ -167,13 +173,11 @@ export function ProjectsSheet() {
 function Row({
   ramp,
   name,
-  description,
   stats,
   onOpen,
 }: {
   ramp: ProjectRamp | "sun";
   name: string;
-  description: string;
   stats: ProjectStats;
   onOpen(): void;
 }) {
@@ -185,26 +189,43 @@ function Row({
       <span className={styles.planet}>
         <PlanetSwatch ramp={ramp} size={planet} />
       </span>
-      <div className={styles.words}>
-        {/* The name is the row's button; its ::after covers the whole row. */}
-        <button type="button" className={styles.open} onClick={onOpen}>
-          {name}
-        </button>
-        {description.trim() !== "" && <p className={styles.description}>{description}</p>}
-      </div>
+      {/* The name is the row's button; its ::after covers the whole row. */}
+      <button type="button" className={styles.open} onClick={onOpen}>
+        {name}
+      </button>
       <p className={styles.counts}>
-        <span className={styles.count}>
-          <strong>{stats.memories.toLocaleString()}</strong> {memoriesNoun(stats.memories)}
+        <span className={styles.figure} title={memoriesLabel(stats.memories)}>
+          <MemoryIcon />
+          <strong>{stats.memories.toLocaleString()}</strong>
+          <span className={styles.srOnly}> {memoriesNoun(stats.memories)}</span>
         </span>
-        <span className={styles.count}>
+        <span className={styles.figure} title={sun ? undefined : sessionsLabel(stats.sessions)}>
           {sun ? null : (
             <>
-              <strong>{stats.sessions.toLocaleString()}</strong> {sessionsNoun(stats.sessions)}
+              <SessionsIcon />
+              <strong>{stats.sessions.toLocaleString()}</strong>
+              <span className={styles.srOnly}> {sessionsNoun(stats.sessions)}</span>
             </>
           )}
         </span>
-        <span className={styles.since}>
-          {stats.lastActivity ? `Active ${sinceLabel(stats.lastActivity)}` : "Nothing yet"}
+        <span
+          className={styles.figure}
+          title={
+            stats.lastActivity ? `Active ${sinceLabel(stats.lastActivity)}` : "No activity yet"
+          }
+        >
+          <ClockIcon />
+          {stats.lastActivity ? (
+            <>
+              <strong>{ago(stats.lastActivity)}</strong>
+              <span className={styles.srOnly}> {`Active ${sinceLabel(stats.lastActivity)}`}</span>
+            </>
+          ) : (
+            <>
+              <strong aria-hidden="true">-</strong>
+              <span className={styles.srOnly}> No activity yet</span>
+            </>
+          )}
         </span>
       </p>
     </li>

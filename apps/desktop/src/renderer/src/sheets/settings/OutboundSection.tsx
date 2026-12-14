@@ -1,10 +1,3 @@
-import {
-  ActivityIcon,
-  PrivacyIcon,
-  SearchIcon,
-  SummariesIcon,
-  UpdateIcon,
-} from "../../components/icons";
 import { useOutboundLog } from "../../data/queries";
 import { ErrorText, formatWhen, MoreOptions, Rows, Section, SettingRow } from "./Section";
 import styles from "./settings.module.css";
@@ -23,36 +16,16 @@ export function OutboundSection() {
 
   return (
     <Section id="outbound">
-      <p className={styles.lead}>{OUTBOUND_COPY.lead}</p>
       <Rows>
-        <SettingRow
-          icon={<SummariesIcon />}
-          title={OUTBOUND_COPY.summaries.title}
-          help={OUTBOUND_COPY.summaries.help}
-        />
-        <SettingRow
-          icon={<SearchIcon />}
-          title={OUTBOUND_COPY.model.title}
-          help={OUTBOUND_COPY.model.help}
-        />
-        <SettingRow
-          icon={<UpdateIcon />}
-          title={OUTBOUND_COPY.updates.title}
-          help={OUTBOUND_COPY.updates.help}
-        />
-        <SettingRow
-          icon={<ActivityIcon />}
-          title={OUTBOUND_COPY.usage.title}
-          help={OUTBOUND_COPY.usage.help}
-        />
+        <SettingRow title={OUTBOUND_COPY.summaries.title} help={OUTBOUND_COPY.summaries.help} />
+        <SettingRow title={OUTBOUND_COPY.model.title} help={OUTBOUND_COPY.model.help} />
+        <SettingRow title={OUTBOUND_COPY.updates.title} help={OUTBOUND_COPY.updates.help} />
+        <SettingRow title={OUTBOUND_COPY.usage.title} help={OUTBOUND_COPY.usage.help} />
       </Rows>
       <MoreOptions
         title={OUTBOUND_COPY.recentTitle}
-        icon={<PrivacyIcon />}
         lazy
-        help={
-          log.isSuccess && entries.length === 0 ? OUTBOUND_COPY.nothing : OUTBOUND_COPY.recentHelp
-        }
+        help={log.isSuccess && entries.length === 0 ? OUTBOUND_COPY.nothing : undefined}
       >
         {entries.length > 0 && (
           <ul className={`${styles.listInside} ${styles.outbound}`}>

@@ -3,14 +3,6 @@ import textureManifest from "../../../public/textures/manifest.json";
 import { CHECKLIST_COPY } from "../../checklist/checklist-copy";
 import { checklistAllDone } from "../../checklist/GetStarted";
 import controls from "../../components/controls.module.css";
-import {
-  ChecklistIcon,
-  DataFolderIcon,
-  DiagnosticsIcon,
-  LogsIcon,
-  TourIcon,
-  VersionIcon,
-} from "../../components/icons";
 import { useKeepFocus } from "../../components/keep-focus";
 import { updateOnboarding, useOnboarding } from "../../data/onboarding";
 import { rpc } from "../../host";
@@ -89,18 +81,9 @@ export function AboutSection() {
 
   return (
     <Section id="about" onFocus={keep.onFocus}>
-      <p className={styles.lead}>{ABOUT_COPY.lead}</p>
       <Rows>
-        <SettingRow
-          icon={<VersionIcon />}
-          title="Kepler"
-          help={info.data ? `Version ${info.data.version}` : "…"}
-        />
-        <SettingRow
-          icon={<DataFolderIcon />}
-          title={ABOUT_COPY.dataTitle}
-          help={ABOUT_COPY.dataHelp}
-        >
+        <SettingRow title="Kepler" help={info.data ? `Version ${info.data.version}` : "…"} />
+        <SettingRow title={ABOUT_COPY.dataTitle}>
           <button
             type="button"
             className={controls.secondary}
@@ -113,7 +96,7 @@ export function AboutSection() {
             {ABOUT_COPY.openData}
           </button>
         </SettingRow>
-        <SettingRow icon={<LogsIcon />} title={ABOUT_COPY.logsTitle} help={ABOUT_COPY.logsHelp}>
+        <SettingRow title={ABOUT_COPY.logsTitle}>
           <button
             type="button"
             className={controls.secondary}
@@ -126,11 +109,7 @@ export function AboutSection() {
             Open log folder
           </button>
         </SettingRow>
-        <SettingRow
-          icon={<DiagnosticsIcon />}
-          title={ABOUT_COPY.diagnosticsTitle}
-          help={ABOUT_COPY.diagnosticsHelp}
-        >
+        <SettingRow title={ABOUT_COPY.diagnosticsTitle} help={ABOUT_COPY.diagnosticsHelp}>
           <button
             type="button"
             className={controls.secondary}
@@ -148,11 +127,7 @@ export function AboutSection() {
             Copy diagnostics
           </button>
         </SettingRow>
-        <SettingRow
-          icon={<TourIcon />}
-          title={TOUR_COPY.settingsTitle}
-          help={TOUR_COPY.settingsText}
-        >
+        <SettingRow title={TOUR_COPY.settingsTitle} hint={TOUR_COPY.settingsText}>
           <button
             type="button"
             className={controls.secondary}
@@ -166,11 +141,7 @@ export function AboutSection() {
           </button>
         </SettingRow>
         {canShowChecklist && (
-          <SettingRow
-            icon={<ChecklistIcon />}
-            title={CHECKLIST_COPY.settingsTitle}
-            help={CHECKLIST_COPY.settingsText}
-          >
+          <SettingRow title={CHECKLIST_COPY.settingsTitle} hint={CHECKLIST_COPY.settingsText}>
             <button
               type="button"
               className={controls.secondary}

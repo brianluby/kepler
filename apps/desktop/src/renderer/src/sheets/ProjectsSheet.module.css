@@ -1,6 +1,6 @@
-/* The Projects sheet: one full-width row per project (2026-12-11, replacing the three-column
-   tiles, whose text had about 110 px to wrap in). The name and a one-line description get the
-   row's width; counts and last activity sit in aligned columns on the right, in the mono face. */
+/* The Projects sheet: one full-width row per project (2026-12-11). The name gets the row's width;
+   memories, sessions and last activity are right-aligned mono figures, each led by an icon (text
+   diet 2026-12-14: no description, no repeated nouns). */
 .toolbar {
   display: flex;
   flex: none;
@@ -74,7 +74,7 @@
   grid-template-columns: 40px minmax(0, 1fr) auto;
   gap: 16px;
   align-items: center;
-  min-height: 64px;
+  min-height: 56px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--divider);
   transition: background-color var(--dur-fast) var(--ease);
@@ -99,15 +99,8 @@
   place-items: center;
 }
 
-.words {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
 .open {
-  align-self: flex-start;
+  justify-self: start;
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -133,19 +126,9 @@
   content: "";
 }
 
-.description {
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .counts {
   display: grid;
-  grid-template-columns: 12ch 11ch 13ch;
+  grid-template-columns: repeat(3, 9ch);
   gap: 12px;
   margin: 0;
   color: var(--text-secondary);
@@ -154,21 +137,22 @@
   white-space: nowrap;
 }
 
-.count {
-  text-align: right;
+/* An icon and its figure, right-aligned so the columns read down the rows. */
+.figure {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--tertiary);
 }
 
-.counts strong {
+.figure strong {
   color: var(--text);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
-.since {
-  text-align: right;
-}
-
-/* With the reading panel open the sheet is narrow: the counts drop under the name. */
+/* With the reading panel open the sheet is narrow: the figures drop under the name. */
 @container (max-width: 560px) {
   .row {
     grid-template-columns: 32px minmax(0, 1fr);
@@ -181,9 +165,8 @@
     gap: 14px;
   }
 
-  .count,
-  .since {
-    text-align: left;
+  .figure {
+    justify-content: flex-start;
   }
 }
 

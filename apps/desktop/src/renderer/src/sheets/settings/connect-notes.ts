@@ -5,7 +5,11 @@
 //
 // A row has ONE line (`primary`: a step going, a failure, a Disconnect's end) and, rarely, a few
 // quieter lines under it (`extras`: Git for Windows, a warning, how a restart ended).
-import type { ConnectFailureInfo, ConnectRunClient } from "@kepler/backend/protocol";
+import type {
+  ConnectErrorCode,
+  ConnectFailureInfo,
+  ConnectRunClient,
+} from "@kepler/backend/protocol";
 import { type ConnectSnapshot, type ConnectStore, clientStatus } from "../../data/connect";
 import {
   ACTION_LABELS,
@@ -49,10 +53,36 @@ export type NoteButton =
   | { kind: "open_file"; label: string; path: string }
   | { kind: "link"; label: string; href: string };
 
+/**
+ * What a failed row shows on the page, in one to three words, beside the agent's mark with its red
+ * dot. The full sentence (data/connect-copy.ts) is the tooltip and what a screen reader hears.
+ */
+export const SHORT_FAILURE: Record<ConnectErrorCode, string> = {
+  claude_not_found: "Not found",
+  claude_too_old: "Too old",
+  claude_failed: "Didn't finish",
+  claude_timeout: "Timed out",
+  config_invalid: "Settings unreadable",
+  config_locked: "Settings locked",
+  config_changed: "Settings changed",
+  plan_expired: "Interrupted",
+  desktop_not_found: "Not installed",
+  desktop_first_start: "Open it once",
+  program_missing: "Part missing",
+  verify_failed: "No answer",
+  verify_timeout: "Timed out",
+  plugin_missing: "Plugin off",
+  dev_build: "Development copy",
+  no_runtime: "Can't run",
+  unknown: "Failed",
+};
+
 /** One line in a row: what it is doing, or how it ended, and at most one thing to do. */
 export interface Note {
   key: string;
   text: string;
+  /** A failure's short reason for the row's own line; `text` stays the full sentence. */
+  short?: string;
   tone: "progress" | "done" | "failed";
   buttons: NoteButton[];
 }
@@ -90,6 +120,7 @@ export function failureNote(key: string, failure: ConnectFailureInfo | null, h: 
   return {
     key,
     text: failureText(info.code),
+    short: SHORT_FAILURE[info.code],
     tone: "failed",
     buttons: button ? [toNoteButton(button, h)] : [],
   };

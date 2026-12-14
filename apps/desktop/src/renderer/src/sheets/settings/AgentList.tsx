@@ -1,7 +1,8 @@
 // The pieces of Connected agents' list (AgentsSection.tsx puts them together): an agent's mark, the
 // buttons beside a line, the ⋯ menu, the popover that says what connecting changes, the success
 // banner and the row for the agents that aren't on this PC. Every sentence is in
-// data/connect-copy.ts.
+// data/connect-copy.ts; a failure shows a short reason (connect-notes.ts) beside its mark and keeps
+// the sentence for a tooltip and screen readers.
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -22,6 +23,7 @@ import {
   listNames,
   SECTION_TEXT,
 } from "../../data/connect-copy";
+import { platformWords } from "../../data/platform";
 import { Monogram } from "../project/AgentMark";
 import styles from "./AgentList.module.css";
 import type { Note, NoteButton } from "./connect-notes";
@@ -30,18 +32,28 @@ import { ErrorText } from "./Section";
 /** How long a menu or popover takes to leave (--dur-fast), before it comes out of the page. */
 const LEAVE_MS = 160;
 
-/** An agent's mark in a small tile, decorative: its name is always written beside it. */
+/**
+ * An agent's mark, bare (no tile), decorative: its name is always written beside it. `failed` adds a
+ * small red dot on its corner; the reason is written beside it, so the dot is never alone.
+ */
 export function MarkTile({
   client,
   size = "default",
+  failed = false,
 }: {
   client: ConnectClient;
   size?: "default" | "medium" | "small";
+  failed?: boolean;
 }) {
   const { mark, name } = AGENT_INFO[client];
-  const px = size === "small" ? 11 : size === "medium" ? 13 : 16;
+  const px = size === "small" ? 14 : size === "medium" ? 16 : 18;
   return (
-    <span className={styles.mark} data-size={size} aria-hidden="true">
+    <span
+      className={styles.mark}
+      data-size={size}
+      data-failed={failed || undefined}
+      aria-hidden="true"
+    >
       {mark ? (
         <svg width={px} height={px} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d={mark} />
@@ -49,6 +61,7 @@ export function MarkTile({
       ) : (
         <Monogram name={name} size={px} />
       )}
+      {failed && <i className={styles.failDot} />}
     </span>
   );
 }
@@ -465,7 +478,10 @@ export function JoinedBanner({
 
 // ---- The agents that aren't on this PC ----
 
-/** One row at the foot of the list: their marks, their names, and a chevron that opens a row each. */
+/**
+ * One row at the foot of the list: their bare marks, "N not on this PC", and a chevron that opens a
+ * row each. The names stay in its accessible name and its tooltip.
+ */
 export function AbsentFold({
   clients,
   expanded,
@@ -479,10 +495,13 @@ export function AbsentFold({
 }): ReactNode {
   if (clients.length === 0) return null;
   const names = listNames(clients.map((c) => CLIENT_NAMES[c]));
+  const full = SECTION_TEXT.absentFold(names, clients.length > 1);
   return (
     <button
       type="button"
       className={styles.fold}
+      aria-label={full}
+      title={full}
       aria-expanded={expanded}
       aria-controls={listId}
       onClick={onToggle}
@@ -492,7 +511,9 @@ export function AbsentFold({
           <MarkTile key={c} client={c} size="small" />
         ))}
       </span>
-      <span className={styles.foldText}>{SECTION_TEXT.absentFold(names, clients.length > 1)}</span>
+      <span className={styles.foldText}>
+        <span className={styles.foldCount}>{clients.length}</span> not on {platformWords().machine}
+      </span>
       <span className={styles.chevron} aria-hidden="true">
         <ChevronIcon />
       </span>

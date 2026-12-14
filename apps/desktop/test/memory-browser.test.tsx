@@ -253,8 +253,8 @@ describe("the memory browser (List sheet)", () => {
     const room = () => document.documentElement.style.getPropertyValue("--panel-room");
     renderBrowser({ sheet: "list", selectedMemoryId: "a" }, true);
     await screen.findByRole("option", { name: /Latte/ });
-    // The panel's width (fitted to leave a whole sheet beside it), its margin and a gap.
-    expect(room()).toBe("448px");
+    // The panel's width (fitted to leave a whole sheet beside it): it is flush, with no margin.
+    expect(room()).toBe("420px");
     act(() => {
       fireEvent.keyDown(window, { key: "Escape" });
     });

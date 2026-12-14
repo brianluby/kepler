@@ -141,10 +141,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sub {
-  grid-column: 2 / 4;
-  color: var(--tertiary);
+.figures {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.fresh {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .total {

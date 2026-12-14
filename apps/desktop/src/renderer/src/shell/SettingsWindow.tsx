@@ -7,8 +7,8 @@ import { useLinger } from "./useLinger";
 const CLOSE_MS = 240;
 
 /**
- * Settings, as its own floating window over the dimmed space. It rises a little as it opens and
- * sinks back as it closes.
+ * Settings, a full sheet over the space like the others, kept apart so the stage's sheet stays
+ * mounted behind it. It fades in as it opens and out as it closes.
  */
 export function SettingsWindow() {
   const [state] = useAppState();

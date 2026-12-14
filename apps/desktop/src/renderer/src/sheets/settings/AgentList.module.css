@@ -1,5 +1,5 @@
-/* Connected agents: one list, one row per agent (its mark, name, one line of what it does or what
-   is going on, and one control on the right). The same list is Settings' page and first run's
+/* Connected agents: one list, one row per agent (its bare mark, its name, a line only when something
+   is going on or has failed, and one control on the right). The same list is Settings' page and first run's
    Connect step. Motion is opacity, small scales and one disclosure height; reduced motion keeps
    the fades and cuts the rest (--motion). */
 
@@ -13,7 +13,7 @@
   margin: 16px 0 10px;
 }
 
-/* With the banner closed, the lead's own margin is the gap: none of the head's stacks on it. */
+/* With the banner closed, the head sits straight under the section title. */
 .joined:not([data-open]) + .head {
   margin-top: 0;
 }
@@ -103,10 +103,7 @@
 
 .tieMarks {
   display: flex;
-}
-
-.tieMarks > * + * {
-  margin-left: -6px;
+  gap: 8px;
 }
 
 .tieLine {
@@ -160,37 +157,46 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 14px;
-  min-height: 64px;
-  padding: 14px 16px;
+  column-gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
 }
 
 .row + .row {
   border-top: 1px solid var(--edge-1);
 }
 
-/* An agent's mark in a small tile; neutral, drawn in a text colour (brand/README.md). */
+/* An agent's mark, bare, drawn in a text colour (brand/README.md). A failed one has a red dot on its
+   corner; the reason is always written beside it. */
 .mark {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-row);
-  background: var(--well);
-  box-shadow: var(--recess);
+  width: 20px;
+  height: 20px;
   color: var(--text-secondary);
 }
 
 .mark[data-size="small"] {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-small);
+  width: 14px;
+  height: 14px;
 }
 
 .mark[data-size="medium"] {
-  width: 26px;
-  height: 26px;
+  width: 16px;
+  height: 16px;
+}
+
+.failDot {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--lifted);
+  border-radius: var(--radius-pill);
+  background: var(--failure);
 }
 
 .meta {
@@ -219,6 +225,16 @@
   color: var(--text-secondary);
   font-size: 12.5px;
   line-height: 1.45;
+}
+
+/* The full sentence of a short reason: spoken, never drawn (its short form is the visible span). */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .line > span:last-child {
@@ -410,15 +426,18 @@
 .stack {
   display: flex;
   flex: none;
-}
-
-.stack > * + * {
-  margin-left: -6px;
+  gap: 6px;
 }
 
 .foldText {
   flex: 1;
   min-width: 0;
+}
+
+.foldCount {
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
 }
 
 .chevron {
@@ -594,9 +613,12 @@
   .menu:not(:focus-visible),
   .explain:not(:focus-visible),
   .banner,
-  .list,
-  .mark {
+  .list {
     outline: 1px solid ButtonText;
+  }
+
+  .failDot {
+    background: Highlight;
   }
 
   .tieLine {

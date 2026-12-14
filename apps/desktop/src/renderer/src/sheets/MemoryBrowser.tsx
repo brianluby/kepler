@@ -632,7 +632,7 @@ export function MemoryBrowser() {
             {work.note}
             {capped && (
               <p className={styles.capped}>
-                {`The best ${SEARCH_LIMIT} matches. Add a word to find the others.`}
+                {`First ${SEARCH_LIMIT} shown. Add a word to narrow.`}
               </p>
             )}
           </header>
@@ -641,9 +641,9 @@ export function MemoryBrowser() {
               {searching
                 ? "Nothing matches. Try fewer words."
                 : source !== "" || pinnedOnly
-                  ? "No memories here match these filters."
+                  ? "No match. Clear a filter."
                   : place.type === "briefing"
-                    ? "Nothing is pinned yet. Pin a memory and Claude reads it at the start of every session."
+                    ? "Nothing pinned. Pin a memory to put it in every briefing."
                     : "No memories here yet."}
             </p>
           )}
@@ -834,18 +834,19 @@ function MemoryPane({
               </>
             )}
             <dt>Briefing</dt>
-            <dd>{memory.pinned ? "Goes into every briefing" : "Only when it's relevant"}</dd>
+            <dd>{memory.pinned ? "Always" : "When relevant"}</dd>
+            {links > 0 && (
+              <>
+                <dt>Links</dt>
+                <dd className={styles.figure}>{links}</dd>
+              </>
+            )}
           </dl>
-          {links > 0 && (
-            <p className={styles.linksNote}>
-              {links} linked {links === 1 ? "memory" : "memories"}
-            </p>
-          )}
         </>
       ) : (
         <p className={styles.empty}>
           {!id
-            ? "Choose a memory to read it here."
+            ? "Choose a memory."
             : detail.isError
               ? "Couldn't open this memory. Choose it again to retry."
               : "Opening…"}

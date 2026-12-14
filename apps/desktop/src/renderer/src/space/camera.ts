@@ -121,7 +121,7 @@ function shiftRight([x, z]: [number, number], by: number, azimuth: number): View
 }
 
 /** The reading panel: its width and its gap to the window's edge, in pixels (ReadingPanel.module.css). */
-export const PANEL = { width: 420, margin: 16 } as const;
+export const PANEL = { width: 420, margin: 0 } as const;
 
 /** The share of the window's width the panel covers, never more than 0.8. */
 export function panelFraction(viewportWidth: number): number {

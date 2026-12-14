@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { GraphicsIcon } from "../../components/icons";
+import { platformWords } from "../../data/platform";
 import { quality, useQuality } from "../../space/quality-store";
 import { useAppState } from "../../state/app-state";
 import { ErrorText, Rows, Section, SettingRow } from "./Section";
@@ -10,8 +10,7 @@ const TIERS: { value: GraphicsQuality; label: string; draws: string }[] = [
   {
     value: "auto",
     label: "Auto",
-    draws:
-      "Picks a tier from how smoothly the space draws, and steps down if it starts to stutter.",
+    draws: "Picks a tier from how smoothly the space draws, and steps down if it stutters.",
   },
   {
     value: "high",
@@ -49,26 +48,26 @@ export function GraphicsSection() {
       .catch(setError);
   };
 
-  const current = TIERS.find((t) => t.value === setting);
-
-  const auto = TIERS.find((t) => t.value === picked)?.label;
+  // While Auto is on, the tier it picked carries a small dot; the words are a tooltip and a spoken
+  // status, not a line on the page.
+  const autoOn = webgl && setting === "auto";
+  const autoTier = TIERS.find((t) => t.value === picked)?.label;
 
   return (
     <Section id="graphics">
-      <p className={styles.lead}>How the space is drawn on this PC.</p>
       <Rows>
         <SettingRow
-          icon={<GraphicsIcon />}
           title="Quality"
+          // The disabled state is the one thing worth a line: why the control is off.
           help={
             webgl
-              ? current?.draws
-              : "3D isn't available on this PC, so Kepler shows the List instead of the space."
+              ? undefined
+              : `3D isn't available on ${platformWords().machine}. Kepler shows the List.`
           }
         >
           <fieldset className={styles.segmented} aria-label="Graphics quality" disabled={!webgl}>
             {TIERS.map((t) => (
-              <label key={t.value} className={styles.option}>
+              <label key={t.value} className={styles.option} title={t.draws}>
                 <input
                   type="radio"
                   name="graphics-quality"
@@ -77,18 +76,24 @@ export function GraphicsSection() {
                   onChange={() => choose(t.value)}
                 />
                 <span>{t.label}</span>
+                {autoOn && t.value === picked && (
+                  <i
+                    className={styles.pick}
+                    aria-hidden="true"
+                    title={`Auto is using ${t.label}`}
+                    data-testid="auto-pick"
+                  />
+                )}
               </label>
             ))}
           </fieldset>
         </SettingRow>
-        {webgl && setting === "auto" && (
-          <SettingRow title="Drawing now" help="The tier Auto picked for this PC.">
-            <span className={styles.rowValue} role="status">
-              Auto is using {auto}.
-            </span>
-          </SettingRow>
-        )}
       </Rows>
+      {autoOn && (
+        <p className={styles.srOnly} role="status">
+          Auto is using {autoTier}.
+        </p>
+      )}
       <ErrorText error={error} />
     </Section>
   );

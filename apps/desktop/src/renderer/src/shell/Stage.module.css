@@ -1,14 +1,11 @@
-/* Where the stage may stand: the space's room, 16px in from its edges. While a sheet is open and
-   the reading panel is too, it ends where the panel begins (--panel-room, set by the panel), so
-   nothing under the panel is lost. It sits on the sheet layer, over the dim; the reading panel
-   sits over it. */
+/* Where the stage stands: the whole of the space's room, flush to the title bar and the rail
+   (2026-12-14). While the reading panel is open too, it ends where the panel begins
+   (--panel-room, set by the panel), so nothing under the panel is lost. It sits on the sheet
+   layer, over the dim; the reading panel sits over it. */
 .area {
   position: absolute;
   z-index: var(--layer-sheet);
-  top: 16px;
-  right: 16px;
-  bottom: 16px;
-  left: 16px;
+  inset: 0;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -18,45 +15,26 @@
 }
 
 .area[data-open] {
-  right: var(--panel-room, 16px);
+  right: var(--panel-room, 0px);
 }
 
-/* The sheet: one surface, 10px corners and a 1px edge. Closed, it fades out and stays out of the
-   way; open, it rises a little into place. Grids open wide; the Projects index opens compact
-   and widens for a project's page. */
+/* The sheet: one flush surface filling the room, square where it meets the window and the panes
+   (0px, no shadow). Closed, it fades out of the way; open, it fades in. */
 .stage {
   display: flex;
   flex-direction: column;
-  width: min(720px, 100%);
-  height: min(560px, 100%);
-  max-width: 100%;
-  border-radius: var(--radius-window);
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-flush);
   background: var(--sheet);
-  box-shadow: var(--elevation-island);
   opacity: 0;
-  transform: translateY(var(--rise));
-  interpolate-size: allow-keywords;
-  transition:
-    width var(--glide) var(--ease),
-    height var(--glide) var(--ease),
-    opacity var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
+  transition: opacity var(--dur-fast) var(--ease);
 }
 
 .stage[data-open] {
   opacity: 1;
-  transform: none;
   pointer-events: auto;
-  transition:
-    width var(--glide) var(--ease),
-    height var(--glide) var(--ease),
-    opacity var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
-}
-
-.stage[data-wide] {
-  width: min(1440px, 100%);
-  height: 100%;
+  transition: opacity var(--dur) var(--ease);
 }
 
 /* The sheet's room. Its own content never widens the stage (contain). */
@@ -66,11 +44,10 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border-radius: inherit;
   contain: inline-size;
 }
 
-/* Windows' contrast themes remove box-shadow, so the sheet's edge is drawn again as an outline. */
+/* Windows' contrast themes: the sheet's edge is drawn as an outline. */
 @media (forced-colors: active) {
   .stage[data-open] {
     outline: 1px solid CanvasText;

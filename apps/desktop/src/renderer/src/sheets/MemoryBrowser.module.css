@@ -481,16 +481,15 @@
   margin: 0 0 0.9em;
 }
 
+/* The memory's facts: plain label and value rows under a hairline, no box of their own. */
 .facts {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 10px 16px;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px 16px;
   max-width: 68ch;
   margin: 28px 0 0;
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  background: var(--well);
-  box-shadow: var(--recess);
+  padding: 14px 0 0;
+  border-top: var(--line-width) solid var(--edge-1);
   font: 14px / 1.4 var(--font-sans);
 }
 .facts dt {
@@ -500,11 +499,9 @@
   margin: 0;
   color: var(--text-secondary);
 }
-
-.linksNote {
-  margin-top: 18px;
-  font: 13px / 1.4 var(--font-sans);
-  color: var(--text-secondary);
+.figure {
+  font: 13px / 1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The columns come from the sheet's own width (listLayout in MemoryBrowser.tsx), never from the

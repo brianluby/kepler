@@ -59,13 +59,13 @@ describe("Settings → Background work", () => {
     expect(
       screen.getByText("Claude took too long to write the summary and was stopped."),
     ).toBeTruthy();
-    // The hint points at the full text, in plain words and without a file name.
-    expect(screen.getByText(/Choose Retry failed to try them again/)).toBeTruthy();
+    // No paragraph points at the logs any more (text diet), and no file name shows.
+    expect(screen.queryByText(/Choose Retry failed to try them again/)).toBeNull();
     expect(screen.queryByText(/worker\.log/)).toBeNull();
     expect(screen.queryByText(/Fix what it says/)).toBeNull();
     expect(screen.getByText(/2 jobs/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Retry failed" }));
     expect(host.calls.some((c) => c.method === "retryFailedJobs")).toBe(true);
-    await waitFor(() => expect(screen.queryByText("Why they failed, newest first:")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Why they failed")).toBeNull());
   });
 });

@@ -80,9 +80,10 @@ describe("Settings copy says what the app does now", () => {
         <ImportSection />
       </>,
     );
-    expect(await screen.findByText(/when you choose Download model in Search model/)).toBeTruthy();
+    // The model is downloaded once, from the app: no command (G-23). Transcripts are looked for
+    // when sessions end, never "every hour" (G-24); the page no longer has a paragraph on it.
+    expect(await screen.findByText(/Downloaded once from Hugging Face/)).toBeTruthy();
     expect(screen.queryByText(/kepler model/)).toBeNull();
-    expect(screen.getByText(/when a session ends, and at most every 15 minutes/)).toBeTruthy();
     expect(screen.queryByText(/every hour/)).toBeNull();
   });
 });

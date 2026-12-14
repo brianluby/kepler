@@ -170,8 +170,8 @@
   /* Corners (Agreed 2026-12-14, replacing 18/16/14/12/10/6): a little rounded, mostly square.
      10 for window-level surfaces, 8 for panels in or over them, 6 for controls, 4 for small parts,
      and 0 for any edge that meets the window or another pane. Round only for dots and avatars. */
-  --radius-window: 10px; /* sheets, the Settings window */
-  --radius-island: 10px; /* the palette, the reading panel, the planet view's list */
+  --radius-window: 10px; /* window-level surfaces that float: first-run setup */
+  --radius-island: 10px; /* the palette */
   --radius-well: 8px; /* panes inside a sheet */
   --radius-card: 8px; /* popovers, menus, setting groups, dialogs */
   --radius-row: 6px;
