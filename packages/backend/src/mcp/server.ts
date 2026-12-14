@@ -10,6 +10,7 @@ import { linkTools } from "./tools/links.js";
 import { memoryTools } from "./tools/memory.js";
 import { projectTools } from "./tools/projects.js";
 import { sessionTools } from "./tools/sessions.js";
+import { skillTools } from "./tools/skills.js";
 import { summarizerTools } from "./tools/summarizer.js";
 import { registerTools, type ToolDef } from "./tools.js";
 
@@ -57,6 +58,7 @@ export const ALL_TOOLS: ToolDef[] = [
   ...projectTools,
   ...sessionTools,
   ...docTools,
+  ...skillTools,
 ];
 
 /** The background worker is kicked at most this often per server. */

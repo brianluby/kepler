@@ -119,7 +119,7 @@ export function projectSkillSources(db: Db): SkillSource[] {
   ]);
 }
 
-// ---- Claude plugins (rules A, B and C of docs/specs/spike-plugin-install-signal.md) ----
+// ---- Claude plugins (rules 2, 3 and 4 of "Which plugins count" in docs/specs/2026-12-14-skill-library-design.md) ----
 //
 // A. Desktop plugins: `<Claude-Data>\claude_*\plugin-list\<acct>\<org>\plugins.json`, entries with
 //    enabled === true and an existing installPath. Skills: `<installPath>\skills\*\SKILL.md`, or

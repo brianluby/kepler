@@ -8,6 +8,18 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+### New
+
+- **Kepler keeps a library of the skills installed in your coding agents, sorted by what they do,
+  and Claude can search it.** Kepler now finds the skills in Claude Code, Codex, the shared agents
+  folder, your projects' folders and your Claude plugins, keeps a copy of each with every version it
+  has had, and sorts it into a category such as UI & design, Coding or Git & shipping. Claude can
+  ask "which of my skills fits this?" (`skill_search`), list your skills, read one, and move one to
+  another category when you ask. A skill you remove from every agent stays in the library, marked
+  "no longer installed". Kepler only reads your skill folders and never changes them, and it checks
+  them again every 5 minutes and when they change. This is the back end only: the app's own Skills
+  section comes later.
+
 ### Fixed
 
 - **No more white line round the search box.** Opening Search everything (Ctrl+K) drew a white

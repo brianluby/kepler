@@ -20,6 +20,7 @@ const NOT_TOOLS = new Set([
   "writeSessionSummary", // summarizer mode's session_write_summary, not in ALL_TOOLS
   "spaceScene", // app-only (ops-app-only/space.ts): the window's scene
   "memoryNeighbours", // app-only (ops-app-only/space.ts): what the scene lights around a memory
+  "skillStats", // the app's skill overview counts; Claude counts from skill_list
 ]);
 
 const opsDir = fileURLToPath(new URL("../src/ops/", import.meta.url));

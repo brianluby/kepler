@@ -269,3 +269,28 @@ export function listSkillRows(db: Db): SkillListRow[] {
     )
     .all() as SkillListRow[];
 }
+
+/** The ways a skill is named: its id, `namespace:name`, or a bare name. */
+export type SkillLookup = { skill: SkillRow } | { missing: true } | { ambiguous: string[] };
+
+/**
+ * Finds a skill by id, by `namespace:name`, or by a bare name (a plain skill, or the only skill of
+ * that name in any namespace). Several skills of one bare name are ambiguous: their full names come back.
+ */
+export function findSkill(db: Db, ref: string): SkillLookup {
+  const byId = getSkill(db, ref);
+  if (byId) return { skill: byId };
+  const colon = ref.indexOf(":");
+  if (colon > 0) {
+    const row = getSkillByIdentity(db, ref.slice(0, colon), ref.slice(colon + 1));
+    return row ? { skill: row } : { missing: true };
+  }
+  const plain = getSkillByIdentity(db, "", ref);
+  if (plain) return { skill: plain };
+  const named = db
+    .prepare("select * from skill where name = ? order by namespace")
+    .all(ref) as SkillRow[];
+  if (named.length === 1) return { skill: named[0] as SkillRow };
+  if (named.length > 1) return { ambiguous: named.map((s) => `${s.namespace}:${s.name}`) };
+  return { missing: true };
+}

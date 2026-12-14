@@ -69,6 +69,7 @@ import {
   restoreSession,
   updateSession,
 } from "../ops/sessions.js";
+import { getSkill, listSkills, searchSkills, setSkillCategory, skillStats } from "../ops/skills.js";
 import {
   backupIfDue,
   backupNow,
@@ -108,6 +109,13 @@ import {
   summarizeAgain,
 } from "../ops-app-only/jobs.js";
 import { deleteMemoryForever } from "../ops-app-only/memory.js";
+import {
+  archiveSkill,
+  deleteSkillForever,
+  recategorizeAllSkills,
+  restoreSkill,
+  resyncSkills,
+} from "../ops-app-only/skills.js";
 import { memoryNeighbours, spaceScene } from "../ops-app-only/space.js";
 import { setSummaryModel, summaryModel } from "../ops-app-only/summarizer.js";
 import { plainError } from "../plain-errors.js";
@@ -254,6 +262,8 @@ const ALL_TABLES = [
 
 interface Context {
   store: Store;
+  /** The environment the skill folders are listed from (HostOptions.skills.env). */
+  skillsEnv: Record<string, string | undefined>;
   connect?: ConnectTarget;
   projectsDir?: string;
   /**
@@ -478,6 +488,22 @@ const methods: MethodTable = {
   // The space
   spaceScene: ({ store }) => spaceScene(store),
   memoryNeighbours: ({ store }, p) => memoryNeighbours(store, p.id),
+
+  // Skills
+  listSkills: ({ store }, p) => listSkills(store, CALLER, p),
+  getSkill: ({ store }, p) => getSkill(store, CALLER, p),
+  searchSkills: ({ store }, p) => searchSkills(store, CALLER, p, { vectors: "if-loaded" }),
+  setSkillCategory: queuesJobs(({ store }, p) => setSkillCategory(store, CALLER, p)),
+  skillStats: ({ store }) => skillStats(store, CALLER),
+  resyncSkills: async ({ store, kick, skillsEnv }) => {
+    const report = await resyncSkills(store, { env: skillsEnv });
+    if (report.jobsQueued > 0) kick();
+    return report;
+  },
+  recategorizeAllSkills: queuesJobs(({ store }) => recategorizeAllSkills(store)),
+  archiveSkill: ({ store }, p) => archiveSkill(store, p),
+  restoreSkill: ({ store }, p) => restoreSkill(store, p),
+  deleteSkillForever: ({ store }, p) => deleteSkillForever(store, p),
 };
 
 /** Every method the host answers. */
@@ -555,6 +581,7 @@ export function createHost(
   };
   const ctx: Context = {
     store,
+    skillsEnv: skills?.env ?? process.env,
     kick,
     connect,
     replacingDatabase,

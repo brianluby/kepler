@@ -3,7 +3,6 @@ import { z } from "zod";
 import { liveConflicts } from "../db/conflicts.js";
 import type { Store } from "../db/open.js";
 import { liveReplacers } from "../db/supersedes.js";
-import { embed, embedderAvailable, embedderLoaded } from "../embed/model.js";
 import {
   type ChunkCandidate,
   cjkTerms,
@@ -15,6 +14,7 @@ import {
   type MemoryCandidate,
   type SearchFilter,
 } from "../search/fts.js";
+import { embedQuery } from "../search/query-vector.js";
 import { boost, rrf } from "../search/rank.js";
 import { vectorChunks, vectorMemories } from "../search/vector.js";
 import { type Caller, MEMORY_KINDS, type SearchHit } from "../types.js";
@@ -204,19 +204,4 @@ function documentHit(
     updatedAt: c.updatedAt,
     score,
   };
-}
-
-/** The query's vector, or null with no model (or if the model fails): search then stays keyword-only. */
-async function embedQuery(
-  store: Store,
-  text: string,
-  vectors: "always" | "if-loaded",
-): Promise<Float32Array | null> {
-  if (!embedderAvailable(store.dataDir)) return null;
-  if (vectors === "if-loaded" && !embedderLoaded(store.dataDir)) return null;
-  try {
-    return (await embed(store.dataDir, [text], "query"))[0] ?? null;
-  } catch {
-    return null;
-  }
 }

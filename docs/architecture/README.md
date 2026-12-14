@@ -271,6 +271,16 @@ pnpm --filter @kepler/backend deploy --prod --legacy --ignore-scripts <dir>
 - The build scripts are not needed: `better-sqlite3` and `sqlite-vec` load without them. `kepler connect` passes `--ignore-scripts` (as built, §4).
 
 
+### 5.2 The skill library — Proposed 2026-12-14
+
+Details and decisions are in the [skill library design](../specs/2026-12-14-skill-library-design.md); this is how it fits the processes.
+
+- **The watcher and the timer run in the app's back-end host, not in a worker.** `packages/backend/src/skills/watch.ts` watches each skill folder (`fs.watch`, shaped like the document watcher: a 2-second debounce per source, dot paths such as `.in_use` ignored, a restart with growing gaps when a watched folder disappears) plus the plugin lists that say which plugins are installed. `host/host.ts` also runs a stat-only rescan of every source every **5 minutes** (`SKILL_SCAN_EVERY_MS`) and one sync 10 seconds after it starts. One scan runs per source at a time; a trigger during a scan asks for one more, so a watcher event and the timer never race. With the app closed nothing watches; the next start catches up.
+- **The sync writes in one transaction per changed source** (`skills/sync.ts`): skills, installs, versions and the jobs for new or changed text. An unchanged scan writes nothing, so it adds no `change_log` row, no job and does not start a worker. The host asks for the worker only after a sync that queued jobs.
+- **Two job kinds:** `embed_skill` (priority 10) writes the vector and the model's category; `review_skill` (priority 3) asks headless Haiku about the uncertain ones. A skill job that cannot run (no model; reviews off, paused, Claude not ready or the day's cap reached) is excluded from the kick and the drain (`jobs/skill-rules.ts`), so a waiting job never starts a worker every 2 seconds, and the app's status counts it as held back (`heldSkillJobs`), not waiting. Skill jobs run at a lower process priority than captures and summaries.
+- **Storage:** migration `0008_skills.sql`: `skill`, `skill_version` (append-only), `skill_install`, `skill_fts` and `skill_vec`, with `change_log` triggers on `skill` and `skill_install` so the app updates live.
+- **Operations:** `ops/skills.ts` (list, get, search, set category, stats) is shared by the app and the MCP tools; `ops-app-only/skills.ts` (rescan now, sort all again, archive, restore, delete forever) is not reachable from the MCP server. `kepler skills sync|list` calls `skills/` directly.
+
 ## 6. Search — Direction set; model chosen
 
 - FTS5 for exact words, `sqlite-vec` for meaning, merged by reciprocal-rank fusion, with boosts for pinned, recent and current project. *(spec §5.4)*
