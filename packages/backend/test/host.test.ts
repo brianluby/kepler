@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openStore, type Store, writeTx } from "../src/db/open.js";
+import { insertSkill } from "../src/db/skill-rows.js";
 import {
   downloadErrorSentence,
   embedderLoaded,
@@ -175,7 +176,33 @@ describe("host API: every screen's calls", () => {
         KEPLER_CLAUDE_BIN: join(claudeDir, "no-claude.exe"),
       },
     };
-    const host = createHost(store, { connect, downloadModel: fakeDownload });
+    // The skill folders are empty temporary ones; the timer and the watchers never fire in a test.
+    const skillRoot = freshDataDir();
+    const skillsEnv = {
+      KEPLER_CLAUDE_HOME: join(skillRoot, "claude"),
+      KEPLER_CODEX_HOME: join(skillRoot, "codex"),
+      KEPLER_AGENTS_HOME: join(skillRoot, "agents"),
+      KEPLER_CLAUDE_DATA_DIR: join(skillRoot, "Claude-Data"),
+    };
+    const host = createHost(store, {
+      connect,
+      downloadModel: fakeDownload,
+      skills: { scanDelayMs: 3_600_000, everyMs: 3_600_000, env: skillsEnv },
+    });
+    // One skill an agent has, and one every agent dropped (delete forever is allowed for it).
+    const skillText = (name: string) => ({
+      namespace: "",
+      name,
+      description: `${name} skill`,
+      body: `---\nname: ${name}\n---\nBody`,
+      contentHash: `h-${name}`,
+      bodyHash: `b-${name}`,
+    });
+    const skill = insertSkill(store.db, skillText("kept"), new Date().toISOString());
+    const goneSkill = insertSkill(store.db, skillText("dropped"), new Date().toISOString());
+    store.db
+      .prepare("update skill set removed_at = ? where id = ?")
+      .run(new Date().toISOString(), goneSkill);
     const mem = async (title: string) =>
       saved(await saveMemory(store, "claude-code", { title, body: `${title} body` }));
     const a = await mem("Alpha note");
@@ -209,6 +236,8 @@ describe("host API: every screen's calls", () => {
       gone,
       project,
       session,
+      skill,
+      goneSkill,
       token: planned.result.token,
       connect,
       desktopConfig,
@@ -293,6 +322,16 @@ describe("host API: every screen's calls", () => {
     outboundLog: () => ({ limit: 5 }),
     spaceScene: () => ({}),
     memoryNeighbours: (f) => ({ id: f.a.id }),
+    listSkills: () => ({}),
+    getSkill: (f) => ({ skill: f.skill }),
+    searchSkills: () => ({ query: "kept" }),
+    setSkillCategory: (f) => ({ skill: f.skill, category: "coding" }),
+    skillStats: () => ({}),
+    resyncSkills: () => ({}),
+    recategorizeAllSkills: () => ({}),
+    archiveSkill: (f) => ({ id: f.skill }),
+    restoreSkill: (f) => ({ id: f.skill }),
+    deleteSkillForever: (f) => ({ id: f.goneSkill }),
     // No client asked for: the run finishes at once and touches no config.
     connectAll: () => ({ clients: [] }),
     connectRun: () => ({}),

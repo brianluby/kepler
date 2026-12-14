@@ -6,9 +6,10 @@ import m0004 from "./migrations/0004_capture.sql";
 import m0005 from "./migrations/0005_space.sql";
 import m0006 from "./migrations/0006_layout.sql";
 import m0007 from "./migrations/0007_planets.sql";
+import m0008 from "./migrations/0008_skills.sql";
 
 /** Numbered migrations, in order. Index + 1 is the schema version it brings the database to. */
-const MIGRATIONS: readonly string[] = [m0001, m0002, m0003, m0004, m0005, m0006, m0007];
+const MIGRATIONS: readonly string[] = [m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008];
 
 /** The schema version this code was written for. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

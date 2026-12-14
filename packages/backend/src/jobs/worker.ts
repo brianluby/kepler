@@ -1,5 +1,6 @@
 // `kepler worker --drain`: takes the worker lease, then runs queued jobs until none is runnable.
 import { randomUUID } from "node:crypto";
+import os from "node:os";
 import { captureHandler } from "../capture/capture.js";
 import { sweepIfDue } from "../capture/sweep.js";
 import { NewerSchemaError, openStore, type Store, writeTx } from "../db/open.js";
@@ -7,9 +8,11 @@ import { resolveDataDir } from "../db/paths.js";
 import { embedHandlers, requeueIfModelChanged } from "../embed/handlers.js";
 import { appendLog } from "../logs.js";
 import { backupIfDue } from "../ops-app-only/backup.js";
+import { skillHandlers } from "../skills/handlers.js";
 import { summarizeHandler } from "../summarize/handler.js";
 import { acquireLease, holderAlive, readLease, releaseLease, renewLease } from "./lease.js";
 import type { JobKind } from "./queue.js";
+import { blockedSkillKinds } from "./skill-rules.js";
 import { summariesPaused } from "./state.js";
 
 /** What the worker hands a running job. */
@@ -162,8 +165,14 @@ export async function drain(options: DrainOptions): Promise<DrainResult> {
     while (true) {
       // Read every round: the user can pause or resume while this worker runs.
       const paused = summariesPaused(store.db);
+      // Skill jobs that can't run (no model, review off, Claude not ready, today's cap) stay queued.
+      const blocked = new Set<JobKind>(blockedSkillKinds(store, now()));
       const kinds = (Object.keys(handlers) as JobKind[]).filter(
-        (k) => handlers[k] && !waitingKinds.has(k) && !(paused && k === "summarize_session"),
+        (k) =>
+          handlers[k] &&
+          !waitingKinds.has(k) &&
+          !blocked.has(k) &&
+          !(paused && k === "summarize_session"),
       );
       const job = claim(store, kinds, now());
       if (!job) {
@@ -292,6 +301,49 @@ export async function drain(options: DrainOptions): Promise<DrainResult> {
   return result;
 }
 
+/** How a job lowers and restores the process priority. Replaceable for tests. */
+export interface PriorityControl {
+  get: () => number;
+  set: (priority: number) => void;
+}
+
+const processPriority: PriorityControl = {
+  get: () => os.getPriority(),
+  set: (priority) => os.setPriority(priority),
+};
+
+/**
+ * Runs the handler with this process below normal priority, then puts the priority back. A
+ * failure to read or change it (a locked-down machine) never stops the job.
+ */
+export function atLowPriority(
+  handler: JobHandler,
+  control: PriorityControl = processPriority,
+): JobHandler {
+  return async (store, payload, context) => {
+    let before: number | undefined;
+    try {
+      before = control.get();
+      if (before < os.constants.priority.PRIORITY_BELOW_NORMAL) {
+        control.set(os.constants.priority.PRIORITY_BELOW_NORMAL);
+      }
+    } catch {
+      before = undefined;
+    }
+    try {
+      return await handler(store, payload, context);
+    } finally {
+      if (before !== undefined) {
+        try {
+          control.set(before);
+        } catch {
+          // Left lower: the worker exits soon anyway.
+        }
+      }
+    }
+  };
+}
+
 /**
  * What `kepler worker --drain` runs: the spike, the model-change check, the sweep (at most every
  * 15 minutes; its failure is logged and never stops the drain), then a drain with the embed,
@@ -320,6 +372,9 @@ export async function runWorkerCli(options: { keplerScript: string }): Promise<D
         ...embedHandlers,
         capture_session: captureHandler(),
         summarize_session: summarizeHandler({ keplerScript: options.keplerScript }),
+        // The same process runs captures and summaries: only skill jobs run at a lower priority.
+        embed_skill: atLowPriority(skillHandlers.embed_skill),
+        review_skill: atLowPriority(skillHandlers.review_skill),
       },
       lingerMs: lingerMsFromEnv(),
       // The daily backup happens with the window closed too: every worker checks it, under the lease.

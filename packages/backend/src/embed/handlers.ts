@@ -99,8 +99,8 @@ export const embedDoc: JobHandler = async (store, payload) => {
 export const embedHandlers = { embed_memory: embedMemory, embed_doc: embedDoc };
 
 /**
- * When the vectors were made by another model, drops them all and queues every memory and
- * document again, then records the model. Run by the worker before it drains.
+ * When the vectors were made by another model, drops them all and queues every memory,
+ * document and skill again, then records the model. Run by the worker before it drains.
  */
 export function requeueIfModelChanged(store: Store): boolean {
   const recorded = () =>
@@ -115,6 +115,7 @@ export function requeueIfModelChanged(store: Store): boolean {
     if (recorded() === MODEL_ID) return false;
     store.db.prepare("delete from memory_vec").run();
     store.db.prepare("delete from doc_chunk_vec").run();
+    store.db.prepare("delete from skill_vec").run();
     for (const m of store.db.prepare("select id from memory").all() as { id: string }[]) {
       enqueue(store.db, "embed_memory", { memoryId: m.id });
     }
@@ -122,6 +123,10 @@ export function requeueIfModelChanged(store: Store): boolean {
       id: string;
     }[]) {
       enqueue(store.db, "embed_doc", { docId: d.id });
+    }
+    // Skills too. A Haiku or user category stays: the embed job never overwrites a higher source.
+    for (const s of store.db.prepare("select id from skill").all() as { id: string }[]) {
+      enqueue(store.db, "embed_skill", { skillId: s.id });
     }
     store.db
       .prepare(

@@ -63,6 +63,17 @@ import type {
   UpdateSessionInput,
 } from "../ops/sessions.js";
 import type {
+  GetSkillInput,
+  ListSkillsInput,
+  SearchSkillsInput,
+  SetSkillCategoryInput,
+  SkillDetail,
+  SkillEntry,
+  SkillHit,
+  SkillList,
+  SkillStats,
+} from "../ops/skills.js";
+import type {
   BackupInfo,
   BackupSettingsInput,
   RestoreBackupInput,
@@ -87,6 +98,7 @@ import type { ExportInput } from "../ops-app-only/export.js";
 import type { ImportStatus, OutboundEntry, OutboundLogInput } from "../ops-app-only/import.js";
 import type { JobStatus, SessionJobInput } from "../ops-app-only/jobs.js";
 import type { DeleteMemoryForeverInput } from "../ops-app-only/memory.js";
+import type { SkillRefInput, SkillResync } from "../ops-app-only/skills.js";
 import type {
   MemoryNeighbours,
   ProjectArc,
@@ -398,6 +410,25 @@ export interface HostApi {
   spaceScene(params: NoParams): SpaceScene;
   /** What the scene can light around a memory: explicit links both ways, and up to 6 similar in meaning. Reads only. */
   memoryNeighbours(params: MemoryIdInput): MemoryNeighbours;
+
+  // Skills: what the user's coding agents have installed. Kepler only reads their folders.
+  /** Skills by name, without their text. Removed ones (no agent has them now) only with `include_removed`. */
+  listSkills(params: ListSkillsInput): SkillList;
+  /** One skill: its text, installs and version history. */
+  getSkill(params: GetSkillInput): SkillDetail;
+  /** Keywords, plus meaning once the search model is loaded in the host. */
+  searchSkills(params: SearchSkillsInput): Promise<SkillHit[]>;
+  /** Sets the user's category, or with `clear` hands the skill back to the automatic sort (queues a job). */
+  setSkillCategory(params: SetSkillCategoryInput): SkillEntry;
+  skillStats(params: NoParams): SkillStats;
+  /** Rescans every agent's skill folders now. */
+  resyncSkills(params: NoParams): Promise<SkillResync>;
+  /** Sorts every installed skill again with the local model; a chosen category stays. Returns how many jobs it queued. */
+  recategorizeAllSkills(params: NoParams): { queued: number };
+  archiveSkill(params: SkillRefInput): { id: string };
+  restoreSkill(params: SkillRefInput): { id: string };
+  /** Only for a skill no agent has any more; anything else is refused. */
+  deleteSkillForever(params: SkillRefInput): { id: string };
 }
 export type HostMethod = keyof HostApi;
 

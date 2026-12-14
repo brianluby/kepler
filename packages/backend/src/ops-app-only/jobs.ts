@@ -11,6 +11,7 @@ import {
 import { type Store, writeTx } from "../db/open.js";
 import { KeplerError } from "../errors.js";
 import { enqueue } from "../jobs/queue.js";
+import { blockedSkillKinds } from "../jobs/skill-rules.js";
 import {
   claudeNotReadyUntil,
   clearClaudeNotReady,
@@ -34,6 +35,12 @@ export interface JobStatus {
   failedReasons?: { reason: string; count: number }[];
   /** Summaries queued while `claude` is not ready (not found, signed out, usage limit). */
   waitingForClaude: number;
+  /**
+   * Skill jobs held back on purpose: no search model yet, Haiku reviews off or paused, Claude not
+   * ready, or today's review cap reached. They are not in `waiting`, so they never look like stuck
+   * work. Always set by the host.
+   */
+  heldSkillJobs?: number;
   paused: boolean;
   claudeCode: ConnectionState;
   claudeDesktop: ConnectionState;
@@ -149,12 +156,18 @@ export function jobStatus(store: Store, options: JobStatusOptions = {}): JobStat
         .get() as { n: number }
     ).n;
   }
+  // Skill jobs that can't run (no model, reviews off or capped) wait by design: reported apart.
+  const heldSkillJobs = blockedSkillKinds(store, now).reduce(
+    (sum, kind) => sum + count("queued", kind),
+    0,
+  );
   return {
-    waiting: count("queued") - blockedJobs + (count("running") - running),
+    waiting: count("queued") - blockedJobs - heldSkillJobs + (count("running") - running),
     running,
     failed: count("failed"),
     failedReasons: failedReasons(db),
     waitingForClaude,
+    heldSkillJobs,
     paused: summariesPaused(db),
     claudeCode: claudeCodeState(store.dataDir, env, options.installedKeplerJs),
     claudeDesktop: claudeDesktopState(store.dataDir, env, options.installedKeplerJs),

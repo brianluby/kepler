@@ -17,6 +17,7 @@ import {
   createHost,
   DOC_SCAN_DELAY_MS,
   KICK_CHECK_MS,
+  SKILL_SCAN_DELAY_MS,
   WARM_UP_DELAY_MS,
 } from "./host.js";
 import { connectTargetFor } from "./node-exe.js";
@@ -120,6 +121,7 @@ function serve(store: ReturnType<typeof openStore>): void {
     backups: { delayMs: BACKUP_DELAY_MS, checkMs: BACKUP_CHECK_MS },
     kickCheckMs: KICK_CHECK_MS,
     docs: { scanDelayMs: DOC_SCAN_DELAY_MS },
+    skills: { scanDelayMs: SKILL_SCAN_DELAY_MS },
     kickWorker: () =>
       kickWorkerIfRunnable(store, KEPLER_JS, { ...process.env, ELECTRON_RUN_AS_NODE: "1" }),
   });

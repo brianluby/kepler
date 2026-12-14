@@ -1,7 +1,13 @@
 // The job queue, producer side. Claiming and running are in worker.ts.
 import type { Db } from "../db/connection.js";
 
-export type JobKind = "embed_memory" | "embed_doc" | "capture_session" | "summarize_session";
+export type JobKind =
+  | "embed_memory"
+  | "embed_doc"
+  | "capture_session"
+  | "summarize_session"
+  | "embed_skill"
+  | "review_skill";
 
 /** Claim order: higher first. A backlog summary is queued with an explicit 5. */
 export const DEFAULT_PRIORITY: Record<JobKind, number> = {
@@ -9,6 +15,8 @@ export const DEFAULT_PRIORITY: Record<JobKind, number> = {
   summarize_session: 20,
   embed_memory: 10,
   embed_doc: 10,
+  embed_skill: 10,
+  review_skill: 3,
 };
 
 export interface EnqueueOptions {
@@ -18,19 +26,26 @@ export interface EnqueueOptions {
 
 /**
  * Queues a job. Synchronous: call it inside the caller's writeTx so the job exists exactly when
- * the change that needs it does. Does nothing if an identical job is already queued.
+ * the change that needs it does. Does nothing if an identical job is already queued. True when it
+ * queued one.
  */
-export function enqueue(db: Db, kind: JobKind, payload: object, opts: EnqueueOptions = {}): void {
+export function enqueue(
+  db: Db,
+  kind: JobKind,
+  payload: object,
+  opts: EnqueueOptions = {},
+): boolean {
   const json = JSON.stringify(payload);
   const queued = db
     .prepare("select 1 from job where kind = ? and payload = ? and status = 'queued'")
     .get(kind, json);
-  if (queued) return;
+  if (queued) return false;
   const now = new Date().toISOString();
   db.prepare(
     `insert into job (kind, payload, status, attempts, priority, run_after, created_at, updated_at)
      values (?, ?, 'queued', 0, ?, ?, ?, ?)`,
   ).run(kind, json, opts.priority ?? DEFAULT_PRIORITY[kind], opts.runAfter ?? now, now, now);
+  return true;
 }
 
 /**

@@ -125,9 +125,14 @@ describe("migrations", () => {
         "job",
         "lease",
         "meta",
+        "skill",
+        "skill_version",
+        "skill_install",
+        "skill_fts",
+        "skill_vec",
       ]),
     );
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
   });
 
   it("migrates a scaffold (version 1) database and keeps its memories searchable", () => {

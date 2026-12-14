@@ -30,11 +30,14 @@ const DEFAULTS = {
   timeoutMs: 600_000,
 };
 
+const SKILL_DEFAULTS = { haikuReview: true, reviewsPerDay: 30 };
+
 describe("readConfig", () => {
   it("gives the defaults when there is no file", () => {
     expect(readConfig(freshDataDir())).toEqual({
       summarizer: DEFAULTS,
       backups: { daily: true, keep: 7 },
+      skills: SKILL_DEFAULTS,
     });
   });
 
@@ -68,7 +71,11 @@ describe("readConfig", () => {
   it("gives the defaults for broken JSON and logs it", () => {
     const dir = freshDataDir();
     writeFileSync(join(dir, "config.json"), "{ not json");
-    expect(readConfig(dir)).toEqual({ summarizer: DEFAULTS, backups: { daily: true, keep: 7 } });
+    expect(readConfig(dir)).toEqual({
+      summarizer: DEFAULTS,
+      backups: { daily: true, keep: 7 },
+      skills: SKILL_DEFAULTS,
+    });
     expect(readFileSync(join(dir, "logs", "config.log"), "utf8")).toMatch(/config\.json/);
   });
 
@@ -85,7 +92,11 @@ describe("readConfig", () => {
   it("gives the defaults for JSON that is not an object", () => {
     const dir = freshDataDir();
     writeFileSync(join(dir, "config.json"), "[1,2]");
-    expect(readConfig(dir)).toEqual({ summarizer: DEFAULTS, backups: { daily: true, keep: 7 } });
+    expect(readConfig(dir)).toEqual({
+      summarizer: DEFAULTS,
+      backups: { daily: true, keep: 7 },
+      skills: SKILL_DEFAULTS,
+    });
   });
 });
 

@@ -96,6 +96,10 @@ async function main(): Promise<number> {
         keplerScript: process.argv[1] as string,
       });
     }
+    case "skills": {
+      const { runSkillsCommand } = await import("../skills/cli.js");
+      return await runSkillsCommand(process.argv.slice(3));
+    }
     case "doctor": {
       const { runDoctor, formatDoctor } = await import("../doctor.js");
       process.stdout.write(`${formatDoctor(await runDoctor())}\n`);
@@ -103,7 +107,7 @@ async function main(): Promise<number> {
     }
   }
   process.stderr.write(
-    "Usage: kepler <mcp | migrate-data | hook session-start | hook session-end | worker --drain | model <download [--yes] [--force] | status> | connect|disconnect <claude-code | claude-desktop | codex> | import [--yes] | doctor>\n",
+    "Usage: kepler <mcp | migrate-data | hook session-start | hook session-end | worker --drain | model <download [--yes] [--force] | status> | connect|disconnect <claude-code | claude-desktop | codex> | import [--yes] | skills <sync | list [--json]> | doctor>\n",
   );
   return command ? 1 : 0;
 }

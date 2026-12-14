@@ -751,6 +751,10 @@ const REQUIRED: Record<string, string> = {
   doc_restore: "path,project",
   doc_history: "path,project",
   doc_restore_version: "path,project,version",
+  skill_list: "",
+  skill_get: "skill",
+  skill_search: "query",
+  skill_set_category: "skill",
 };
 
 describe("stderr", () => {
