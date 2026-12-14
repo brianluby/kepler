@@ -6,7 +6,9 @@
   position: relative;
   z-index: var(--layer-dock);
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
+  /* A first column as wide as the rail (less one gap), which the start spans too, so the search sits centred over
+     the content beside the rail rather than over the whole window. */
+  grid-template-columns: calc(var(--rail-width) - 12px) minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   height: var(--titlebar-height);
@@ -39,6 +41,7 @@
 }
 
 .start {
+  grid-column: 1 / 3;
   display: flex;
   align-items: center;
   gap: 12px;
