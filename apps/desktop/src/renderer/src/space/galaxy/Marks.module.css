@@ -1,0 +1,37 @@
+.star,
+.cloud,
+.world,
+.belt {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  justify-self: center;
+}
+.star,
+.cloud {
+  width: 11px;
+  height: 11px;
+  color: var(--rim);
+  background: radial-gradient(circle, var(--hot) 30%, var(--rim) 72%);
+  box-shadow: 0 0 9px color-mix(in srgb, currentColor 54%, transparent);
+}
+.star[data-large],
+.cloud[data-large] {
+  width: 27px;
+  height: 27px;
+  margin: 4px;
+}
+.cloud {
+  background:
+    radial-gradient(closest-side, var(--hot), transparent),
+    radial-gradient(var(--rim) 25%, transparent 36%) center / 3px 3px;
+  transform: rotate(-25deg) scaleX(1.48);
+}
+.belt {
+  height: 10px;
+  background: repeating-conic-gradient(var(--tertiary) 0deg 10deg, transparent 10deg 26deg);
+  mask: radial-gradient(ellipse closest-side, transparent 58%, var(--text) 65%);
+  transform: rotate(-24deg) scaleX(1.22);
+}

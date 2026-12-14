@@ -18,18 +18,18 @@ export const WELCOME_COPY = {
 export const BEATS = [
   {
     id: "sun",
-    title: "The sun is you",
+    title: "You’re at the centre",
     text: "About me holds what every AI app should know about you.",
   },
   {
     id: "planets",
-    title: "Each planet is a project",
-    text: "One orbit per project, oldest closest to the sun.",
+    title: "Each star is a project",
+    text: "Planets group a project’s memories by topic. Drag to rotate and scroll to zoom.",
   },
   {
     id: "moons",
     title: "Moons are memories",
-    text: "Facts, decisions and notes your apps save, with their full history.",
+    text: "Open a moon to read its history. Loose memories travel in the asteroid belt.",
   },
 ] as const;
 

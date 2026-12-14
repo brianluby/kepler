@@ -723,6 +723,8 @@ const REQUIRED: Record<string, string> = {
   memory_history: "id",
   memory_restore_version: "id,version",
   memory_merge: "keep,other",
+  topic_list: "",
+  topic_edit: "action",
   memory_link: "from,kind,to",
   memory_unlink: "from,to",
   project_list: "",

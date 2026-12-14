@@ -164,14 +164,18 @@ describe("tokens.css", () => {
     expect(steps[2]).toBeGreaterThan(steps[1] ?? 1);
   });
 
-  it("only the ramps, the sun, the accent, a failed job and the Claude logo have a hue (greys may lean slightly blue)", () => {
+  it("scene materials have restrained colour while chrome stays neutral outside the accent, failures and logo (greys may lean slightly blue)", () => {
     // brand-*: an agent's logo keeps its brand colour, as a logo only (Agreed 2026-12-14). The
     // agents' data colours (agent-*) are greys now, so they are checked like every other grey.
     const hued = /^(ramp-|sun|failure|accent|link|about-me|no-project|brand-)/;
     for (const [name, value] of Object.entries(base)) {
       if (hued.test(name) || !/^#[0-9a-f]{6}$/i.test(value)) continue;
       const [r, g, b] = rgb(value);
-      expect(Math.max(r, g, b) - Math.min(r, g, b), `${name} ${value}`).toBeLessThanOrEqual(8);
+      // The galaxy uses muted mineral and stellar ramps, including the dust lit by them.
+      const material = /^galaxy-(?:star-|surface-|ember$|stone$|pearl$|fine$)/.test(name);
+      expect(Math.max(r, g, b) - Math.min(r, g, b), `${name} ${value}`).toBeLessThanOrEqual(
+        material ? 90 : 8,
+      );
     }
     expect(Object.keys(base).filter((n) => /amber/.test(n))).toEqual([]);
     // The exception stays narrow: the Claude logo alone.

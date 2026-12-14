@@ -8,7 +8,6 @@ import { Palette } from "../palette/Palette";
 import { clearDraft } from "../panel/drafts";
 import { ReadingPanel } from "../panel/ReadingPanel";
 import { MoonMenu } from "../space/MoonMenu";
-import { PlanetList } from "../space/PlanetList";
 import { tourOpen, useAppState } from "../state/app-state";
 import { Tour } from "../tour/Tour";
 import { UpdateNotice } from "../updates/UpdateNotice";
@@ -66,8 +65,7 @@ export function Shell({ space }: { space?: ReactNode }) {
             onClick={() => dispatch({ type: "closeSheet" })}
           />
           <SettingsWindow />
-          {/* The planet view's list and the reading panel share a place: one shows at a time. */}
-          <PlanetList />
+          {/* The galaxy yields its topic panel to the reader. */}
           <ReadingPanel />
           <Stage newKey={discards} />
           <MoonMenu />

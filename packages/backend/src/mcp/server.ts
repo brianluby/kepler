@@ -12,6 +12,7 @@ import { projectTools } from "./tools/projects.js";
 import { sessionTools } from "./tools/sessions.js";
 import { skillTools } from "./tools/skills.js";
 import { summarizerTools } from "./tools/summarizer.js";
+import { topicTools } from "./tools/topics.js";
 import { registerTools, type ToolDef } from "./tools.js";
 
 type Env = Record<string, string | undefined>;
@@ -55,6 +56,7 @@ ${DESKTOP_GUIDANCE}`;
 export const ALL_TOOLS: ToolDef[] = [
   ...memoryTools,
   ...linkTools,
+  ...topicTools,
   ...projectTools,
   ...sessionTools,
   ...docTools,

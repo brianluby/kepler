@@ -265,7 +265,7 @@ describe("the tour", () => {
     await atStop(0);
     await user.keyboard("{ArrowRight}");
     await atStop(1);
-    expect(within(coach()).getByText(/Each planet is a project/)).toBeTruthy();
+    expect(within(coach()).getByText(/A star is a project/)).toBeTruthy();
     expect(document.querySelector("[data-example-planet]")).toBeNull();
   });
 
@@ -291,7 +291,7 @@ describe("the tour", () => {
     renderApp();
     await user.click(screen.getByRole("button", { name: "Start here" }));
     await atStop(0);
-    expect(within(coach()).getByText(/After the tour, click it to read or edit/)).toBeTruthy();
+    expect(within(coach()).getByText(/Click it to read or organize them/)).toBeTruthy();
   });
 
   it("without WebGL it skips the sun and the planet: three stops over the window's chrome", async () => {

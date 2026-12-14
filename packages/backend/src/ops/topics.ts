@@ -1,0 +1,205 @@
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { foldProjectName, oneLine } from "../db/fold.js";
+import { type Store, writeTx } from "../db/open.js";
+import { findTopic, insertTopic, topicRows } from "../db/topics.js";
+import { KeplerError } from "../errors.js";
+import type { Caller } from "../types.js";
+import { resolveProject } from "./projects.js";
+
+const ref = z.string().trim().min(1);
+const scope = z.object({
+  project: ref.optional().describe("Project name or id. Leave out for personal memories."),
+});
+export const listTopicsInput = scope.extend({
+  suggest: z
+    .boolean()
+    .optional()
+    .describe(
+      "Find groups of related loose memories using existing local search vectors. Does not file anything.",
+    ),
+});
+export const editTopicInput = scope.extend({
+  action: z
+    .enum(["new", "rename", "move", "merge", "undo"])
+    .describe(
+      "new creates a topic or splits off memories. move without destination releases to the asteroid belt.",
+    ),
+  id: ref
+    .nullable()
+    .optional()
+    .describe(
+      "Source topic id for rename or merge. For moves, optional expected source, null for the belt.",
+    ),
+  name: ref.max(80).optional().describe("New or replacement topic name"),
+  destination: ref.nullable().optional().describe("Target topic id for move or merge"),
+  ids: z.array(ref).max(10000).optional().describe("Memory ids to move or split off"),
+  undoId: ref.optional().describe("Token from a previous edit, required for undo"),
+});
+export type EditTopicInput = z.input<typeof editTopicInput>;
+export type TopicResult = { topicId: string | null; undoId: string | null };
+type State = ReturnType<typeof topicRows>;
+const signature = (state: State) =>
+  createHash("sha256").update(JSON.stringify(state)).digest("hex");
+
+function owner(store: Store, ref?: string) {
+  if (!ref) return null;
+  const project = resolveProject(store, ref);
+  if (project.archived)
+    throw new KeplerError("invalid", "Restore the project before organizing its topics.");
+  return project.id;
+}
+// Read only the current belt, newest first. Bound this optional pass so
+// opening a large import does not lock up the host. A group must agree
+// pairwise to avoid a chain of weak associations bridging two subjects.
+function discover(store: Store, projectId: string | null) {
+  const rows = store.db
+    .prepare(`
+    select m.id,v.embedding from memory m
+    cross join memory_vec v on v.rowid=m.rowid
+    where m.project_id is ? and m.archived=0 and m.kind!='session_summary'
+      and not exists(select 1 from topic_member t where t.memory_id=m.id)
+    order by m.created_at desc, m.id limit 256
+  `)
+    .all(projectId) as { id: string; embedding: Buffer }[];
+  const groups: { id: string; vector: Float32Array }[][] = [];
+  const related = (a: Float32Array, b: Float32Array) => {
+    let dot = 0;
+    for (let i = 0; i < a.length; i++) dot += a[i]! * b[i]!;
+    return dot >= 0.65;
+  };
+  for (const row of rows) {
+    const vector = new Float32Array(new Uint8Array(row.embedding).buffer);
+    const length = Math.hypot(...vector);
+    if (!length) continue;
+    const item = { id: row.id, vector: vector.map((n) => n / length) };
+    const near = groups.find((g) => g.every((m) => related(m.vector, item.vector)));
+    if (near) near.push(item);
+    else groups.push([item]);
+  }
+  return groups
+    .filter((g) => g.length >= 3)
+    .sort((a, b) => b.length - a.length)
+    .map((g) => g.map((m) => m.id));
+}
+
+export function listTopics(store: Store, _caller: Caller, raw: z.input<typeof listTopicsInput>) {
+  const input = listTopicsInput.parse(raw);
+  return store.db.transaction(() => {
+    const projectId = owner(store, input.project);
+    const { topics } = topicRows(store.db, projectId);
+    const memories = store.db
+      .prepare(
+        "select m.id,m.title,t.topic_id as topicId from memory m left join topic_member t on t.memory_id=m.id where m.project_id is ? and m.archived=0 and m.kind!='session_summary' order by m.created_at,m.id",
+      )
+      .all(projectId) as { id: string; title: string; topicId: string | null }[];
+    return {
+      projectId,
+      topics,
+      memories,
+      suggestions: input.suggest ? discover(store, projectId) : [],
+    };
+  })();
+}
+
+export function editTopic(store: Store, caller: Caller, raw: EditTopicInput): TopicResult {
+  const input = editTopicInput.parse(raw),
+    db = store.db;
+  return writeTx(store, () => {
+    const projectId = owner(store, input.project);
+    const before = topicRows(db, projectId);
+    const invalid = (message: string): never => {
+      throw new KeplerError("invalid", message);
+    };
+    const changed = (): never => {
+      throw new KeplerError(
+        "changed_elsewhere",
+        "The topics changed. Refresh the project before trying again.",
+      );
+    };
+    const local = (id?: string | null) =>
+      before.topics.find((t) => t.id === id) ?? invalid("Select a topic in this project.");
+    const member = db.prepare(
+      "select project_id as projectId,kind,archived from memory where id=?",
+    );
+    function eligible(id: string, allowArchived = false) {
+      const row = member.get(id) as
+        | { projectId: string | null; kind: string; archived: number }
+        | undefined;
+      return (
+        row &&
+        row.projectId === projectId &&
+        row.kind !== "session_summary" &&
+        (allowArchived || !row.archived)
+      );
+    }
+    const assign = db.prepare(
+      "insert into topic_member(memory_id,topic_id,actor) values(?,?,?) on conflict(memory_id) do update set topic_id=excluded.topic_id, actor=excluded.actor",
+    );
+    if (input.action === "undo") {
+      const undo = db
+        .prepare(
+          "select snapshot, after_hash from topic_undo where id=? and project_id is ? and actor=?",
+        )
+        .get(input.undoId ?? "", projectId, caller) as
+        | { snapshot: string; after_hash: string }
+        | undefined;
+      if (!undo || undo.after_hash !== signature(before)) return changed();
+      const saved = JSON.parse(undo.snapshot) as State;
+      if (!saved.members.every((m) => eligible(m.memoryId, true))) return changed();
+      db.prepare("delete from topic where project_id is ?").run(projectId);
+      for (const t of saved.topics) insertTopic(db, projectId, t.name, t.creator, t);
+      for (const m of saved.members) assign.run(m.memoryId, m.topicId, m.actor);
+      db.prepare("delete from topic_undo where id=?").run(input.undoId);
+      return { topicId: null, undoId: null };
+    }
+    let topicId: string | null = null;
+    if (input.action === "rename") {
+      const source = local(input.id),
+        name = oneLine(input.name ?? "");
+      if (!name) return invalid("Choose a name for the topic.");
+      const duplicate = findTopic(db, projectId, name);
+      if (duplicate && duplicate.id !== source.id)
+        throw new KeplerError("conflict", "There is already a topic with that name.");
+      db.prepare("update topic set name=?,folded=? where id=?").run(
+        name,
+        foldProjectName(name),
+        source.id,
+      );
+      topicId = source.id;
+    } else if (input.action === "merge") {
+      const source = local(input.id);
+      topicId = local(input.destination).id;
+      if (source.id === topicId) return invalid("Choose a different destination.");
+      db.prepare("update topic_member set topic_id=?,actor=? where topic_id=?").run(
+        topicId,
+        caller,
+        source.id,
+      );
+      db.prepare("delete from topic where id=?").run(source.id);
+    } else {
+      const ids = new Set(input.ids ?? []);
+      if (input.action === "move" && !ids.size) return invalid("Choose memories to move.");
+      if (input.action === "new") topicId = insertTopic(db, projectId, input.name ?? "", caller);
+      else if (input.destination) topicId = local(input.destination).id;
+      const sources = new Map(before.members.map((m) => [m.memoryId, m.topicId]));
+      const drop = db.prepare("delete from topic_member where memory_id=?");
+      for (const id of ids) {
+        if (!eligible(id)) return invalid("Only active memories in this project can be assigned.");
+        if (input.id !== undefined && (sources.get(id) ?? null) !== input.id) return changed();
+        if (topicId) assign.run(id, topicId, caller);
+        else drop.run(id);
+      }
+    }
+    // An undo restores only organization metadata. Never overwrite another
+    // client's later work, move a memory across projects, or restore its content.
+    const undoId = randomUUID();
+    db.prepare(
+      "insert into topic_undo(id,project_id,actor,snapshot,after_hash) values(?,?,?,?,?)",
+    ).run(undoId, projectId, caller, JSON.stringify(before), signature(topicRows(db, projectId)));
+    db.prepare(
+      "delete from topic_undo where project_id is ? and rowid not in (select rowid from topic_undo where project_id is ? order by rowid desc limit 20)",
+    ).run(projectId, projectId);
+    return { topicId, undoId };
+  });
+}

@@ -20,7 +20,7 @@ vi.mock("../src/renderer/src/host", () => ({
 import { createQueryClient } from "../src/renderer/src/data/queries";
 import { Shell } from "../src/renderer/src/shell/Shell";
 import { hoverStore } from "../src/renderer/src/space/hover-store";
-import { groupRows, ROWS_SHOWN, SECTIONS } from "../src/renderer/src/space/PlanetList";
+import { groupRows, PlanetList, ROWS_SHOWN, SECTIONS } from "../src/renderer/src/space/PlanetList";
 import { AppStateProvider } from "../src/renderer/src/state/AppStateProvider";
 import {
   type AppState,
@@ -120,7 +120,7 @@ function renderOn(focus: SpaceFocus) {
   return render(
     <QueryClientProvider client={client}>
       <AppStateProvider initial={state}>
-        <Shell />
+        <Shell space={<PlanetList />} />
         <Probe />
       </AppStateProvider>
     </QueryClientProvider>,

@@ -81,7 +81,14 @@ const PROJECTS = [
   { name: "Garden", description: "The vegetable beds behind the house." },
 ];
 
-type Seed = { title: string; body: string; kind: string; project?: string; pinned?: boolean };
+type Seed = {
+  topic?: string;
+  title: string;
+  body: string;
+  kind: string;
+  project?: string;
+  pinned?: boolean;
+};
 
 /** 50 memories: general ones about the user and some in each project, in English and Vietnamese. */
 function memories(): Seed[] {
@@ -158,7 +165,7 @@ function memories(): Seed[] {
     ],
     [
       "The main screen is the space",
-      "A still 3D solar system: the sun is About me, planets are projects.",
+      "The cloud is About me. Stars are projects and planets are topics.",
       "decision",
     ],
     ["The app is monochrome", "No accent hue: state is brightness, rings and wording.", "decision"],
@@ -222,7 +229,69 @@ function memories(): Seed[] {
     ["Rain barrel by the shed", "200 litres; enough for a dry week.", "fact"],
     ["Peas on the north fence", "They climb the fence wire without extra support.", "note"],
   ].map(([title, body, kind]) => ({ title, body, kind, project: "Garden" }) as Seed);
-  return [...general, ...kepler, ...hanoi, ...garden];
+  // Topics are part of the test fixture, never inferred from project names by the renderer.
+  const filed = (rows: Seed[], names: string[]) =>
+    rows.map((row, i) => ({ ...row, topic: names[i] || undefined }));
+  return [
+    ...filed(general, [
+      "Food",
+      "Workspace",
+      "Communication",
+      "Study",
+      "Fitness",
+      "Food",
+      "Reading",
+      "",
+      "Display",
+      "Workspace",
+    ]),
+    ...filed(kepler, [
+      "Runtime",
+      "Storage",
+      "Sessions",
+      "Renderer",
+      "Design",
+      "Runtime",
+      "Design",
+      "",
+      "Search",
+      "Privacy",
+      "Accessibility",
+      "Renderer",
+      "Accessibility",
+      "Storage",
+      "",
+    ]),
+    ...filed(hanoi, [
+      "Flights",
+      "Stay",
+      "Food",
+      "Food",
+      "Excursions",
+      "Rail",
+      "Excursions",
+      "Language",
+      "Markets",
+      "Landmarks",
+      "",
+      "Flights",
+    ]),
+    ...filed(garden, [
+      "Vegetables",
+      "Irrigation",
+      "Soil",
+      "Pests",
+      "Herbs",
+      "Containers",
+      "Seeds",
+      "Beds",
+      "Soil",
+      "",
+      "Pests",
+      "Irrigation",
+      "Vegetables",
+    ]),
+  ];
 }
 
 const SESSIONS = [
@@ -286,13 +355,35 @@ export async function seed(
   const desktop = await connect(keplerJs, env, "claude-ai");
   try {
     for (const p of PROJECTS) await call(code, "project_create", p);
+    const memoryIds: string[] = [];
     let saved = 0;
     for (const m of all) {
       const client = fromDesktop.has(m.title) ? desktop : code;
-      const result = (await call(client, "memory_save", m)) as { status?: string };
+      const result = (await call(client, "memory_save", m)) as {
+        status?: string;
+        memory: { id: string };
+      };
       if (result.status !== "saved")
         throw new Error(`"${m.title}" wasn't saved: ${JSON.stringify(result)}`);
+      memoryIds.push(result.memory.id);
       saved++;
+    }
+    // Real related-memory edges for the sandbox gallery and reader.
+    for (const [a, b] of [
+      [1, 10],
+      [8, 14],
+      [9, 21],
+      [0, 27],
+      [5, 28],
+      [4, 31],
+      [37 + 5, 27],
+      [37 + 4, 28],
+      [13, 22],
+      [19, 23],
+      [30, 31],
+      [37, 41],
+    ] as const) {
+      await call(code, "memory_link", { from: memoryIds[a], to: memoryIds[b], kind: "related" });
     }
     for (const s of SESSIONS) await call(desktop, "session_save_summary", s);
     const listed = (await call(code, "session_list", {})) as { sessions?: unknown[] };
