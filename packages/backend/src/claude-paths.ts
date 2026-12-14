@@ -405,6 +405,36 @@ function subfolders(dir: string, prefix: RegExp): string[] {
   }
 }
 
+/** Any of these set means a sandbox: the real Claude-Data folder is then never read. */
+const SANDBOX_VARS = [
+  "KEPLER_CLAUDE_DATA_DIR",
+  "KEPLER_CLAUDE_HOME",
+  "KEPLER_DESKTOP_CONFIG",
+  "KEPLER_CODEX_HOME",
+  "KEPLER_AGENTS_HOME",
+] as const;
+
+/**
+ * The folders Claude Desktop keeps its data in (`%LOCALAPPDATA%\Claude-Data\claude_*`): where the
+ * plugins it has loaded (`plugin-list`, `rpm`) and its managed skills live. KEPLER_CLAUDE_DATA_DIR
+ * (tests, sandboxes) names a Claude-Data folder holding `claude_*` folders. With any other sandbox
+ * variable set and no such override there are none, so a sandboxed dev build never reads the real
+ * ones. Only the Windows MSIX layout is known; elsewhere there are none.
+ */
+export function claudeDataDirs(
+  env: Env = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  let data = env.KEPLER_CLAUDE_DATA_DIR?.trim();
+  if (!data) {
+    if (SANDBOX_VARS.some((name) => env[name]?.trim())) return [];
+    if (platform !== "win32" || !env.LOCALAPPDATA) return [];
+    data = join(env.LOCALAPPDATA, "Claude-Data");
+  }
+  const base = data;
+  return subfolders(base, /^claude_/i).map((name) => join(base, name));
+}
+
 function describeFile(path: string): DesktopConfigCandidate {
   try {
     return { path, exists: true, mtimeMs: statSync(path).mtimeMs };

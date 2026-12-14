@@ -7,15 +7,17 @@
 // Paths come from claudeHome(), codexHome() and agentsHome(), so the KEPLER_CLAUDE_HOME,
 // KEPLER_CODEX_HOME and KEPLER_AGENTS_HOME sandboxes apply. A root that is absent is simply not
 // found (see scan.ts), which is how an agent that isn't on this PC is skipped.
-import { join } from "node:path";
-import { claudeHome, codexHome } from "../claude-paths.js";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { claudeDataDirs, claudeHome, codexHome } from "../claude-paths.js";
 import { agentsHome } from "../connect/agents.js";
 import type { Db } from "../db/connection.js";
+import { installSourcesLike } from "../db/skill-rows.js";
 
 type Env = Record<string, string | undefined>;
 
 /** "shared" is ~/.agents, read by several agents. Others are added once checked against their docs. */
-export type SkillAgent = "claude-code" | "shared" | "codex";
+export type SkillAgent = "claude-code" | "claude-desktop" | "shared" | "codex";
 export type SkillScope = "user" | "project" | "plugin";
 
 export interface SkillSource {
@@ -35,6 +37,8 @@ export interface SkillSource {
   namespace: string;
   projectId?: string;
   pluginId?: string;
+  /** Only these skill folders count (a plugin source whose manifest enables some skills). */
+  include?: readonly string[];
 }
 
 /**
@@ -115,20 +119,266 @@ export function projectSkillSources(db: Db): SkillSource[] {
   ]);
 }
 
-/**
- * Claude Code plugin skills: OFF until the spike settles which plugins count as installed.
- *
- * Fixed rules for when this is switched on: one source per plugin, id `plugin:<plugin id>`, scope
- * "plugin", layout "plugin", namespace = the plugin id (`server_plugin_id`), root = the folder of
- * the plugin's **highest** generation only (`design~g3` over `design`, see latestGenerations), so a
- * generation move changes the install's path, not the skill. `marketplaces` and `.trash` never count.
- */
-export const PLUGIN_SOURCES_ENABLED = false;
+// ---- Claude plugins (rules A, B and C of docs/specs/spike-plugin-install-signal.md) ----
+//
+// A. Desktop plugins: `<Claude-Data>\claude_*\plugin-list\<acct>\<org>\plugins.json`, entries with
+//    enabled === true and an existing installPath. Skills: `<installPath>\skills\*\SKILL.md`, or
+//    (no skills folder) `<installPath>\*\SKILL.md`. Namespace = the plugin.json name; the converted
+//    "My Uploads" skills are un-namespaced, as the session lists them.
+// B. Anthropic-managed skills: `local-agent-mode-sessions\skills-plugin\<org>\<acct>\manifest.json`
+//    skills[] with enabled === true, namespace `anthropic-skills`.
+// C. Claude Code's own plugins: `~/.claude/plugins/installed_plugins.json` keys (user scope), minus
+//    `enabledPlugins[key] === false` in settings.json / settings.local.json.
+// Never read: synced (a mirror of A; skipping it is deliberate, so a plugin is never counted twice
+// and no generation rule is needed), marketplaces, .trash, cache copies nothing points at.
+//
+// One source per plugin, id `plugin:<kind>:<key>`. The key is the plugin's own id (`name@marketplace`),
+// which survives a move of its folder, so a plugin that moves to a new folder keeps its installs.
+// A plugin that is no longer listed (uninstalled or disabled) keeps its source id, which is then
+// scanned as an empty plugin folder: its installs go missing. That rule is for plugin folders only;
+// when the list itself can't be read (Desktop not installed, a file mid-write) nothing is recorded.
 
-export function pluginSkillSources(_env: Env = process.env): SkillSource[] {
-  // The hook: once the spike settles, list ~/.claude/plugins/synced/<account>/<plugin>[~gN] here
-  // (latestGenerations per plugin, keyed on its plugin id) when PLUGIN_SOURCES_ENABLED.
-  return [];
+export const PLUGIN_SOURCES_ENABLED = true;
+
+export const PLUGIN_SOURCE_PREFIX = "plugin:";
+const DESKTOP_PREFIX = "plugin:desktop:";
+const SKILLS_PLUGIN_PREFIX = "plugin:desktop-skills:";
+const CLI_PREFIX = "plugin:cli:";
+/** The marketplace of skills the user uploaded: their plugins hold one skill and have no namespace. */
+const UPLOADS_MARKETPLACE = "My Uploads";
+const ANTHROPIC_SKILLS = "anthropic-skills";
+
+interface JsonCacheEntry {
+  size: number;
+  mtime: number;
+  value: unknown;
+}
+/** Parsed JSON by path, kept while the file's size and modified time stay: the 5-minute listing reads nothing unchanged. */
+const jsonCache = new Map<string, JsonCacheEntry>();
+
+/** Parsed JSON, or undefined when the file is absent or isn't JSON. */
+function readJson(path: string): unknown {
+  try {
+    const st = statSync(path);
+    const hit = jsonCache.get(path);
+    if (hit && hit.size === st.size && hit.mtime === st.mtimeMs) return hit.value;
+    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    jsonCache.set(path, { size: st.size, mtime: st.mtimeMs, value });
+    return value;
+  } catch {
+    jsonCache.delete(path);
+    return undefined;
+  }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function subdirs(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((e) => !e.isFile())
+      .map((e) => e.name)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+/** `<base>\<a>\<b>` for every pair of sub-folders, sorted. */
+function pairs(base: string): string[] {
+  return subdirs(base).flatMap((a) => subdirs(join(base, a)).map((b) => join(base, a, b)));
+}
+
+function pluginJsonName(installPath: string): string | undefined {
+  const json = readJson(join(installPath, ".claude-plugin", "plugin.json"));
+  return isRecord(json) && typeof json.name === "string" && json.name.trim()
+    ? json.name.trim()
+    : undefined;
+}
+
+/** What discovery found, and which lists could be read (a list that couldn't be read vanishes nothing). */
+export interface PluginDiscovery {
+  sources: SkillSource[];
+  readable: { desktop: boolean; skillsPlugin: boolean; cli: boolean };
+}
+
+/** Folders and files whose change can change the plugin list: a change there means "list again". */
+export interface PluginWatchTarget {
+  dir: string;
+  /** Only these file names count. */
+  files: string[];
+}
+
+function desktopPlugins(env: Env, out: PluginDiscovery): void {
+  const seen = new Set<string>();
+  for (const data of claudeDataDirs(env)) {
+    for (const pair of pairs(join(data, "plugin-list"))) {
+      const json = readJson(join(pair, "plugins.json"));
+      if (!isRecord(json) || !Array.isArray(json.plugins)) continue;
+      out.readable.desktop = true;
+      // Which of this account's plugins are converted uploads: the rpm manifest says so.
+      const converted = new Set<string>();
+      for (const entry of json.plugins) {
+        if (!isRecord(entry) || entry.enabled !== true) continue;
+        const id = typeof entry.id === "string" ? entry.id : "";
+        const installPath = typeof entry.installPath === "string" ? entry.installPath : "";
+        if (!id || !installPath || seen.has(id) || !existsSync(installPath)) continue;
+        seen.add(id);
+        const rpm = readJson(join(dirname(installPath), "manifest.json"));
+        if (converted.size === 0 && isRecord(rpm) && Array.isArray(rpm.plugins)) {
+          for (const p of rpm.plugins) {
+            if (isRecord(p) && p.convertedSkill === true && typeof p.id === "string")
+              converted.add(p.id);
+          }
+        }
+        const marketplace = id.includes("@") ? id.slice(id.lastIndexOf("@") + 1) : "";
+        const isConverted =
+          converted.has(basename(installPath)) || marketplace === UPLOADS_MARKETPLACE;
+        const name =
+          pluginJsonName(installPath) ??
+          (typeof entry.name === "string" && entry.name.trim() ? entry.name.trim() : undefined) ??
+          id.split("@")[0] ??
+          id;
+        out.sources.push({
+          id: `${DESKTOP_PREFIX}${id}`,
+          agent: "claude-desktop",
+          scope: "plugin",
+          root: installPath,
+          layout: "plugin",
+          namespace: isConverted ? "" : name,
+          pluginId: id,
+        });
+      }
+    }
+  }
+}
+
+function skillsPluginSources(env: Env, out: PluginDiscovery): void {
+  for (const data of claudeDataDirs(env)) {
+    const base = join(data, "local-agent-mode-sessions", "skills-plugin");
+    for (const pair of pairs(base)) {
+      const json = readJson(join(pair, "manifest.json"));
+      if (!isRecord(json) || !Array.isArray(json.skills)) continue;
+      out.readable.skillsPlugin = true;
+      const include = json.skills
+        .filter((s): s is Record<string, unknown> => isRecord(s) && s.enabled === true)
+        .map((s) => (typeof s.skillId === "string" ? s.skillId : ""))
+        .filter(Boolean)
+        .sort();
+      if (include.length === 0) continue;
+      const rel = `${basename(dirname(pair))}/${basename(pair)}`;
+      out.sources.push({
+        id: `${SKILLS_PLUGIN_PREFIX}${rel}`,
+        agent: "claude-desktop",
+        scope: "plugin",
+        root: pair,
+        layout: "plugin",
+        namespace: pluginJsonName(pair) ?? ANTHROPIC_SKILLS,
+        pluginId: `${ANTHROPIC_SKILLS}/${rel}`,
+        include,
+      });
+    }
+  }
+}
+
+function cliPlugins(env: Env, out: PluginDiscovery): void {
+  const home = claudeHome(env);
+  const json = readJson(join(home, "plugins", "installed_plugins.json"));
+  if (!isRecord(json) || !isRecord(json.plugins)) return;
+  out.readable.cli = true;
+  // settings.local.json overrides settings.json.
+  const enabled: Record<string, unknown> = {};
+  for (const file of ["settings.json", "settings.local.json"]) {
+    const settings = readJson(join(home, file));
+    if (isRecord(settings) && isRecord(settings.enabledPlugins))
+      Object.assign(enabled, settings.enabledPlugins);
+  }
+  for (const [key, entries] of Object.entries(json.plugins).sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    if (enabled[key] === false || !Array.isArray(entries)) continue;
+    // Project and local installs belong to a project: only the user-level one counts here.
+    const entry = entries.find(
+      (e) =>
+        isRecord(e) &&
+        (e.scope === undefined || e.scope === "user") &&
+        typeof e.installPath === "string",
+    ) as { installPath: string } | undefined;
+    if (!entry || !existsSync(entry.installPath)) continue;
+    out.sources.push({
+      id: `${CLI_PREFIX}${key}`,
+      agent: "claude-code",
+      scope: "plugin",
+      root: entry.installPath,
+      layout: "plugin",
+      namespace: pluginJsonName(entry.installPath) ?? key.split("@")[0] ?? key,
+      pluginId: key,
+    });
+  }
+}
+
+/** The plugins installed and enabled now, one source each. */
+export function discoverPlugins(env: Env = process.env): PluginDiscovery {
+  const out: PluginDiscovery = {
+    sources: [],
+    readable: { desktop: false, skillsPlugin: false, cli: false },
+  };
+  if (!PLUGIN_SOURCES_ENABLED) return out;
+  desktopPlugins(env, out);
+  skillsPluginSources(env, out);
+  cliPlugins(env, out);
+  return out;
+}
+
+export function pluginSkillSources(env: Env = process.env): SkillSource[] {
+  return discoverPlugins(env).sources;
+}
+
+/**
+ * Plugins that had installs but are no longer listed (uninstalled, disabled, their folder gone):
+ * each is listed once more, pointing at nothing, so the sync finds no skills there and its installs
+ * go missing by the usual two-scan rule. Only for a list that could be read this time.
+ */
+function vanishedPluginSources(db: Db, found: PluginDiscovery, env: Env): SkillSource[] {
+  const live = new Set(found.sources.map((s) => s.id));
+  const nowhere = join(claudeHome(env), "plugins", ".kepler-vanished");
+  const out: SkillSource[] = [];
+  for (const id of installSourcesLike(db, PLUGIN_SOURCE_PREFIX).sort()) {
+    if (live.has(id)) continue;
+    const desktop = id.startsWith(DESKTOP_PREFIX);
+    const skills = id.startsWith(SKILLS_PLUGIN_PREFIX);
+    const cli = id.startsWith(CLI_PREFIX);
+    const readable =
+      (desktop && found.readable.desktop) ||
+      (skills && found.readable.skillsPlugin) ||
+      (cli && found.readable.cli);
+    if (!readable) continue;
+    out.push({
+      id,
+      agent: cli ? "claude-code" : "claude-desktop",
+      scope: "plugin",
+      root: join(nowhere, id.replace(/[^A-Za-z0-9._-]/g, "_")),
+      layout: "plugin",
+      namespace: "",
+    });
+  }
+  return out;
+}
+
+/** What to watch to notice a plugin installed, enabled or removed (the lists, not the plugin folders). */
+export function pluginWatchTargets(env: Env = process.env): PluginWatchTarget[] {
+  const targets: PluginWatchTarget[] = [];
+  for (const data of claudeDataDirs(env)) {
+    for (const pair of pairs(join(data, "plugin-list")))
+      targets.push({ dir: pair, files: ["plugins.json"] });
+    for (const pair of pairs(join(data, "local-agent-mode-sessions", "skills-plugin")))
+      targets.push({ dir: pair, files: ["manifest.json"] });
+  }
+  const home = claudeHome(env);
+  targets.push({ dir: join(home, "plugins"), files: ["installed_plugins.json"] });
+  targets.push({ dir: home, files: ["settings.json", "settings.local.json"] });
+  return targets;
 }
 
 /**
@@ -149,5 +399,11 @@ export function latestGenerations(folders: readonly string[]): Map<string, strin
 
 /** Every source to scan now, in rank order. */
 export function listSkillSources(db: Db, env: Env = process.env): SkillSource[] {
-  return [...userSkillSources(env), ...projectSkillSources(db), ...pluginSkillSources(env)];
+  const plugins = discoverPlugins(env);
+  return [
+    ...userSkillSources(env),
+    ...projectSkillSources(db),
+    ...plugins.sources,
+    ...vanishedPluginSources(db, plugins, env),
+  ];
 }

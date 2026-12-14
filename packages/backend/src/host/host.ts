@@ -111,6 +111,9 @@ import { deleteMemoryForever } from "../ops-app-only/memory.js";
 import { memoryNeighbours, spaceScene } from "../ops-app-only/space.js";
 import { setSummaryModel, summaryModel } from "../ops-app-only/summarizer.js";
 import { plainError } from "../plain-errors.js";
+import { listSkillSources, pluginWatchTargets, type SkillSource } from "../skills/sources.js";
+import { type SourceSyncReport, syncSkillSource, syncSkills } from "../skills/sync.js";
+import { SKILL_WATCH_DEBOUNCE_MS, watchSkills } from "../skills/watch.js";
 import type { Change, HostApi, HostMethod, HostRequest, HostResponse } from "./protocol.js";
 
 /** Everything the app does is done as the user. */
@@ -165,6 +168,19 @@ export interface HostOptions {
    */
   docs?: { scanDelayMs: number; debounceMs?: number };
   /**
+   * The skill library: one sync `scanDelayMs` after the host starts (it makes candidates but
+   * confirms nothing as missing), a watcher per skill folder (`debounceMs`, default 2 s) that
+   * scans only the source that changed, and a stat-only rescan of every source every `everyMs`
+   * (default 5 minutes). The worker is kicked only after a sync that queued jobs. Off when unset.
+   */
+  skills?: {
+    scanDelayMs: number;
+    debounceMs?: number;
+    everyMs?: number;
+    /** The environment the sources are listed from. Default: the process environment. */
+    env?: Record<string, string | undefined>;
+  };
+  /**
    * Finds, ends and starts Claude Desktop's processes, for Restart Claude Desktop. No default: only
    * the app's host wires the real ones (host/index.ts), so tests never touch a real process.
    */
@@ -214,6 +230,11 @@ export const WARM_UP_DELAY_MS = 5_000;
 
 /** The app host re-indexes every project's documents this long after it starts. */
 export const DOC_SCAN_DELAY_MS = 3_000;
+
+/** The app host syncs the skill library this long after it starts (after the model warm-up). */
+export const SKILL_SCAN_DELAY_MS = 10_000;
+/** The stat-only rescan of every skill source, whatever the watchers saw. */
+export const SKILL_SCAN_EVERY_MS = 5 * 60 * 1000;
 
 /** The automatic backup is checked this long after the host starts, then every hour. */
 export const BACKUP_DELAY_MS = 20_000;
@@ -476,6 +497,7 @@ export function createHost(
     backups,
     projectsDir,
     docs,
+    skills,
     desktopProcess,
     onConnectRun,
     connectRunner,
@@ -594,12 +616,74 @@ export function createHost(
     setTimeout(() => reindex(() => reindexDocs(store)), docs.scanDelayMs).unref();
   }
 
+  // The skill library: agents' folders are real files too. A sync at the start, a watcher per
+  // folder, and a stat-only rescan now and then in case a watcher missed something.
+  let stopSkills = () => {};
+  if (skills) {
+    const env = skills.env ?? process.env;
+    let closed = false;
+    let sources: SkillSource[] = [];
+    const list = (): SkillSource[] => {
+      sources = listSkillSources(store.db, env);
+      return sources;
+    };
+    // Only a sync that queued jobs wakes the worker: an unchanged rescan starts nothing.
+    const queued = (report: { embedQueue: string[] }) => {
+      if (report.embedQueue.length > 0) kick();
+    };
+    const guarded = (run: () => Promise<void>) => {
+      if (closed || replacing) return;
+      run().catch((error: unknown) =>
+        onError(error instanceof Error ? error : new Error(String(error))),
+      );
+    };
+    let fullRunning = false;
+    const syncAll = (startup: boolean) =>
+      guarded(async () => {
+        if (fullRunning) return;
+        fullRunning = true;
+        try {
+          const report = await syncSkills(store, { env, startup, sources: list() });
+          if (closed) return;
+          watcher.refresh(); // plugins installed or projects linked since the last look
+          queued(report);
+        } finally {
+          fullRunning = false;
+        }
+      });
+    const watcher = watchSkills({
+      sources: () => (sources.length > 0 ? sources : list()),
+      discovery: () => pluginWatchTargets(env),
+      debounceMs: skills.debounceMs ?? SKILL_WATCH_DEBOUNCE_MS,
+      onError,
+      onSource: (source) =>
+        guarded(async () => {
+          // The latest listing's version of it (a plugin's skill list may have changed since).
+          const current = sources.find((s) => s.id === source.id) ?? source;
+          const report: SourceSyncReport = await syncSkillSource(store, current, { env });
+          if (!closed) queued(report);
+        }),
+      onDiscover: () => syncAll(false),
+    });
+    const first = setTimeout(() => syncAll(true), skills.scanDelayMs);
+    const every = setInterval(() => syncAll(false), skills.everyMs ?? SKILL_SCAN_EVERY_MS);
+    first.unref();
+    every.unref();
+    stopSkills = () => {
+      closed = true;
+      clearTimeout(first);
+      clearInterval(every);
+      watcher();
+    };
+  }
+
   // Start from now: the renderer loads current state itself, then follows changes.
   lastId = latestChangeId(store.db);
 
   return {
     close() {
       stopWatching();
+      stopSkills();
     },
     async handle(request) {
       const id = typeof request?.id === "number" ? request.id : -1;

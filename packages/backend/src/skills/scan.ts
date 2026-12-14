@@ -149,10 +149,20 @@ export async function scanSource(
   };
 
   if (source.layout === "plugin") {
-    // A plugin's own folder: <plugin>/skills/<name>/SKILL.md. A plugin folder that is gone means
-    // its skills are gone (the "not found" rule is for top-level roots only).
-    const names = (await folders(join(source.root, "skills"))) ?? [];
-    for (const name of names) await tryFolder(join(source.root, "skills", name), name);
+    // A plugin's own folder: <plugin>/skills/<name>/SKILL.md, or, for a converted upload with no
+    // skills folder, <plugin>/<name>/SKILL.md. A plugin folder that is gone means its skills are
+    // gone (the "not found" rule is for top-level roots only). `include` limits it to some folders.
+    const only = source.include ? new Set(source.include) : undefined;
+    const wanted = (names: string[]) => (only ? names.filter((n) => only.has(n)) : names);
+    const inSkills = wanted((await folders(join(source.root, "skills"))) ?? []);
+    for (const name of inSkills) await tryFolder(join(source.root, "skills", name), name);
+    if (inSkills.length === 0) {
+      for (const name of wanted((await folders(source.root)) ?? []).filter(
+        (n) => !n.startsWith("."),
+      )) {
+        await tryFolder(join(source.root, name), name);
+      }
+    }
     return { status: "ok", found, reads };
   }
 
