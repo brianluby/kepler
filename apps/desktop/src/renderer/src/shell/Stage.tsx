@@ -3,6 +3,7 @@ import { MemoryBrowser } from "../sheets/MemoryBrowser";
 import { NewMemoryPage } from "../sheets/NewMemoryPage";
 import { ProjectsSheet } from "../sheets/ProjectsSheet";
 import { SessionsSheet } from "../sheets/SessionsSheet";
+import { SkillsSheet } from "../sheets/SkillsSheet";
 import { useAppState } from "../state/app-state";
 import styles from "./Stage.module.css";
 import { useLinger } from "./useLinger";
@@ -11,7 +12,7 @@ import { useLinger } from "./useLinger";
  * The sheets the rail opens. Settings opens as its own window instead. A new memory is its own
  * wide page here too (2026-12-11, out of the reading panel), over whatever sheet was open.
  */
-type DockedSheet = "list" | "sessions" | "projects" | "new-memory";
+type DockedSheet = "list" | "sessions" | "projects" | "skills" | "new-memory";
 
 /** How long the stage takes to fade out (--dur-fast): what closed stays on screen that long. */
 const FOLD_MS = 160;
@@ -66,6 +67,8 @@ function DockedContent({ sheet }: { sheet: DockedSheet }) {
       return <SessionsSheet />;
     case "projects":
       return <ProjectsSheet />;
+    case "skills":
+      return <SkillsSheet />;
     case "new-memory":
       return <NewMemoryPage />;
   }

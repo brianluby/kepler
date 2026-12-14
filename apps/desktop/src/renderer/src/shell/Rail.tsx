@@ -5,13 +5,14 @@ import {
   ProjectsIcon,
   SessionsIcon,
   SettingsIcon,
+  SkillsIcon,
   SpaceIcon,
 } from "../components/icons";
 import { type Sheet, useAppState } from "../state/app-state";
 import styles from "./Rail.module.css";
 
 /** What the three counted sheets hold. A count that is missing (still loading) isn't shown. */
-export type RailCounts = Partial<Record<"list" | "sessions" | "projects", number>>;
+export type RailCounts = Partial<Record<"list" | "sessions" | "projects" | "skills", number>>;
 
 interface Entry {
   sheet: Sheet;
@@ -27,6 +28,7 @@ const PLACES: Entry[] = [
   { sheet: "list", label: "List", icon: <ListIcon />, noun: ["memory", "memories"] },
   { sheet: "sessions", label: "Sessions", icon: <SessionsIcon />, noun: ["session", "sessions"] },
   { sheet: "projects", label: "Projects", icon: <ProjectsIcon />, noun: ["project", "projects"] },
+  { sheet: "skills", label: "Skills", icon: <SkillsIcon />, noun: ["skill", "skills"] },
 ];
 
 const SETTINGS: Entry = {

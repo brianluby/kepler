@@ -44,6 +44,11 @@ try {
   console.log(
     `[bridge] sample data: ${counts.memories} memories, ${counts.sessions} sessions in ${box.dataDir}`,
   );
+  const { writeSampleSkills } = await import("./sample-skills.mjs");
+  const skills = await writeSampleSkills(KEPLER_JS, box.env, join(APP_DIR, "..", ".."));
+  console.log(
+    `[bridge] sample skills: ${skills.skills}${skills.model ? ", embedding model copied" : ", no embedding model (uncategorised)"}`,
+  );
 
   const electron = createRequire(join(APP_DIR, "package.json"))("electron");
   bridge = spawn(electron, [join(APP_DIR, "scripts", "dev-bridge-main.cjs")], {

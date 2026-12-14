@@ -2,7 +2,7 @@
 import { createContext, type Dispatch, useContext } from "react";
 import { nextStep, previousStep, type SetupStep } from "../first-run/steps";
 
-export type Sheet = "list" | "sessions" | "projects" | "settings";
+export type Sheet = "list" | "sessions" | "projects" | "skills" | "settings";
 
 /** What the space is focused on: the whole system, the sun (About me) or one planet. */
 export type SpaceFocus =

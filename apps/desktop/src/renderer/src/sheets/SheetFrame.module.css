@@ -37,3 +37,14 @@
   line-height: 1.2;
   color: var(--text);
 }
+
+/* Header actions (the Skills sheet's rescan), pushed right, before the close button. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.actions + button {
+  margin-left: 0;
+}

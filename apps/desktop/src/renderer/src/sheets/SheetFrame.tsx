@@ -18,16 +18,19 @@ export const SheetSizeContext = createContext<(wide: boolean) => void>(() => {})
  * It is a labelled region (`<main>`), not a modal dialog: the rail, the reading panel and the
  * palette stay usable beside it, so there is no focus trap and no `aria-modal`. Esc is not handled
  * here: the window's one Esc listener (useShortcuts) closes the sheet, after anything above it.
- * `wide` asks for the large size, for sheets that need columns.
+ * `wide` asks for the large size, for sheets that need columns. `actions` sit in the header,
+ * before the close button.
  */
 export function SheetFrame({
   title,
   children,
   wide = false,
+  actions,
 }: {
   title: string;
   children?: ReactNode;
   wide?: boolean;
+  actions?: ReactNode;
 }) {
   const [state, dispatch] = useAppState();
   const setWide = useContext(SheetSizeContext);
@@ -59,6 +62,7 @@ export function SheetFrame({
         <h1 className={styles.title} id={titleId}>
           {title}
         </h1>
+        {actions && <div className={styles.actions}>{actions}</div>}
         {closable && (
           <button
             type="button"

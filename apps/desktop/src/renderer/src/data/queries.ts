@@ -55,6 +55,11 @@ export const keys = {
   desktopInstructions: () => ["desktopInstructions"] as const,
   search: (query: string, options: SearchOptions) => ["search", query, options] as const,
   spaceScene: () => ["spaceScene"] as const,
+  skills: () => ["skills"] as const,
+  skill: (id: string) => ["skill", id] as const,
+  skillStats: () => ["skillStats"] as const,
+  skillSearch: (query: string, includeArchived: boolean) =>
+    ["skillSearch", query, includeArchived] as const,
 };
 
 type SearchOptions = Omit<SearchParams, "query">;
@@ -92,6 +97,9 @@ const AFFECTED: Record<string, { byId: string[]; always: string[] }> = {
   document: { byId: [], always: ["project", "search", "docs", "doc", "docHistory"] },
   // Links between projects draw arcs in the space.
   link: { byId: [], always: ["memory", "spaceScene"] },
+  // A skill's text, category or state, and where it is installed (agents, removal).
+  skill: { byId: ["skill"], always: ["skills", "skillStats", "skillSearch"] },
+  skill_install: { byId: ["skill"], always: ["skills", "skillStats", "skillSearch"] },
 };
 
 /** The query keys to invalidate for these changes, each once. `rowId: "*"` means every row of the table. */
@@ -369,6 +377,70 @@ export function useSearch(query: string, options: SearchOptions = {}) {
   const result = useQuery({
     queryKey: keys.search(text, options),
     queryFn: () => rpc.call("search", { query: text, ...options }),
+    enabled: text !== "",
+    placeholderData: text === "" ? undefined : keepPreviousData,
+  });
+  const stale = typed !== "" && (typed !== text || result.isPlaceholderData);
+  return { ...result, stale };
+}
+
+// ---- Skills ----
+
+/** The skill list asks in pages of this many (the host's cap). */
+const SKILL_PAGE = 200;
+
+/**
+ * Every skill Kepler knows, removed and archived ones included, so the places' counts and the
+ * list come from one answer. A few hundred at most; read page by page.
+ */
+export function useSkills() {
+  return useQuery({
+    queryKey: keys.skills(),
+    queryFn: async () => {
+      const all = [];
+      let offset = 0;
+      for (;;) {
+        const page = await rpc.call("listSkills", {
+          include_removed: true,
+          include_archived: true,
+          limit: SKILL_PAGE,
+          offset,
+        });
+        all.push(...page.skills);
+        if (page.nextOffset === null) return all;
+        offset = page.nextOffset;
+      }
+    },
+  });
+}
+
+/** One skill with its text, installs and every version's text (for History's comparison). */
+export function useSkill(id: string | null) {
+  return useQuery({
+    queryKey: keys.skill(id ?? ""),
+    queryFn: () => rpc.call("getSkill", { skill: id ?? "", include_version_bodies: true }),
+    enabled: id !== null,
+  });
+}
+
+/** How many skills are installed, for the rail. */
+export function useSkillStats() {
+  return useQuery({ queryKey: keys.skillStats(), queryFn: () => rpc.call("skillStats", {}) });
+}
+
+/** Keyword and meaning search over skills, 120 ms after the last keystroke. */
+export function useSkillSearch(query: string, includeArchived: boolean) {
+  const typed = query.trim();
+  const text = useDebounced(typed, SEARCH_DEBOUNCE_MS);
+  const result = useQuery({
+    queryKey: keys.skillSearch(text, includeArchived),
+    queryFn: () =>
+      rpc.call("searchSkills", {
+        query: text,
+        include_removed: true,
+        include_archived: includeArchived,
+        limit: 50,
+      }),
     enabled: text !== "",
     placeholderData: text === "" ? undefined : keepPreviousData,
   });

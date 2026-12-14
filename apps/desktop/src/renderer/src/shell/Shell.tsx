@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { GetStarted } from "../checklist/GetStarted";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useSetupFinishedMark } from "../data/onboarding";
-import { useDockCounts } from "../data/queries";
+import { useDockCounts, useSkillStats } from "../data/queries";
 import { FirstRun } from "../first-run/FirstRun";
 import { Palette } from "../palette/Palette";
 import { clearDraft } from "../panel/drafts";
@@ -32,6 +32,7 @@ import { useShortcuts } from "./useShortcuts";
 export function Shell({ space }: { space?: ReactNode }) {
   const [state, dispatch] = useAppState();
   const counts = useDockCounts();
+  const skillCount = useSkillStats().data?.installed;
   // Bumped when a new memory's draft is thrown away, so the next new memory starts empty.
   const [discards, setDiscards] = useState(0);
   useShortcuts();
@@ -45,7 +46,12 @@ export function Shell({ space }: { space?: ReactNode }) {
       <div className={styles.base} inert={covered} aria-hidden={covered || undefined}>
         <TopBar />
         <Rail
-          counts={{ list: counts.memories, sessions: counts.sessions, projects: counts.projects }}
+          counts={{
+            list: counts.memories,
+            sessions: counts.sessions,
+            projects: counts.projects,
+            skills: skillCount,
+          }}
         />
         <div className={styles.content}>
           {space}

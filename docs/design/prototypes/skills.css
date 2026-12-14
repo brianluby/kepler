@@ -1,0 +1,609 @@
+/* The Skills prototype's own parts. Everything else comes from the app's CSS modules. Tokens only. */
+
+.agents {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  display: inline-flex;
+  gap: 6px;
+  color: var(--tertiary);
+}
+
+.ns {
+  color: var(--tertiary);
+  font-weight: 400;
+}
+
+/* No longer installed: a hollow ring and muted text (state is never colour alone). */
+.ring {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: var(--line-width) solid var(--tertiary);
+  border-radius: 50%; /* check-ui-ignore: a dot */
+}
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%; /* check-ui-ignore: a dot */
+  background: var(--text-secondary);
+}
+.gone .rowTitleText {
+  color: var(--tertiary);
+}
+
+.navItemMuted {
+  color: var(--muted);
+}
+
+mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+}
+
+/* The reading pane */
+.whereButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  color: var(--text-secondary);
+  font: 13px / 1 var(--font-sans);
+  cursor: default;
+}
+.whereButton:hover {
+  background: var(--tint-2);
+  color: var(--text);
+}
+.whereButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.whereButton[aria-expanded="true"] {
+  background: var(--tint-2);
+}
+.whereButton svg:last-child {
+  color: var(--tertiary);
+}
+
+.lede {
+  max-width: 68ch;
+  margin: 0 0 20px;
+  font: 17px / 1.65 var(--font-sans);
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+
+
+
+/* SKILL.md, rendered without raw HTML */
+.md {
+  max-width: 68ch;
+  font: 14px / 1.6 var(--font-sans);
+  color: var(--body);
+  user-select: text;
+}
+.md h3 {
+  margin: 0 0 8px;
+  font: 600 16px / 1.3 var(--font-sans);
+  color: var(--text);
+}
+.md h4 {
+  margin: 18px 0 6px;
+  font: 600 14px / 1.3 var(--font-sans);
+  color: var(--text);
+}
+.md p {
+  margin: 0 0 10px;
+}
+.md ul,
+.md ol {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+.md code {
+  padding: 1px 4px;
+  border-radius: var(--radius-small);
+  background: var(--tint-2);
+  font: 12px / 1.4 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+}
+.md pre {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-button);
+  background: var(--well);
+  box-shadow: var(--recess);
+  overflow-x: auto;
+}
+.md pre code {
+  padding: 0;
+  background: none;
+}
+.front {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 6px 16px;
+  max-width: 68ch;
+  margin: 0 0 18px;
+  padding: 0 0 14px;
+  border-bottom: var(--line-width) solid var(--edge-1);
+  font: 13px / 1.45 var(--font-sans);
+}
+.front dt {
+  color: var(--tertiary);
+}
+.front dd {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Installed in */
+.installs {
+  display: flex;
+  flex-direction: column;
+  max-width: 80ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.install {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: var(--line-width) solid var(--edge-1);
+}
+.install:last-child {
+  border-bottom: 0;
+}
+.installName {
+  font: 500 14px / 1.3 var(--font-sans);
+  color: var(--text);
+}
+.installScope {
+  margin-left: 8px;
+  font: 13px / 1.3 var(--font-sans);
+  color: var(--tertiary);
+}
+.path {
+  grid-column: 2 / -1;
+  font: 12px / 1.5 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--tertiary);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 12px / 1 var(--font-sans);
+  color: var(--tertiary);
+}
+
+/* History */
+.versions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.version {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  box-shadow: inset 0 0 0 var(--line-width) var(--edge-2);
+  color: var(--text-secondary);
+  font: 13px / 1 var(--font-sans);
+  cursor: default;
+}
+.version:hover {
+  background: var(--tint-2);
+  color: var(--text);
+}
+.version[aria-pressed="true"] {
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--selected-ring);
+  color: var(--text);
+}
+.version:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.version .figure {
+  color: var(--tertiary);
+}
+.diff {
+  max-width: 80ch;
+  margin: 0;
+  padding: 8px 0;
+  border-radius: var(--radius-button);
+  background: var(--well);
+  box-shadow: var(--recess);
+  font: 12px / 1.6 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--text-secondary);
+  overflow-x: auto;
+  user-select: text;
+}
+.diff > div {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  padding: 0 12px 0 0;
+  white-space: pre-wrap;
+}
+.diff > div::before {
+  content: attr(data-sign);
+  text-align: center;
+  color: var(--tertiary);
+}
+.diff > [data-sign="+"] {
+  background: var(--tint-2);
+  color: var(--text);
+}
+.diff > [data-sign="−"] {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+.hint {
+  margin: 0 0 10px;
+  font: 13px / 1.45 var(--font-sans);
+  color: var(--tertiary);
+}
+
+/* The category menu and the row menu: popovers, 8px, short shadow */
+.menu {
+  position: fixed;
+  z-index: var(--layer-popover);
+  min-width: 220px;
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--radius-card);
+  background: var(--popover);
+  box-shadow:
+    0 0 0 var(--line-width) var(--hairline),
+    0 8px 20px rgba(0, 0, 0, 0.5); /* check-ui-ignore: a short popover shadow, as the app's menus */
+  animation: pop var(--dur-fast) var(--ease);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(var(--pop-scale));
+  }
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--text-secondary);
+  font: 13px / 1 var(--font-sans);
+  text-align: left;
+  cursor: default;
+}
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--tint-2);
+  color: var(--text);
+  outline: none;
+}
+.menuItem:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+.menuItem[aria-checked="true"] .check {
+  color: var(--accent);
+}
+.menuItem .check {
+  width: 14px;
+  margin-left: auto;
+  color: transparent;
+}
+.menuItem[data-danger] {
+  color: var(--failure-text);
+}
+.menuItem[aria-disabled="true"] {
+  color: var(--muted);
+}
+.menuSep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--edge-1);
+}
+.menuIcon {
+  display: grid;
+  width: 16px;
+  place-items: center;
+  color: var(--tertiary);
+}
+
+.spin svg {
+  animation: spin 0.9s linear infinite; /* check-ui-ignore: a loading spinner, not a transition */
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin svg,
+  .menu {
+    animation: none;
+  }
+}
+
+.headerTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.synced {
+  margin-right: 4px;
+  font: 12px / 1 var(--font-sans);
+  color: var(--tertiary);
+}
+
+/* ---------- 2026-12-14 second pass: reading pane, row separation, resizable panes ---------- */
+
+/* Press feedback on buttons only (Emil: scale 0.97 on :active), never on rows. */
+.press {
+  transition: transform 160ms var(--ease);
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* The reading pane: a head that stays put, a tab bar on a 1px line, the panel below. */
+.readHead {
+  max-width: 76ch;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-small);
+  background: var(--tint-1);
+  box-shadow: inset 0 0 0 var(--line-width) var(--edge-1);
+  font: 13px / 1 var(--font-sans);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.meta li svg {
+  flex: none;
+  color: var(--tertiary);
+}
+
+.tabBar {
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+  margin: 0 calc(-1 * clamp(20px, 4vw, 44px));
+  padding: 8px clamp(20px, 4vw, 44px) 0;
+  border-bottom: var(--line-width) solid var(--edge-1);
+  background: var(--lifted);
+}
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+}
+.tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--tertiary);
+  font: 500 13px / 1 var(--font-sans);
+  cursor: default;
+  transition: color var(--dur-fast) var(--ease);
+}
+.tab:hover,
+.tab[aria-selected="true"] {
+  color: var(--text);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+  border-radius: var(--radius-button);
+}
+.tabCount {
+  font: 12px / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--tertiary);
+}
+/* The selected tab's underline: a 2px bar that slides on a click (transform and width only). */
+.thumb {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--text);
+  transform-origin: left;
+  transition:
+    transform 200ms var(--ease),
+    width 200ms var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transition: none;
+  }
+}
+
+.panelBody {
+  padding-top: 20px;
+}
+
+/* The skill file: a quiet header line with the file and where it lives. */
+.fileHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 76ch;
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+  border-bottom: var(--line-width) solid var(--edge-1);
+}
+.fileName {
+  flex: none;
+  font: 12px / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--text-secondary);
+}
+.filePath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  direction: rtl; /* keep the end of the path, where the skill's folder is */
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12px / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--tertiary);
+}
+.file .md {
+  max-width: 76ch;
+}
+
+/* Clearer separation in the list: a 1px rule between rows (hidden next to a hovered or selected
+   row, which has its own ground), and a rule with room above every group after the first. */
+.skillRow {
+  position: relative;
+}
+.skillRow + .skillRow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: var(--edge-1);
+  pointer-events: none;
+}
+.skillRow:hover::before,
+.skillRow[aria-selected="true"]::before,
+.skillRow:hover + .skillRow::before,
+.skillRow[aria-selected="true"] + .skillRow::before {
+  background: transparent;
+}
+[role="listbox"] > [role="group"] + [role="group"] {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: var(--line-width) solid var(--edge-2);
+}
+
+/* Resizing: no text selection while a splitter is dragged, and the column cursor everywhere. */
+body.resizing,
+body.resizing * {
+  cursor: ew-resize !important;
+  user-select: none !important;
+}
+
+/* The places folded to icons: no labels, counts or headings; a rule between the groups. */
+nav.folded {
+  margin-right: 4px !important;
+  margin-left: 8px !important;
+  padding-right: 4px !important;
+  padding-left: 4px !important;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+nav.folded .nl,
+nav.folded .nc,
+nav.folded .nh {
+  display: none;
+}
+nav.folded .navRow {
+  justify-content: center;
+  padding: 0;
+}
+nav.folded [role="listbox"] > div + div {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: var(--line-width) solid var(--edge-1);
+}
+nav.folded .foldedSearch {
+  margin-bottom: 8px;
+}
+
+.tip {
+  position: fixed;
+  z-index: var(--layer-popover);
+  padding: 5px 8px;
+  border-radius: var(--radius-small);
+  background: var(--popover);
+  box-shadow: 0 0 0 var(--line-width) var(--hairline);
+  font: 12px / 1 var(--font-sans);
+  color: var(--text);
+  white-space: pre;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+/* A plugin's initial stands for it while the places are folded (seven plug icons say nothing). */
+.initial {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-small);
+  box-shadow: inset 0 0 0 var(--line-width) var(--edge-3);
+  font: 600 12px / 1 var(--font-sans);
+  color: var(--text-secondary);
+}
+
+/* Scrollbars only where they help. The places pane scrolls with the wheel and the keyboard but
+   shows no bar (it is a short index, like the app's rail). The list and the reading pane keep a
+   thin bar, shown only while the pointer is over that pane. Nothing scrolls sideways. */
+nav[aria-label="Skill places"] {
+  scrollbar-width: none;
+  overflow-x: hidden;
+}
+nav[aria-label="Skill places"]::-webkit-scrollbar {
+  display: none;
+}
+section[aria-label="Skills"],
+article[aria-label="Skill"] {
+  overflow-x: hidden;
+}
+section[aria-label="Skills"]:not(:hover),
+article[aria-label="Skill"]:not(:hover) {
+  scrollbar-color: transparent transparent;
+}

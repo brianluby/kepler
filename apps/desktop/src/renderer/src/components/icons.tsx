@@ -351,3 +351,154 @@ export const NoteIcon = () => (
     <path d="M15 3v4a2 2 0 0 0 2 2h4" />
   </Icon>
 );
+
+// ---- Skills ----
+
+type Sized = { size?: number };
+
+/** Skills: the written instructions an agent follows. Lucide's scroll-text (a page is a document). */
+export const SkillsIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <path d="M15 12h-5M15 8h-5" />
+    <path d="M19 17V5a2 2 0 0 0-2-2H4" />
+    <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" />
+  </Icon>
+);
+/** Every skill. Lucide's layers. */
+export const AllSkillsIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+    <path d="m2 12 9.17 4.17a2 2 0 0 0 1.66 0L22 12" />
+    <path d="m2 17 9.17 4.17a2 2 0 0 0 1.66 0L22 17" />
+  </Icon>
+);
+/** A plugin a skill came with. Lucide's plug. */
+export const PluginIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />
+  </Icon>
+);
+/** Sorted by Kepler (the local model or Claude Haiku). Lucide's wand. */
+export const SortedIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72M14 7l3 3" />
+  </Icon>
+);
+/** Chosen by you. Lucide's check. */
+export const ChosenIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <path d="M20 6 9 17l-5-5" />
+  </Icon>
+);
+/** Rescan. Lucide's refresh-cw. */
+export const RescanIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+    <path d="M21 3v5h-5" />
+    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+    <path d="M8 16H3v5" />
+  </Icon>
+);
+/** No longer installed: a hollow ring (state is never colour alone). */
+export const GoneIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="8" />
+  </Icon>
+);
+/** Not sorted yet: a dashed ring. */
+export const UnsortedIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
+  </Icon>
+);
+/** A folder of your own skills. Lucide's folder-open. */
+export const OwnSkillsIcon = ({ size }: Sized = {}) => (
+  <Icon size={size}>
+    <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />
+  </Icon>
+);
+
+/** The skill categories' glyphs (Lucide), by category id. */
+export const SkillCategoryIcon = ({ id, size }: { id: string; size?: number }) => {
+  switch (id) {
+    case "ui-design":
+      return (
+        <Icon size={size}>
+          <path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" />
+          <circle cx="13.5" cy="6.5" r=".5" />
+          <circle cx="17.5" cy="10.5" r=".5" />
+          <circle cx="6.5" cy="12.5" r=".5" />
+          <circle cx="8.5" cy="7.5" r=".5" />
+        </Icon>
+      );
+    case "coding":
+      return (
+        <Icon size={size}>
+          <path d="m16 18 6-6-6-6M8 6l-6 6 6 6" />
+        </Icon>
+      );
+    case "testing-review":
+      return (
+        <Icon size={size}>
+          <path d="M13 5h8M13 12h8M13 19h8M3 17l2 2 4-4M3 7l2 2 4-4" />
+        </Icon>
+      );
+    case "git-shipping":
+      return (
+        <Icon size={size}>
+          <path d="M6 3v12" />
+          <circle cx="18" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <path d="M18 9a9 9 0 0 1-9 9" />
+        </Icon>
+      );
+    case "writing-docs":
+      return (
+        <Icon size={size}>
+          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+          <path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" />
+        </Icon>
+      );
+    case "files-data":
+      return (
+        <Icon size={size}>
+          <path d="M12 3v18" />
+          <rect width="18" height="18" x="3" y="3" rx="2" />
+          <path d="M3 9h18M3 15h18" />
+        </Icon>
+      );
+    case "agents-automation":
+      return (
+        <Icon size={size}>
+          <path d="M12 8V4H8" />
+          <rect width="16" height="12" x="4" y="8" rx="2" />
+          <path d="M2 14h2M20 14h2M15 13v2M9 13v2" />
+        </Icon>
+      );
+    case "planning-workflow":
+      return (
+        <Icon size={size}>
+          <rect x="3" y="5" width="6" height="6" rx="1" />
+          <path d="m3 17 2 2 4-4M13 6h8M13 12h8M13 18h8" />
+        </Icon>
+      );
+    case "media-motion":
+      return (
+        <Icon size={size}>
+          <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
+          <path d="m6.2 5.3 3.1 3.9M12.4 3.4l3.1 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+        </Icon>
+      );
+    case "unsorted":
+      return <UnsortedIcon size={size} />;
+    default:
+      return (
+        <Icon size={size}>
+          <rect width="7" height="7" x="3" y="3" rx="1" />
+          <rect width="7" height="7" x="14" y="3" rx="1" />
+          <rect width="7" height="7" x="14" y="14" rx="1" />
+          <rect width="7" height="7" x="3" y="14" rx="1" />
+        </Icon>
+      );
+  }
+};
