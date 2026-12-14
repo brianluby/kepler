@@ -178,7 +178,7 @@ function renderSheet(over: Partial<AppState> = {}, withShell = false) {
   );
 }
 
-/** Opens the Thesis page from the rows, at a tab when one is named. */
+/** Opens the Thesis page from its card, at a tab when one is named. */
 async function openThesis(
   user: ReturnType<typeof userEvent.setup>,
   tab?: "Overview" | "Memories" | "Sessions" | "Settings",
@@ -198,36 +198,110 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("the Projects sheet rows", () => {
-  it("show name, ramp swatch and the counts and last activity as figures; About me comes first", async () => {
+describe("the Projects sheet cards", () => {
+  it('About me is its own card under "You"; each project is a card with its figures in words', async () => {
     renderSheet();
-    await screen.findByText("Active yesterday");
+    const grid = within(await screen.findByRole("list", { name: "Projects" }));
     expect(screen.getByRole("button", { name: "New project" })).toBeTruthy();
-    const tiles = within(screen.getByRole("list", { name: "Projects" })).getAllByRole("listitem");
-    expect(within(tiles[0] as HTMLElement).getByRole("button", { name: "About me" })).toBeTruthy();
-    // About me counts the memories that belong to no project.
-    expect(tiles[0]?.textContent).toContain("2 memories");
 
-    const thesis = tiles.find((t) =>
-      within(t).queryByRole("button", { name: "Thesis" }),
-    ) as HTMLElement;
+    // About me is the sun, on its own above the grid, with the memories that belong to no project.
+    const you = screen.getByRole("region", { name: "You" });
+    const sun = within(you).getByRole("button", { name: "About me" });
+    // The memories and sessions load after the projects.
+    await waitFor(() => expect(sun.textContent).toContain("2 memories"));
+    expect(grid.queryByRole("button", { name: "About me" })).toBeNull();
+    expect(sun.querySelector('[data-ramp="sun"]')).toBeTruthy();
+
+    // The caption counts the projects.
+    expect(
+      within(screen.getByRole("region", { name: /^Projects/ })).getByRole("heading", { level: 2 })
+        .textContent,
+    ).toContain("2");
+
+    const thesis = grid.getByRole("button", { name: "Thesis" });
+    // The figures are words, with the last activity beside them.
     expect(thesis.textContent).toContain("20 memories");
     expect(thesis.textContent).toContain("2 sessions");
-    expect(thesis.textContent).toContain("Active yesterday");
-    // Text diet: the description is no longer repeated on the row, and the figures are tooltipped.
-    expect(thesis.textContent).not.toContain("Chapters, sources and the argument.");
-    expect(within(thesis).getByTitle("20 memories")).toBeTruthy();
-    expect(within(thesis).getByTitle("2 sessions")).toBeTruthy();
+    await waitFor(() => expect(thesis.textContent).toContain("Active yesterday"));
+    // The description is one line on the card; a project without one shows nothing there.
+    expect(thesis.textContent).toContain("Chapters, sources and the argument.");
     expect(thesis.querySelector('[data-ramp="slate-blue"]')).toBeTruthy();
+    // The card's name is the project's; its figures describe it.
+    expect(thesis.getAttribute("aria-describedby")).toBeTruthy();
+    expect(
+      document.getElementById(thesis.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toContain("20 memories");
 
-    const quan = tiles.find((t) =>
-      within(t).queryByRole("button", { name: "Quán" }),
-    ) as HTMLElement;
+    const quan = grid.getByRole("button", { name: "Quán" });
     expect(quan.querySelector('[data-ramp="sage"]')).toBeTruthy();
     expect(quan.textContent).toContain("1 memory");
     expect(quan.textContent).toContain("0 sessions");
-    // Biggest first.
-    expect(tiles.indexOf(thesis)).toBeLessThan(tiles.indexOf(quan));
+    // Recent first by default: Thesis was active yesterday, Quán 40 days ago.
+    const names = grid.getAllByRole("button").map((b) => b.textContent);
+    expect(names[0]).toContain("Thesis");
+    expect(names[1]).toContain("Quán");
+  });
+
+  it("draws thirty days of memories added, today at the right", async () => {
+    renderSheet();
+    const thesis = await screen.findByRole("button", { name: "Thesis" });
+    // Thesis has two memories in the last 30 days (2 and 4 days ago).
+    await waitFor(() => expect(thesis.querySelectorAll("[data-on]")).toHaveLength(2));
+    const bars = thesis.querySelectorAll("[data-on]");
+    const all = [...(bars[0]?.parentElement?.children ?? [])];
+    expect(all).toHaveLength(30);
+    expect(all.indexOf(bars[1] as Element)).toBe(30 - 1 - 2);
+    expect(all.indexOf(bars[0] as Element)).toBe(30 - 1 - 4);
+  });
+
+  it("sorts by name and by memories; a filter narrows the cards and says when none match", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    const grid = within(await screen.findByRole("list", { name: "Projects" }));
+    await user.selectOptions(screen.getByRole("combobox"), "Name");
+    const order = () => grid.getAllByRole("button").map((b) => b.textContent ?? "");
+    expect(order()[0]).toMatch(/^Quán/);
+    expect(order()[1]).toMatch(/^Thesis/);
+    await user.selectOptions(screen.getByRole("combobox"), "Most memories");
+    expect(order()[0]).toMatch(/^Thesis/);
+
+    const field = screen.getByRole("searchbox", { name: "Filter projects" });
+    await user.type(field, "qu");
+    expect(grid.getAllByRole("button")).toHaveLength(1);
+    // About me is not a project: a filter that isn't part of its name hides it.
+    expect(screen.queryByRole("region", { name: "You" })).toBeNull();
+    await user.clear(field);
+    await user.type(field, "zzz");
+    expect(screen.getByText("No project matches")).toBeTruthy();
+    // Esc empties the filter and leaves the sheet where it is.
+    await user.keyboard("{Escape}");
+    expect((field as HTMLInputElement).value).toBe("");
+    expect(shown().sheet).toBe("projects");
+    expect(screen.getByRole("region", { name: "You" })).toBeTruthy();
+  });
+
+  it("Active and Archived are tabs that the arrow keys move", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    await screen.findByRole("list", { name: "Projects" });
+    const active = screen.getByRole("tab", { name: "Active" });
+    expect(active.getAttribute("aria-selected")).toBe("true");
+    active.focus();
+    await user.keyboard("{ArrowRight}");
+    const archived = screen.getByRole("tab", { name: "Archived" });
+    expect(document.activeElement).toBe(archived);
+    expect(archived.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(archived.id);
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("tab", { name: "Active" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("with no projects it says so, and About me stays", async () => {
+    serve([]);
+    renderSheet();
+    expect(await screen.findByText(/No projects yet/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "About me" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Projects" })).toBeNull();
   });
 
   it("About me opens its page: the memories and sessions in no project, and no Settings", async () => {
@@ -685,20 +759,20 @@ describe("a project's page", () => {
 });
 
 describe("archiving", () => {
-  it("Archive project hides it and offers Undo; Show archived lists it with Restore", async () => {
+  it("Archive project hides it and offers Undo; the Archived tab lists it with Restore", async () => {
     const user = userEvent.setup();
     renderSheet();
     await openThesis(user, "Settings");
     await user.click(screen.getByRole("button", { name: "Archive project" }));
     await waitFor(() => expect(called("archiveProject")).toHaveLength(1));
     expect(called("archiveProject")[0]?.params).toEqual({ project: "thesis" });
-    // Back on the tiles, with the undo toast.
+    // Back on the cards, with the undo toast.
     expect(await screen.findByRole("button", { name: "New project" })).toBeTruthy();
     expect(await screen.findByText("Archived “Thesis”")).toBeTruthy();
 
-    // Archived projects stay out of the tiles until asked for.
+    // Archived projects stay out of the cards until asked for.
     expect(screen.queryByRole("region", { name: "Archived projects" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Show archived" }));
+    await user.click(screen.getByRole("tab", { name: "Archived" }));
     const archived = screen.getByRole("region", { name: "Archived projects" });
     expect(within(archived).getByText("Old idea")).toBeTruthy();
     await user.click(within(archived).getByRole("button", { name: "Restore Old idea" }));
@@ -706,11 +780,11 @@ describe("archiving", () => {
     expect(called("restoreProject")[0]?.params).toEqual({ project: "old" });
   });
 
-  it("Show archived says so when there are none", async () => {
+  it("the Archived tab says so when there are none", async () => {
     serve([THESIS, QUAN]);
     const user = userEvent.setup();
     renderSheet();
-    await user.click(await screen.findByRole("button", { name: "Show archived" }));
+    await user.click(await screen.findByRole("tab", { name: "Archived" }));
     expect(screen.getByText("No archived projects.")).toBeTruthy();
   });
 });

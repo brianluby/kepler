@@ -1,7 +1,7 @@
 import type { ProjectRamp, ProjectSummary } from "@kepler/backend/protocol";
-import { useEffect, useId, useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import controls from "../components/controls.module.css";
-import { ClockIcon, MemoryIcon, PlusIcon, SessionsIcon } from "../components/icons";
+import { ClearIcon, PlusIcon, SearchIcon } from "../components/icons";
 import { useCreateProject, useRestoreProject } from "../data/mutations";
 import { useMemories, useProjects, useRefreshProjects, useSessions } from "../data/queries";
 import { useAppState } from "../state/app-state";
@@ -11,43 +11,48 @@ import { parseDocTarget } from "./docs/tree-model";
 import { PlanetSwatch } from "./PlanetSwatch";
 import { ProjectPage } from "./ProjectPage";
 import styles from "./ProjectsSheet.module.css";
+import { dailyAdded, STRIP_DAYS } from "./projects/activity";
+import { type CardData, ProjectCard, SunCard } from "./projects/ProjectCard";
 import {
   firstUnusedRamp,
   memoriesLabel,
-  memoriesNoun,
   type ProjectStats,
-  sessionsLabel,
-  sessionsNoun,
-  sinceLabel,
   sortForTiles,
   statsByProject,
-  swatchSize,
 } from "./projects-model";
 import { RampPicker } from "./RampPicker";
 import { SheetFrame } from "./SheetFrame";
 
-const DAY_MS = 86_400_000;
-const startOfDay = (time: number) => {
-  const d = new Date(time);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-};
-const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-/** When it was last active, in a few characters: "today", "3d", or the date after a week. */
-function ago(iso: string, now: number = Date.now()): string {
-  const days = Math.floor((startOfDay(now) - startOfDay(Date.parse(iso))) / DAY_MS);
-  if (days <= 0) return "today";
-  if (days < 7) return `${days}d`;
-  return dayFormat.format(new Date(iso));
+const NO_STATS: ProjectStats = { memories: 0, sessions: 0, lastActivity: null };
+const NO_DAYS: readonly number[] = new Array<number>(STRIP_DAYS).fill(0);
+
+type View = "active" | "archived";
+type Sort = "recent" | "name" | "memories";
+
+const VIEWS: readonly { id: View; label: string }[] = [
+  { id: "active", label: "Active" },
+  { id: "archived", label: "Archived" },
+];
+
+/** Recent: the newest activity first, projects nobody has touched last; ties by name. */
+function sortProjects<T extends { name: string; memoryCount: number; id: string }>(
+  projects: T[],
+  sort: Sort,
+  stats: ReadonlyMap<string | null, ProjectStats>,
+): T[] {
+  if (sort === "memories") return sortForTiles(projects);
+  if (sort === "name") return [...projects].sort((a, b) => a.name.localeCompare(b.name));
+  const last = (p: T) => stats.get(p.id)?.lastActivity ?? "";
+  return [...projects].sort(
+    (a, b) => last(b).localeCompare(last(a)) || a.name.localeCompare(b.name),
+  );
 }
 
-const NO_STATS: ProjectStats = { memories: 0, sessions: 0, lastActivity: null };
-
 /**
- * The Projects sheet: About me first (the sun), then one full-width row per project, biggest
- * first. A row is the name and, right-aligned in mono, its memories, sessions and when it was
- * last active (each named by an icon, the words in a tooltip), so projects compare at a glance.
- * A row opens the project's page. The palette can open the sheet at a project (`sheetTarget` is
- * its id).
+ * The Projects sheet. A toolbar (Active or Archived, a filter, a sort, New project), then About
+ * me on its own as the sun ("You"), then the projects as a grid of cards: a planet on its orbit,
+ * the name, thirty days of activity and the figures in words. A card opens the project's page.
+ * The palette can open the sheet at a project (`sheetTarget` is its id).
  */
 export function ProjectsSheet() {
   const [{ sheetTarget, sheetSeq }] = useAppState();
@@ -58,7 +63,10 @@ export function ProjectsSheet() {
     asked ? { path: asked.path } : null,
   );
   const [creating, setCreating] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  const [view, setView] = useState<View>("active");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("recent");
+  const ids = useId();
 
   // The palette may name a project while the sheet is already open, the same one again included
   // (`sheetSeq`: after Back, opening the same document goes there).
@@ -77,6 +85,7 @@ export function ProjectsSheet() {
     () => statsByProject(memories.data ?? [], sessions.data ?? []),
     [memories.data, sessions.data],
   );
+  const series = useMemo(() => dailyAdded(memories.data ?? []), [memories.data]);
 
   if (pageId !== null && docs) {
     return (
@@ -99,42 +108,100 @@ export function ProjectsSheet() {
   }
 
   const all = projects.data ?? [];
-  const active = sortForTiles(all.filter((p) => !p.archived));
-  const archived = all.filter((p) => p.archived);
+  const needle = query.trim().toLowerCase();
+  const matches = (p: ProjectSummary) =>
+    needle === "" ||
+    p.name.toLowerCase().includes(needle) ||
+    p.description.toLowerCase().includes(needle);
+  const active = all.filter((p) => !p.archived);
+  const shown = sortProjects(active.filter(matches), sort, stats);
+  const archived = sortProjects(
+    all.filter((p) => p.archived && matches(p)),
+    sort,
+    stats,
+  );
   // About me counts the sessions that belong to no project too, as its page lists them.
-  const about: ProjectStats = {
+  const about: CardData = {
+    name: "About me",
     ...(stats.get(null) ?? NO_STATS),
     sessions: (sessions.data ?? []).filter((s) => s.projectId === null).length,
+    series: series.get(null) ?? NO_DAYS,
   };
+  // It is not a project, so a filter that is not part of its name hides it.
+  const showSun = "about me".includes(needle);
+
+  const tabId = (v: View) => `${ids}-tab-${v}`;
+  const panelId = `${ids}-panel`;
 
   return (
     <SheetFrame title="Projects">
       <div className={styles.toolbar}>
-        <button
-          type="button"
-          className={`${controls.button} ${styles.toggle}`}
-          aria-pressed={showArchived}
-          onClick={() => setShowArchived((on) => !on)}
-        >
-          Show archived
-        </button>
-        {!creating && (
-          <button
-            type="button"
-            className={`${controls.secondary} ${styles.newButton}`}
-            onClick={() => setCreating(true)}
-          >
-            <PlusIcon />
-            New project
-          </button>
-        )}
+        <Views view={view} onView={setView} tabId={tabId} panelId={panelId} />
+        <label className={styles.search} data-empty={query === "" ? "" : undefined}>
+          <SearchIcon />
+          <input
+            type="search"
+            placeholder="Filter projects"
+            aria-label="Filter projects"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              // Esc empties the filter first; with it empty, Esc is the window's again.
+              if (event.key === "Escape" && query !== "") {
+                event.stopPropagation();
+                setQuery("");
+              }
+            }}
+          />
+          {query !== "" && (
+            <button
+              type="button"
+              className={styles.clear}
+              aria-label="Clear filter"
+              onClick={() => setQuery("")}
+            >
+              <ClearIcon />
+            </button>
+          )}
+        </label>
+        <div className={styles.end}>
+          <label className={styles.sort}>
+            <span>Sort</span>
+            <select
+              className={controls.select}
+              value={sort}
+              onChange={(event) => setSort(event.target.value as Sort)}
+            >
+              <option value="recent">Recent</option>
+              <option value="name">Name</option>
+              <option value="memories">Most memories</option>
+            </select>
+          </label>
+          {!(creating && view === "active") && (
+            <button
+              type="button"
+              className={controls.primary}
+              onClick={() => {
+                setView("active");
+                setCreating(true);
+              }}
+            >
+              <PlusIcon />
+              New project
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className={styles.body}>
+      <div className={styles.body} role="tabpanel" id={panelId} aria-labelledby={tabId(view)}>
         {projects.isError ? (
           <p className={styles.empty} role="alert">
             {`Couldn't reach Kepler's back end. ${projects.error.message}`}
           </p>
+        ) : view === "archived" ? (
+          <Archived projects={archived} filtered={needle !== ""} />
         ) : (
           <>
             {creating && (
@@ -147,88 +214,113 @@ export function ProjectsSheet() {
                 }}
               />
             )}
-            <ul className={styles.rows} aria-label="Projects">
-              <Row ramp="sun" name="About me" stats={about} onOpen={() => setPageId(ABOUT_ME)} />
-              {active.map((p) => (
-                <Row
-                  key={p.id}
-                  ramp={p.color}
-                  name={p.name}
-                  stats={{ ...(stats.get(p.id) ?? NO_STATS), memories: p.memoryCount }}
-                  onOpen={() => setPageId(p.id)}
-                />
-              ))}
-            </ul>
+
+            {projects.isSuccess && showSun && (
+              <section className={styles.group} aria-labelledby={`${ids}-you`}>
+                <h2 className={styles.caption} id={`${ids}-you`}>
+                  You
+                </h2>
+                <SunCard data={about} onOpen={() => setPageId(ABOUT_ME)} />
+              </section>
+            )}
+
+            {!projects.isSuccess ? null : active.length === 0 ? (
+              !creating && (
+                <p className={styles.empty}>No projects yet. Claude can start one, or you can.</p>
+              )
+            ) : (
+              <section className={styles.group} aria-labelledby={`${ids}-projects`}>
+                <h2 className={styles.caption} id={`${ids}-projects`}>
+                  Projects
+                  <span className={styles.count}>{shown.length}</span>
+                </h2>
+                {shown.length === 0 ? (
+                  <p className={styles.empty}>No project matches</p>
+                ) : (
+                  <ul className={styles.grid} aria-label="Projects">
+                    {shown.map((p) => (
+                      <ProjectCard
+                        key={p.id}
+                        id={p.id}
+                        ramp={p.color}
+                        data={{
+                          name: p.name,
+                          ...(p.description.trim() !== "" ? { description: p.description } : {}),
+                          ...(stats.get(p.id) ?? NO_STATS),
+                          memories: p.memoryCount,
+                          series: series.get(p.id) ?? NO_DAYS,
+                        }}
+                        onOpen={() => setPageId(p.id)}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
           </>
         )}
-
-        {projects.isSuccess && active.length === 0 && !creating && (
-          <p className={styles.empty}>No projects yet. Claude can start one, or you can.</p>
-        )}
-
-        {showArchived && <Archived projects={archived} />}
       </div>
     </SheetFrame>
   );
 }
 
-// ---- A row ----
+// ---- Active | Archived ----
 
-function Row({
-  ramp,
-  name,
-  stats,
-  onOpen,
+/** The two views as one tab strip: one Tab stop, the arrows move and choose, no animation. */
+function Views({
+  view,
+  onView,
+  tabId,
+  panelId,
 }: {
-  ramp: ProjectRamp | "sun";
-  name: string;
-  stats: ProjectStats;
-  onOpen(): void;
+  view: View;
+  onView(view: View): void;
+  tabId(view: View): string;
+  panelId: string;
 }) {
-  const sun = ramp === "sun";
-  // Planets still grow with their memories, but within a row's height.
-  const planet = sun ? 36 : Math.round(20 + (swatchSize(stats.memories) - 36) / 3);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onKey = (event: KeyboardEvent<HTMLButtonElement>, at: number) => {
+    const to = {
+      ArrowRight: at + 1,
+      ArrowDown: at + 1,
+      ArrowLeft: at - 1,
+      ArrowUp: at - 1,
+      Home: 0,
+      End: VIEWS.length - 1,
+    }[event.key];
+    if (to === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const next = (to + VIEWS.length) % VIEWS.length;
+    const target = VIEWS[next];
+    if (!target) return;
+    onView(target.id);
+    tabs.current[next]?.focus();
+  };
   return (
-    <li className={styles.row} data-sun={sun ? "" : undefined}>
-      <span className={styles.planet}>
-        <PlanetSwatch ramp={ramp} size={planet} />
-      </span>
-      {/* The name is the row's button; its ::after covers the whole row. */}
-      <button type="button" className={styles.open} onClick={onOpen}>
-        {name}
-      </button>
-      <p className={styles.counts}>
-        <span className={styles.figure} title={memoriesLabel(stats.memories)}>
-          <MemoryIcon />
-          <strong>{stats.memories.toLocaleString()}</strong>
-          <span className={styles.srOnly}> {memoriesNoun(stats.memories)}</span>
-        </span>
-        <span className={styles.figure} title={sessionsLabel(stats.sessions)}>
-          <SessionsIcon />
-          <strong>{stats.sessions.toLocaleString()}</strong>
-          <span className={styles.srOnly}> {sessionsNoun(stats.sessions)}</span>
-        </span>
-        <span
-          className={styles.figure}
-          title={
-            stats.lastActivity ? `Active ${sinceLabel(stats.lastActivity)}` : "No activity yet"
-          }
-        >
-          <ClockIcon />
-          {stats.lastActivity ? (
-            <>
-              <strong>{ago(stats.lastActivity)}</strong>
-              <span className={styles.srOnly}> {`Active ${sinceLabel(stats.lastActivity)}`}</span>
-            </>
-          ) : (
-            <>
-              <strong aria-hidden="true">-</strong>
-              <span className={styles.srOnly}> No activity yet</span>
-            </>
-          )}
-        </span>
-      </p>
-    </li>
+    <div className={styles.views} role="tablist" aria-label="Projects shown">
+      {VIEWS.map((v, i) => {
+        const on = view === v.id;
+        return (
+          <button
+            key={v.id}
+            ref={(el) => {
+              tabs.current[i] = el;
+            }}
+            type="button"
+            role="tab"
+            id={tabId(v.id)}
+            aria-selected={on}
+            aria-controls={panelId}
+            tabIndex={on ? 0 : -1}
+            className={styles.view}
+            onClick={() => onView(v.id)}
+            onKeyDown={(event) => onKey(event, i)}
+          >
+            {v.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -343,14 +435,13 @@ function NewProject({
 
 // ---- Archived ----
 
-function Archived({ projects }: { projects: ProjectSummary[] }) {
+function Archived({ projects, filtered }: { projects: ProjectSummary[]; filtered: boolean }) {
   const restore = useRestoreProject();
   const refresh = useRefreshProjects();
   return (
     <section className={styles.archived} aria-label="Archived projects">
-      <h2 className={styles.heading}>Archived</h2>
       {projects.length === 0 ? (
-        <p className={styles.help}>No archived projects.</p>
+        <p className={styles.empty}>{filtered ? "No project matches" : "No archived projects."}</p>
       ) : (
         <ul className={styles.archivedList}>
           {projects.map((p) => (

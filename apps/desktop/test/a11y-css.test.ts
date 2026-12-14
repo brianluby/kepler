@@ -146,7 +146,6 @@ describe("focus is always visible", () => {
       "sheets/settings/settings.module.css: .connect:focus:not(:focus-visible)",
       // The ring is drawn by a rule on the parent (:has) or on the selected row; checked below.
       "sheets/MemoryBrowser.module.css: .box",
-      "sheets/ProjectsSheet.module.css: .open:focus-visible",
       "sheets/SessionsSheet.module.css: .list:focus-visible",
       // The project page's bars: the ring is drawn round the stack inside (.bar:focus-visible .stack).
       "sheets/project/tabs.module.css: .bar:focus-visible",
