@@ -173,12 +173,13 @@ export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: 
         ...orbitClock.at(projectId, x, z),
         radius,
       }));
+    // In window pixels: the canvas sits beside the rail and under the title bar.
     devHook().point = (x, z) => {
       camera.updateMatrixWorld();
       const p = project(x, 0, z);
-      return p ? { x: p.x, y: p.y } : null;
+      return p ? { x: left + p.x, y: top + p.y } : null;
     };
-  }, [camera, project, scene]);
+  }, [camera, project, scene, left, top]);
 
   /** Decides which labels get a place. */
   const lastDecided = useRef(0);
