@@ -8,82 +8,54 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+## 0.1.0-beta.3 (2026-12-14)
+
 ### New
 
-- **Organize memories by topic.** Open a project or About me to create, rename, split or merge
-  topics. Move memories individually or in groups and undo recent edits. With the local search
-  model installed, **Find similar** suggests groups for review. Existing memories start unassigned
-  and keep their text and history.
-- **Agents can file memories too.** MCP clients can inspect topics with `topic_list`, organize
-  them with `topic_edit` and pass a topic name to `memory_save`.
-
-- **Kepler keeps a library of the skills installed in your coding agents, sorted by what they do,
-  and Claude can search it.** Kepler now finds the skills in Claude Code, Codex, the shared agents
-  folder, your projects' folders and your Claude plugins, keeps a copy of each with every version it
-  has had, and sorts it into a category such as UI & design, Coding, Planning & workflow or Media & motion. Claude can
-  ask "which of my skills fits this?" (`skill_search`), list your skills, read one, and move one to
-  another category when you ask. A skill you remove from every agent stays in the library, marked
-  "no longer installed". Kepler only reads your skill folders and never changes them, and it checks
-  them again every 5 minutes and when they change (a skill that is only a link into another agent's folder follows too, and a removal is confirmed within about 12 seconds).
-- **A Skills sheet to browse that library.** Skills sits on the rail under Projects with how many
-  are installed. Pick a category, an agent or a plugin on the left, or search with /: close
-  matches come first and weaker ones wait behind a button. The chosen skill shows its text, every
-  agent and folder that has it (and whether that copy differs), and its history, with each
-  version compared line by line. Move a skill to another category or let Kepler sort it again,
-  open its folder, archive it (with Undo) and restore it, and delete a skill no agent has any more
-  for good. Rescan reads the agents' folders again. The places fold to icons when you drag them
-  narrow or press Ctrl+B, and both pane edges remember where you left them.
+- **Organize memories by topic.** Create, rename, split and merge topics inside a project or About me.
+  Move memories individually or in groups and undo recent edits. With the local search model installed,
+  Find similar suggests groups for review. Existing memories keep their text and history.
+- **Agents can file memories too.** MCP clients can inspect topics with `topic_list`, organize them
+  with `topic_edit` and pass a topic name to `memory_save`.
+- **Browse your installed skills.** The new Skills page brings together skills from Claude Code,
+  Codex, shared agent folders, projects and Claude plugins. Search with / or filter by category,
+  agent or plugin. Compare versions line by line, see where each copy is installed and open its folder.
+  Resize the panes or press Ctrl+B to collapse the sidebar.
+- **Keep a local skill library.** Kepler watches skill folders, checks periodically and keeps version
+  history without modifying your source files. Rescan on demand, change categories, archive and
+  restore entries or permanently remove a library copy after uninstalling the skill everywhere.
+  MCP clients can search, list, read and categorize skills.
 
 ### Changed
 
-- **The space view is now a galaxy.** Personal memories sit in the central cloud. Projects are
-  stars, topics are planets and filed memories are moons. Look in the asteroid belt for loose
-  memories. Dust streams show saved links. Drag to rotate, scroll or pinch to zoom, and press
-  Esc to step back. **All memories** still shows the whole project in one list.
-
-- **A new Sessions sheet: every agent, every project, and the transcript beside the list.** A row
-  of chips filters by agent, each with its logo and a count, and covers every connected agent, not
-  only the Claude apps and Codex; "+N" lists the connected agents with no sessions yet. Your
-  projects sit in a rail on the left with when each was last active and the agents used. The list
-  is grouped into Today, Yesterday, Earlier this week, Last week and then months, and each group
-  folds. The chosen session opens in a pane on the right with its Summary, Transcript and
-  Memories saved: the transcript names the agent that replied, cuts long messages with Show more,
-  folds each run of tool steps into one line ("Read 2 files and searched once") that opens into
-  its steps and says when one failed, finds words anywhere in it with Enter to step through, and
-  lists your prompts so you can jump to one. Claude Code and Codex sessions get a Copy resume
-  command. Press / to search and T to switch between the summary and the transcript. The sheet
-  has rounder corners and a sense of depth: a sunken rail and a raised reading pane.
-- **The whole app now has the Sessions sheet's look.** Every sheet, the reading panel, Settings,
-  dialogs, menus and first run use the same layers: lists and search fields sit in sunken wells,
-  what you read sits on a raised pane, and settings come in raised groups. Corners are rounder,
-  edges a little thicker, and the surfaces and quieter text a step brighter, so parts of a screen
-  are easier to tell apart.
-- **A clearer Updates page.** Settings → Updates now shows the version you run in large type,
-  what the updater is doing in words with a matching icon, a progress bar while a new version
-  downloads, and a short summary: whether betas are included, how often Kepler checks, when it
-  last found nothing newer, and when a new version installs. A link opens the release notes.
-- **Antigravity shows its own logo.** Settings, the Sessions chips and the project page drew
-  Antigravity as a plain "A"; they now show its real mark, in the same single colour as the other
-  agents.
+- **Explore the galaxy.** Personal memories sit in the central cloud. Projects are stars, topics are
+  planets and filed memories are moons. The asteroid belt holds unassigned memories. Dust streams
+  show links. Drag to rotate, zoom toward a target and press Esc to step back. The resizable side
+  panel groups topics, sessions and linked memories.
+- **Compare projects.** Expand multiple rows to compare activity and memory types. Animated project
+  icons match the galaxy across Projects, project creation, Settings, Memories and Sessions.
+  They respect reduced motion.
+- **See project activity at a glance.** Overview shows pinned memories, session summaries, documents
+  and last activity. Compare 7, 30 or 90 days with the previous period. Select a bar or a segment
+  of the memory type chart to open the matching memories.
+- **Read memories and sessions side by side with their lists.** Drag the dividers or use the arrow keys
+  to adjust pane widths. Double-click to reset. The memory reader keeps editing controls in reach
+  and shows briefing status, sources, dates and links.
+- **Find a conversation faster.** Filter Sessions by agent and project, collapse date groups and
+  switch between the summary, transcript and saved memories. Search inside a transcript, jump between
+  prompts, expand tool steps or copy a resume command for Claude Code or Codex.
+- **A sharper desktop layout.** A compact title bar, left navigation rail, tighter corners, clearer
+  borders and custom resize grips carry through the app. Antigravity now uses its own logo.
+- **Track updates in Settings.** See the current version, release channel, check schedule, download
+  progress and installation method. Open release notes or restart when an update is ready.
 
 ### Fixed
 
-- **Linked skills stay in sync.** When two agents share a skill through a folder link, editing
-  the file now refreshes both copies in Skills even when the watched folder itself is a link.
-
-- **Settings works better from the keyboard and with a screen reader.** A button, box or list
-  that saves no longer throws the keyboard focus away while it works. The list of pages on the
-  left is now a single Tab stop that you move through with the arrow keys. "Your data" is read
-  out by name, and results such as "Backed up." are announced. The "What does connecting
-  change?" box closes when you Tab away.
-- **Smaller fixes in Settings.** Long folder names wrap instead of being cut off, and clicking a
-  status line no longer draws a white frame round it. The hint above Retry failed has room to
-  breathe, and a backups-to-keep number that failed to save can be saved again. The page list
-  shows a slim scrollbar, so no page name wraps.
-
-- **No more white line round the search box.** Opening Search everything (Ctrl+K) drew a white
-  frame and a light edge along the palette's rounded corners. The palette is now a clean dark panel;
-  the blinking cursor still shows where you type.
+- Linked skills refresh across agents even when the watched folder is itself a link.
+- Activity charts count memories saved by hand and keep local dates aligned across clock changes.
+- Settings keeps keyboard focus during saves, supports arrow navigation and announces results to
+  screen readers. Long paths wrap and failed backup retention changes can be retried.
+- Removed the white edge around Search everything and stray focus frames on status text.
 
 ## 0.1.0-beta.2.3 (2026-12-12)
 
