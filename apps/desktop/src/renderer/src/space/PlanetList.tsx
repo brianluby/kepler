@@ -4,13 +4,22 @@
 // pointing at a moon lights its row. A row opens the reading panel, which takes this list's place;
 // Esc (or the panel's Back) comes back here, and Esc again steps out to the whole system.
 import type { MemoryListRow } from "@kepler/backend/protocol";
-import { memo, useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import controls from "../components/controls.module.css";
 import { ClearIcon } from "../components/icons";
 import { useMemories, useSpaceScene } from "../data/queries";
 import { formatDay } from "../panel/labels";
 import { PlanetSwatch } from "../sheets/PlanetSwatch";
 import { memoriesNoun, sessionsNoun } from "../sheets/projects-model";
+import { useLinger } from "../shell/useLinger";
 import { useAppState } from "../state/app-state";
 import { HOVER_SOURCE, hoverStore } from "./hover-store";
 import styles from "./PlanetList.module.css";
@@ -54,41 +63,76 @@ export function groupRows(
   });
 }
 
+/** How long the list stays while it fades out (a little under --dur-fast, see PlanetList.module.css). */
+const FADE_MS = 160;
+/**
+ * How long it stays when a memory opens in its place: the reading panel slides in over --dur-slow
+ * from the same spot, and the list holds still under it until it is covered (ReadingPanel.module.css).
+ */
+const COVERED_MS = 340;
+
+const SUN_KEY = "sun";
+const planetKey = (id: string) => `planet:${id}`;
+
 /** Shown when the space is focused on a body and no memory is open. */
 export function PlanetList() {
   const [state, dispatch] = useAppState();
   const { focus } = state;
   // Stable, so the rows (memoised) don't all re-render with every change of app state.
   const onOpen = useCallback((id: string) => dispatch({ type: "selectMemory", id }), [dispatch]);
+  const onClose = useCallback(() => dispatch({ type: "focusProject", id: null }), [dispatch]);
+  const reading = state.selectedMemoryId !== null;
   const shown =
     state.webgl &&
     state.sheet === null &&
     focus.kind !== "system" &&
-    state.selectedMemoryId === null &&
+    !reading &&
     state.editing === "none";
-  if (!shown) return null;
-  const projectId = focus.kind === "planet" ? focus.projectId : null;
+  // A list that goes stays (inert) for a moment: fading when the view moves on, holding still when
+  // the reading panel is arriving over it, so the area is never empty while the panel slides in.
+  const key = shown ? (focus.kind === "planet" ? planetKey(focus.projectId) : SUN_KEY) : null;
+  const covered = reading && state.sheet === null && state.webgl && focus.kind !== "system";
+  const present = useLinger(key, covered ? COVERED_MS : FADE_MS);
+  // A list that comes back from the panel (Back, Esc) only fades in: the panel is leaving the
+  // same way it came, so a second slide the other way would fight it.
+  const wasReading = useRef(false);
+  const fromPanel = wasReading.current;
+  useEffect(() => {
+    wasReading.current = reading;
+  }, [reading]);
+  if (present === null) return null;
+  const leaving = key === null;
   return (
     <List
       // A new body starts a new list: Show all and the scroll don't carry over (C-M2).
-      key={projectId ?? "sun"}
-      projectId={projectId}
+      key={present}
+      projectId={present === SUN_KEY ? null : present.slice("planet:".length)}
+      leaving={leaving ? (covered ? "covered" : "fade") : null}
+      fromPanel={fromPanel}
       onOpen={onOpen}
-      onClose={() => dispatch({ type: "focusProject", id: null })}
+      onClose={onClose}
     />
   );
 }
 
 function List({
   projectId,
+  leaving,
+  fromPanel,
   onOpen,
   onClose,
 }: {
   /** null: About me. */
   projectId: string | null;
+  /** Going: "fade" while the view moves on, "covered" while the reading panel arrives over it. */
+  leaving: "fade" | "covered" | null;
+  /** It comes back from the reading panel, so it fades in where it is. */
+  fromPanel: boolean;
   onOpen(id: string): void;
   onClose(): void;
 }) {
+  // How it arrived is decided once, when it mounts.
+  const [arrival] = useState(fromPanel ? "fade" : "slide");
   const scene = useSpaceScene();
   // About me is the memories with no project: the back end filters them (SP-9).
   const memories = useMemories({ project: projectId });
@@ -101,7 +145,14 @@ function List({
   const total = groups.reduce((n, g) => n + g.rows.length, 0) - sessions;
 
   return (
-    <aside className={styles.list} aria-label={name} {...{ [HOVER_SOURCE]: "" }}>
+    <aside
+      className={styles.list}
+      aria-label={name}
+      data-arrival={arrival}
+      data-leaving={leaving ?? undefined}
+      inert={leaving !== null}
+      {...{ [HOVER_SOURCE]: "" }}
+    >
       <header className={styles.header}>
         {ramp && (
           <span className={styles.body}>

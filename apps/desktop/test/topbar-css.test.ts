@@ -15,7 +15,7 @@ describe("the top bar's columns", () => {
 
   it("the start column keeps its content's width and the middle one may shrink to nothing", () => {
     expect(rule(String.raw`\.bar`)).toMatch(
-      /grid-template-columns:\s*calc\(var\(--rail-width\) - 12px\) minmax\(max-content, 1fr\) minmax\(0, auto\) minmax\(0, 1fr\);/,
+      /grid-template-columns:\s*calc\(var\(--rail-width\) - 12px\)\s+minmax\(max-content, 1fr\)\s+minmax\(0, auto\)\s+minmax\(\s*0,\s*1fr\s*\);/,
     );
   });
 

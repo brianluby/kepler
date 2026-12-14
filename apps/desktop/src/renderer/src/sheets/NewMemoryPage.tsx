@@ -294,7 +294,7 @@ export function NewMemoryPage() {
               />
               <span>
                 <span className={styles.pinName}>Pinned</span>
-                <span className={styles.kindHelp}>Always in Claude's briefing.</span>
+                <span className={styles.kindHelp}>Always in the briefing.</span>
               </span>
             </label>
           </div>

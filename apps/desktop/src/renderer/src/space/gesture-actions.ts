@@ -3,11 +3,7 @@
 import type { Action } from "../state/app-state";
 import type { MoonGesture } from "./picking";
 
-export function gestureActions(
-  gesture: MoonGesture,
-  at: { x: number; y: number },
-  selectedMemoryId: string | null,
-): Action[] {
+export function gestureActions(gesture: MoonGesture, at: { x: number; y: number }): Action[] {
   switch (gesture.type) {
     case "select":
       return [{ type: "selectMemory", id: gesture.id }];
@@ -17,11 +13,6 @@ export function gestureActions(
           ? { type: "focusSun" }
           : { type: "focusProject", id: gesture.body.projectId },
       ];
-    case "clear":
-      // A new memory being written is left alone: it has no selected id.
-      return selectedMemoryId === null
-        ? [{ type: "closeMoonMenu" }]
-        : [{ type: "closeMoonMenu" }, { type: "selectMemory", id: null }];
     case "menu":
       return [{ type: "openMoonMenu", id: gesture.id, ...at }];
     case "closeMenu":

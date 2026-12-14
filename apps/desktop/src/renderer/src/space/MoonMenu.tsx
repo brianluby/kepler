@@ -12,10 +12,13 @@ import {
 import { useArchiveMemory, useUpdateMemory } from "../data/mutations";
 import { useSpaceScene } from "../data/queries";
 import { useUndo } from "../data/undo";
+import { useLinger } from "../shell/useLinger";
 import { useAppState } from "../state/app-state";
 import styles from "./MoonMenu.module.css";
 
 const EDGE = 8;
+/** How long a closing menu stays to fade (MoonMenu.module.css: a little under --dur-fast). */
+const LEAVE_MS = 100;
 
 /** What the toast says when a menu action fails: what, on which memory, and why. */
 export function failureText(verb: string, title: string, error: unknown): string {
@@ -29,13 +32,34 @@ export function MoonMenu() {
   const [state, dispatch] = useAppState();
   const menu = state.moonMenu;
   const close = useCallback(() => dispatch({ type: "closeMoonMenu" }), [dispatch]);
-  if (!menu) return null;
+  // A closed menu stays (inert) while it fades; reopened in the same place, it turns back.
+  const shown = useLinger(menu, LEAVE_MS);
+  if (!shown) return null;
   return (
-    <Menu key={`${menu.id}:${menu.x}:${menu.y}`} id={menu.id} x={menu.x} y={menu.y} close={close} />
+    <Menu
+      key={`${shown.id}:${shown.x}:${shown.y}`}
+      id={shown.id}
+      x={shown.x}
+      y={shown.y}
+      leaving={!menu}
+      close={close}
+    />
   );
 }
 
-function Menu({ id, x, y, close }: { id: string; x: number; y: number; close(): void }) {
+function Menu({
+  id,
+  x,
+  y,
+  leaving,
+  close,
+}: {
+  id: string;
+  x: number;
+  y: number;
+  leaving: boolean;
+  close(): void;
+}) {
   const [, dispatch] = useAppState();
   const scene = useSpaceScene();
   const moon = scene.data?.moons.find((m) => m.id === id);
@@ -57,7 +81,7 @@ function Menu({ id, x, y, close }: { id: string; x: number; y: number; close(): 
   }, [x, y]);
 
   // Once the menu is there (the scene may still be on its way).
-  const present = moon !== undefined;
+  const present = moon !== undefined && !leaving;
   useEffect(() => {
     if (!present) return;
     // Where focus was before: it goes back there when the menu closes (SP-27).
@@ -93,8 +117,8 @@ function Menu({ id, x, y, close }: { id: string; x: number; y: number; close(): 
 
   // The memory went (archived elsewhere, deleted): nothing to act on.
   useEffect(() => {
-    if (scene.data && !moon) close();
-  }, [scene.data, moon, close]);
+    if (!leaving && scene.data && !moon) close();
+  }, [leaving, scene.data, moon, close]);
 
   if (!moon) return null;
 
@@ -132,7 +156,10 @@ function Menu({ id, x, y, close }: { id: string; x: number; y: number; close(): 
     <div
       ref={ref}
       className={styles.menu}
-      style={{ left: at.x, top: at.y }}
+      // It grows from the pointer, even when it was moved to stay inside the window.
+      style={{ left: at.x, top: at.y, transformOrigin: `${x - at.x}px ${y - at.y}px` }}
+      data-leaving={leaving ? "" : undefined}
+      inert={leaving}
       role="menu"
       aria-label={`Memory: ${moon.title}`}
       tabIndex={-1}

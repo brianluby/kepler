@@ -1,5 +1,5 @@
 /* The home screen's quiet side text (HomeOverlay.tsx): no boxes, just text on the void at the left
-   edge, so the system stays the picture. It takes pointer input only on its own rows. */
+   edge, so the system stays the picture. Its cards take the pointer on their whole box. */
 .overlay {
   position: absolute;
   inset: 0;
@@ -24,7 +24,10 @@
   min-height: 0;
 }
 
+/* The cards take the pointer on their whole box, not only their rows: a click or a drag on one
+   must not reach the space (and its names) under it. */
 .legend {
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   width: 240px;
@@ -37,6 +40,7 @@
 }
 
 .latest {
+  pointer-events: auto;
   flex: none;
   width: 300px;
   margin-top: 16px;

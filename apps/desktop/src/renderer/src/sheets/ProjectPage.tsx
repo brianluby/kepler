@@ -774,7 +774,7 @@ function PinnedMemories({ memories, onChanged }: { memories: Memory[]; onChanged
   const update = useUpdateMemory();
   const [error, setError] = useState<string | null>(null);
   return (
-    <Row title="Pinned memories" help="Every briefing for this project starts with these.">
+    <Row title="Pinned memories" help="Always in this project's briefing.">
       {memories.length === 0 ? (
         <p className={styles.quiet}>Nothing is pinned yet.</p>
       ) : (

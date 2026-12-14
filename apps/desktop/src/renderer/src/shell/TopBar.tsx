@@ -30,6 +30,8 @@ export function TopBar() {
       className={styles.bar}
       data-drag={covered ? undefined : ""}
       data-inactive={focused ? undefined : ""}
+      // The open palette takes the search field's place (it grows out of it and folds back into it).
+      data-palette={state.paletteOpen ? "" : undefined}
     >
       <div className={styles.start}>
         <span className={styles.brand}>

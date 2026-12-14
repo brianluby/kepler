@@ -103,6 +103,19 @@ describe("rail", () => {
     await user.click(screen.getByRole("button", { name: "New memory" }));
     expect(shown().editing).toBe("new");
   });
+
+  it("marks New memory, and no place, while a new memory is being written", async () => {
+    const user = userEvent.setup();
+    renderIn(<Rail />, { ...initialState(true, true), sheet: "list" });
+    expect(current("List")).toBe("page");
+    expect(current("New memory")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "New memory" }));
+    expect(current("New memory")).toBe("page");
+    for (const name of ["Space", "List", "Sessions", "Projects", "Settings"]) {
+      expect(current(name)).toBeNull();
+    }
+  });
 });
 
 describe("rail counts", () => {

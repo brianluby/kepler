@@ -14,7 +14,7 @@ import { SearchIcon } from "../components/icons";
 import { PaneSplitter } from "../components/ResizeHandle";
 import { clampSize, fitSize, useElementWidth, useStoredSize } from "../components/sizes";
 import { useMemories, useMemory, useProjects, useSearch } from "../data/queries";
-import { BY, KIND, WHO } from "../panel/labels";
+import { BY, formatDay, KIND, WHO } from "../panel/labels";
 import { panelOpen, useAppState } from "../state/app-state";
 import { ABOUT_ME } from "./BulkBar";
 import { MemoryBody } from "./docs/MemoryBody";
@@ -104,19 +104,6 @@ const SEARCH_LIMIT = 50;
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d");
 
-const shortDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-function whenSaved(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days < 1) return "Today";
-  if (days < 2) return "Yesterday";
-  if (days < 7) return `${days} days ago`;
-  return shortDay.format(new Date(iso));
-}
-
-/** "Today" and "Yesterday" go mid-sentence in lower case; a date keeps its month's capital. */
-const inSentence = (when: string): string =>
-  when === "Today" || when === "Yesterday" ? when.toLowerCase() : when;
-
 function placeFromTarget(target: string | undefined): Place {
   if (target === "archived") return { type: "archived" };
   if (target === "all") return { type: "all" };
@@ -190,14 +177,14 @@ export function MemoryBrowser() {
         items: [
           {
             place: { type: "briefing" },
-            label: "In every briefing",
+            label: "Always in the briefing",
             count: count((m) => m.pinned),
           },
           { place: { type: "all" }, label: "All memories", count: rows.length },
         ],
       },
       {
-        heading: "Places",
+        heading: "Projects",
         items: [
           {
             place: { type: "about" },
@@ -643,7 +630,7 @@ export function MemoryBrowser() {
                 : source !== "" || pinnedOnly
                   ? "No match. Clear a filter."
                   : place.type === "briefing"
-                    ? "Nothing pinned. Pin a memory to put it in every briefing."
+                    ? "Nothing pinned. Pin a memory to keep it in the briefing."
                     : "No memories here yet."}
             </p>
           )}
@@ -710,7 +697,11 @@ export function MemoryBrowser() {
                         </svg>
                       </span>
                       {m.pinned && (
-                        <span className={styles.pin} role="img" aria-label="In every briefing" />
+                        <span
+                          className={styles.pin}
+                          role="img"
+                          aria-label="Always in the briefing"
+                        />
                       )}
                       <span className={styles.rowTitleText}>{m.title}</span>
                     </span>
@@ -825,12 +816,12 @@ function MemoryPane({
             <dd>{KIND[memory.kind]}</dd>
             <dt>Saved by</dt>
             <dd>
-              {BY[memory.source] ?? memory.source}, {inSentence(whenSaved(memory.createdAt))}
+              {BY[memory.source] ?? memory.source}, {formatDay(memory.createdAt)}
             </dd>
             {memory.updatedAt !== memory.createdAt && (
               <>
                 <dt>Changed</dt>
-                <dd>{whenSaved(memory.updatedAt)}</dd>
+                <dd>{formatDay(memory.updatedAt)}</dd>
               </>
             )}
             <dt>Briefing</dt>

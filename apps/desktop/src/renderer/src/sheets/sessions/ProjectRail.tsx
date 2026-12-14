@@ -132,7 +132,10 @@ export function ProjectRail({
                   )}
                 </span>
               </span>
-              <span className={styles.projectCount}>{e.count.toLocaleString()}</span>
+              {/* An empty row says "No sessions" below its name; a "0" would say it twice. */}
+              {e.count > 0 && (
+                <span className={styles.projectCount}>{e.count.toLocaleString()}</span>
+              )}
             </button>,
           ];
         })}

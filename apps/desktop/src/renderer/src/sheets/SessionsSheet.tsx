@@ -188,23 +188,23 @@ function Browser({
     const listed = ((projects.data ?? []) as Project[])
       .filter((p) => !p.archived || lastOf.has(p.id))
       .sort((a, b) => (lastOf.get(b.id) ?? 0) - (lastOf.get(a.id) ?? 0));
+    // About me comes first, as in the List and the Projects sheet.
     return [
       entry("", "All projects", "all", forProjects),
-      ...listed.map((p, i) =>
-        entry(
-          p.id,
-          p.name,
-          p.color,
-          forProjects.filter((s) => s.projectId === p.id),
-          i === 0 ? "Projects" : undefined,
-        ),
-      ),
       entry(
         ABOUT_ME,
         "About me",
         "sun",
         forProjects.filter((s) => s.projectId === null),
-        "Elsewhere",
+        "Projects",
+      ),
+      ...listed.map((p) =>
+        entry(
+          p.id,
+          p.name,
+          p.color,
+          forProjects.filter((s) => s.projectId === p.id),
+        ),
       ),
     ];
   }, [forProjects, base, projects.data]);

@@ -212,14 +212,15 @@ export type MoonGesture =
   | { type: "select"; id: string }
   /** A click on the sun or a planet, with no moon in the way. */
   | { type: "focus"; body: BodyHit }
-  | { type: "clear" }
   | { type: "menu"; id: string }
   | { type: "closeMenu" }
   | { type: "none" };
 
 /**
  * What a click does, given the moon under it (or none), the sun or planet under it (or none) and
- * the button: 0 left, 2 right. A moon wins over the body it orbits.
+ * the button: 0 left, 2 right. A moon wins over the body it orbits. A click on empty space
+ * only closes an open moon menu: it never throws away what is open in the reading panel (Esc and
+ * the panel's own close do that).
  */
 export function moonGesture(
   hit: string | null,
@@ -228,7 +229,7 @@ export function moonGesture(
 ): MoonGesture {
   if (button === 0) {
     if (hit !== null) return { type: "select", id: hit };
-    return body === null ? { type: "clear" } : { type: "focus", body };
+    return body === null ? { type: "closeMenu" } : { type: "focus", body };
   }
   if (button === 2) return hit === null ? { type: "closeMenu" } : { type: "menu", id: hit };
   return { type: "none" };

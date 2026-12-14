@@ -10,10 +10,14 @@ import {
   useRestoreMemory,
 } from "../data/mutations";
 import { useMemory } from "../data/queries";
+import { useLinger } from "../shell/useLinger";
 import { useAppState } from "../state/app-state";
 import { quoted } from "./labels";
 import { MemoryPicker } from "./MemoryPicker";
 import styles from "./MoreMenu.module.css";
+
+/** How long the menu takes to leave (a little under --dur-fast, MoreMenu.module.css). */
+const LEAVE_MS = 100;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -38,6 +42,8 @@ export function MoreMenu({ memory, onMerge }: { memory: Memory; onMerge(): void 
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
+  // A closed menu stays (inert) while it fades out; opened again meanwhile, it turns back.
+  const present = useLinger(open ? true : null, LEAVE_MS);
 
   const run = (action: () => Promise<unknown>, failed: string) => {
     setError(null);
@@ -131,7 +137,7 @@ export function MoreMenu({ memory, onMerge }: { memory: Memory; onMerge(): void 
       >
         <MoreIcon />
       </button>
-      {open && (
+      {present && (
         <div
           ref={menu}
           id={`${id}-menu`}
@@ -139,6 +145,8 @@ export function MoreMenu({ memory, onMerge }: { memory: Memory; onMerge(): void 
           role="menu"
           aria-label="More actions"
           tabIndex={-1}
+          data-leaving={open ? undefined : ""}
+          inert={!open}
           onKeyDown={onKeyDown}
         >
           {items.map((item) => (

@@ -45,8 +45,8 @@
 .name {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 22px;
-  font-weight: 500;
+  font-size: var(--size-detail-title);
+  font-weight: var(--weight-detail-title);
   line-height: 1.25;
 }
 

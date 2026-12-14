@@ -53,6 +53,25 @@ button {
   outline-offset: 2px;
 }
 
+/* A text field in focus is quiet: its own edge in Periwinkle, no offset white frame (a text field
+   always matches :focus-visible, even on a click). A field with its own rule redraws this with its
+   recess; one inside a wrapper that shows the focus (:focus-within) sets box-shadow: none. */
+:where(
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="url"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="tel"],
+  textarea,
+  [contenteditable]:not([contenteditable="false"])
+):focus-visible {
+  outline: none;
+  box-shadow: var(--ring-field);
+}
+
 /* The accent's quiet everyday places: selected text, the caret, and checked native controls. */
 ::selection {
   background: var(--accent-tint);
@@ -104,4 +123,23 @@ progress {
 :root[data-resizing] *::after {
   /* biome-ignore lint/complexity/noImportantStyles: a drag must not lag behind a component's transition */
   transition: none !important;
+}
+
+/* Forced colours remove box-shadow: a text field's focus is a system outline there. */
+@media (forced-colors: active) {
+  :where(
+    input:not([type]),
+    input[type="text"],
+    input[type="search"],
+    input[type="url"],
+    input[type="number"],
+    input[type="email"],
+    input[type="password"],
+    input[type="tel"],
+    textarea,
+    [contenteditable]:not([contenteditable="false"])
+  ):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
 }

@@ -101,7 +101,11 @@ export function ProjectsSheet() {
   const all = projects.data ?? [];
   const active = sortForTiles(all.filter((p) => !p.archived));
   const archived = all.filter((p) => p.archived);
-  const about = stats.get(null) ?? NO_STATS;
+  // About me counts the sessions that belong to no project too, as its page lists them.
+  const about: ProjectStats = {
+    ...(stats.get(null) ?? NO_STATS),
+    sessions: (sessions.data ?? []).filter((s) => s.projectId === null).length,
+  };
 
   return (
     <SheetFrame title="Projects">
@@ -117,7 +121,7 @@ export function ProjectsSheet() {
         {!creating && (
           <button
             type="button"
-            className={`${controls.button} ${styles.toggle} ${styles.newButton}`}
+            className={`${controls.secondary} ${styles.newButton}`}
             onClick={() => setCreating(true)}
           >
             <PlusIcon />
@@ -199,14 +203,10 @@ function Row({
           <strong>{stats.memories.toLocaleString()}</strong>
           <span className={styles.srOnly}> {memoriesNoun(stats.memories)}</span>
         </span>
-        <span className={styles.figure} title={sun ? undefined : sessionsLabel(stats.sessions)}>
-          {sun ? null : (
-            <>
-              <SessionsIcon />
-              <strong>{stats.sessions.toLocaleString()}</strong>
-              <span className={styles.srOnly}> {sessionsNoun(stats.sessions)}</span>
-            </>
-          )}
+        <span className={styles.figure} title={sessionsLabel(stats.sessions)}>
+          <SessionsIcon />
+          <strong>{stats.sessions.toLocaleString()}</strong>
+          <span className={styles.srOnly}> {sessionsNoun(stats.sessions)}</span>
         </span>
         <span
           className={styles.figure}

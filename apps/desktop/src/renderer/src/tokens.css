@@ -132,6 +132,12 @@
   --recess:
     inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 var(--line-width) rgba(255, 255, 255, 0.06);
   --recess-on: inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 var(--line-width) var(--edge-3);
+  /* A text field in focus (2026-12-14): no white frame round where you type, only the field's own
+     edge turns Periwinkle, 1px, following its corners. Buttons, tabs and chips keep the --focus ring. */
+  --focus-field: var(--accent-line);
+  --ring-field: inset 0 0 0 var(--line-width) var(--focus-field);
+  --recess-focus:
+    inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 var(--line-width) var(--focus-field);
   --lift-1: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 18px -6px rgba(0, 0, 0, 0.55);
   --lift-3: 0 2px 6px rgba(0, 0, 0, 0.5), 0 30px 80px -20px rgba(0, 0, 0, 0.75);
 
@@ -230,6 +236,18 @@
   --font-sans: "Chakra Petch", system-ui, sans-serif;
   --font-memory: var(--font-sans);
   --weight-memory-title: 500;
+  /* Roles shared by the sheets, one size and weight each (2026-12-14): a memory's title; the title
+     of a detail pane (a project, a session, a settings section, a list's heading); a row of an
+     index (List places, Sessions projects, Settings sections), the same whether or not it is
+     chosen; a group's caption; the height of a search field. */
+  --size-memory-title: 24px;
+  --size-detail-title: 22px;
+  --weight-detail-title: 500;
+  --size-index-row: 14px;
+  --weight-index-row: 400;
+  --size-caption: 12px;
+  --weight-caption: 500;
+  --height-search: 32px;
   --font-mono: "Martian Mono Variable", "Cascadia Mono", Consolas, ui-monospace, monospace;
   --mono-stretch: 87.5%;
 }

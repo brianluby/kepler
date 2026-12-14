@@ -43,12 +43,15 @@ function describeCount(label: string, count: number, [one, many]: [string, strin
 /**
  * The rail (Agreed 2026-12-14, replacing the floating dock): a column of icons flush to the
  * window's left edge, under the title bar. The places at the top, New memory after them, Settings
- * pinned at the foot. The active place is a filled white tile; every item names itself (and its
+ * pinned at the foot. The active place (New memory while one is being written) is a filled white tile; every item names itself (and its
  * count) in a tooltip to its right. Space closes the sheet; the others open theirs. Without WebGL
  * there is no space to go to, so there is no Space button.
  */
 export function Rail({ counts = {} }: { counts?: RailCounts }) {
   const [state, dispatch] = useAppState();
+  // A new memory has the stage while it is being written (over whatever sheet was open): the
+  // rail then marks New memory, and no place.
+  const writing = state.editing === "new";
   const current = (active: boolean) => (active ? "page" : undefined);
   const warm = useWarmTooltips();
 
@@ -60,7 +63,7 @@ export function Rail({ counts = {} }: { counts?: RailCounts }) {
         key={sheet}
         type="button"
         className={styles.button}
-        aria-current={current(state.sheet === sheet)}
+        aria-current={current(!writing && state.sheet === sheet)}
         aria-label={count !== undefined && noun ? describeCount(label, count, noun) : undefined}
         data-tip={tip}
         onClick={() => dispatch({ type: "openSheet", sheet })}
@@ -82,7 +85,7 @@ export function Rail({ counts = {} }: { counts?: RailCounts }) {
         <button
           type="button"
           className={styles.button}
-          aria-current={current(state.sheet === null)}
+          aria-current={current(!writing && state.sheet === null)}
           data-tip="Space"
           // On the space already, the button goes back to the whole system.
           onClick={() => dispatch({ type: state.sheet === null ? "home" : "closeSheet" })}
@@ -97,6 +100,7 @@ export function Rail({ counts = {} }: { counts?: RailCounts }) {
         type="button"
         className={styles.button}
         aria-label="New memory"
+        aria-current={current(writing)}
         data-tip="New memory  Ctrl N"
         onClick={() => dispatch({ type: "newMemory" })}
       >

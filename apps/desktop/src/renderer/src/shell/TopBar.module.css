@@ -8,7 +8,10 @@
   display: grid;
   /* A first column as wide as the rail (less one gap), which the start spans too, so the search sits centred over
      the content beside the rail rather than over the whole window. */
-  grid-template-columns: calc(var(--rail-width) - 12px) minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: calc(var(--rail-width) - 12px) minmax(max-content, 1fr) minmax(0, auto) minmax(
+      0,
+      1fr
+    );
   align-items: center;
   gap: 12px;
   height: var(--titlebar-height);
@@ -46,6 +49,22 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+
+/* In a narrow window the palette reaches over the status chip: the chip steps aside while it is
+   open, whole, rather than half under it. */
+.start > :not(.brand) {
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+@media (max-width: 1280px) {
+  .bar[data-palette] .start > :not(.brand) {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--dur-fast) var(--ease),
+      visibility 0s var(--dur-fast);
+  }
 }
 
 .brand {
@@ -122,6 +141,12 @@
   .name {
     display: none;
   }
+}
+
+/* The open palette is drawn over this field's place and grows out of it; the field itself steps
+   aside so no edge of it shows round the palette. It is back, under the palette, as it folds. */
+.bar[data-palette] .search {
+  visibility: hidden;
 }
 
 /* Windows' contrast themes: the search field's edge and the key cap keep their outlines. */

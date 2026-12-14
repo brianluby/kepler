@@ -127,13 +127,13 @@ const ROWS = [
 ];
 
 describe("the memory browser (List sheet)", () => {
-  it("opens on In every briefing, with places and kinds counted", async () => {
+  it("opens on Always in the briefing, with places and kinds counted", async () => {
     serve(ROWS, [row("z", { archived: true })]);
     renderBrowser();
     const places = await screen.findByRole("listbox", { name: "Places" });
     const option = (name: RegExp) => within(places).getByRole("option", { name });
     expect(await within(places).findByRole("option", { name: /Thesis\s*1/ })).toBeTruthy();
-    expect(option(/In every briefing\s*1/).getAttribute("aria-selected")).toBe("true");
+    expect(option(/Always in the briefing\s*1/).getAttribute("aria-selected")).toBe("true");
     expect(option(/All memories\s*3/)).toBeTruthy();
     expect(option(/About me\s*1/)).toBeTruthy();
     expect(option(/Decision\s*1/)).toBeTruthy();
@@ -260,7 +260,7 @@ describe("the memory browser (List sheet)", () => {
     });
     expect(room()).toBe("");
     const css = readFileSync(resolve("src/renderer/src/shell/Stage.module.css"), "utf8");
-    expect(css).toMatch(/\.area\[data-open\] \{[^}]*var\(--panel-room/s);
+    expect(css).toMatch(/\.area \{[^}]*var\(--panel-room/s);
   });
 
   it("ArrowRight never moves the keys to a reader that isn't shown (UI-15)", async () => {
@@ -268,7 +268,7 @@ describe("the memory browser (List sheet)", () => {
     const user = userEvent.setup();
     // The panel is open: the List has places and memories, no reader.
     renderBrowser({ sheet: "list", selectedMemoryId: "a" });
-    const list = await screen.findByRole("listbox", { name: "In every briefing" });
+    const list = await screen.findByRole("listbox", { name: "Always in the briefing" });
     await within(list).findByRole("option", { name: /T a/ });
     list.focus();
     await user.keyboard("{ArrowRight}{ArrowDown}");
@@ -282,7 +282,7 @@ describe("the memory browser (List sheet)", () => {
     const user = userEvent.setup();
     renderBrowser({ sheet: "list" }, true);
     await screen.findByRole("option", { name: /Latte/ });
-    const list = screen.getByRole("listbox", { name: "In every briefing" });
+    const list = screen.getByRole("listbox", { name: "Always in the briefing" });
     list.focus();
     await user.keyboard("{Enter}");
     const panel = await screen.findByRole("complementary", { name: "Memory" });
@@ -319,7 +319,7 @@ describe("the memory browser (List sheet)", () => {
       ]);
       const user = userEvent.setup();
       renderBrowser({ sheet: "list" }, true);
-      const list = await screen.findByRole("listbox", { name: "In every briefing" });
+      const list = await screen.findByRole("listbox", { name: "Always in the briefing" });
       await within(list).findByRole("option", { name: /Mocha/ });
       list.focus();
       await waitFor(() => expect(active(list)?.textContent).toMatch(/Latte/));
@@ -329,10 +329,10 @@ describe("the memory browser (List sheet)", () => {
 
       const places = screen.getByRole("listbox", { name: "Places" });
       places.focus();
-      expect(active(places)?.textContent).toMatch(/In every briefing/);
+      expect(active(places)?.textContent).toMatch(/Always in the briefing/);
       await user.keyboard("{ArrowDown}");
       expect(active(places)?.getAttribute("aria-selected")).toBe("true");
-      expect(active(places)?.textContent).not.toMatch(/In every briefing/);
+      expect(active(places)?.textContent).not.toMatch(/Always in the briefing/);
     });
 
     it("a click on an option focuses its listbox, so click then arrows keeps one row marked", async () => {
@@ -343,7 +343,7 @@ describe("the memory browser (List sheet)", () => {
       ]);
       const user = userEvent.setup();
       renderBrowser({ sheet: "list" }, true);
-      const list = await screen.findByRole("listbox", { name: "In every briefing" });
+      const list = await screen.findByRole("listbox", { name: "Always in the briefing" });
       const latte = await within(list).findByRole("option", { name: /Latte/ });
       await user.click(latte);
       expect(document.activeElement).toBe(list);

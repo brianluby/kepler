@@ -115,7 +115,7 @@ export function StatusChip({ status, connect = null, open, onToggle, chipRef, on
           </button>
         )}
       </div>
-      {open && message !== null && <Activity id={popover} status={status} open />}
+      {message !== null && <Activity id={popover} status={status} open={open} />}
     </div>
   );
 }
@@ -143,10 +143,12 @@ export function JobStatusChip() {
   const inside = useRef<Element | null>(null);
   useEffect(() => {
     const was = inside.current;
-    if (!was || was.isConnected) return;
+    // Activity now lingers, inert, while it fades out: a control in it stays connected but has lost
+    // focus, so a closed Activity counts as gone too.
+    if (!was || (was.isConnected && (state.activityOpen || !was.closest("[inert]")))) return;
     inside.current = null;
     const active = document.activeElement;
-    if (active !== null && active !== document.body) return;
+    if (active !== null && active !== document.body && !active.closest("[inert]")) return;
     if (chip.current?.isConnected) chip.current.focus();
     else dispatch({ type: "focusSearch" });
   });

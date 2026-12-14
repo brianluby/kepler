@@ -10,15 +10,27 @@
   background: var(--popover);
   border-radius: var(--radius-card);
   box-shadow: var(--elevation-popover);
-  animation: appear var(--dur) var(--ease);
-}
+  /* It grows from the pointer's corner (MoonMenu.tsx sets the exact point inline). */
+  transform-origin: 0 0;
+  opacity: 1;
+  transform: none;
+  /* Transitions, not keyframes: closing and opening again turns back smoothly. */
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
 
-@keyframes appear {
-  from {
+  /* The motion token: 98% with motion, none under reduced motion (SP-27). */
+  @starting-style {
     opacity: 0;
-    /* The motion token: 98% with motion, none under reduced motion (SP-27). */
     transform: scale(var(--pop-scale));
   }
+}
+
+/* Out a little faster than it came, sinking back to the pointer. */
+.menu[data-leaving] {
+  opacity: 0;
+  transform: scale(var(--pop-scale));
+  transition-duration: calc(var(--dur-fast) * 0.6);
 }
 
 .title {

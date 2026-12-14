@@ -235,10 +235,9 @@ export function OverviewTab({
                     </span>
                     <span className={styles.track} aria-hidden="true">
                       <span
-                        className={`${styles.fill} ${styles.grow}`}
+                        className={styles.fill}
                         style={{
                           width: `${(k.count / (kinds[0]?.count ?? 1)) * 100}%`,
-                          animationDelay: `${i * 45}ms`,
                         }}
                         data-top={i === 0 ? "" : undefined}
                       />

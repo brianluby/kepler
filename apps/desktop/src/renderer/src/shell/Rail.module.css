@@ -31,7 +31,8 @@
   cursor: default;
   transition:
     background-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
 }
 
 .button > svg {
@@ -42,6 +43,11 @@
 .button:hover {
   background: var(--tint-2);
   color: var(--text);
+}
+
+/* Pressed: it gives a little (--press-scale is 1 with reduced motion). */
+.button:active {
+  transform: scale(var(--press-scale));
 }
 
 /* The active place: a filled white tile. */

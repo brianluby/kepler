@@ -75,7 +75,8 @@ export function Shell({ space }: { space?: ReactNode }) {
             <UpdateNotice />
           </div>
         </div>
-        {state.paletteOpen && <Palette />}
+        {/* Always mounted: it opens out of the title bar's field and folds back into it. */}
+        <Palette />
       </div>
       {state.firstRun && <FirstRun />}
       <Tour />

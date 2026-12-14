@@ -3,9 +3,10 @@
 // saves at the bottom left. Both hide while a body is focused (the planet view has its own list)
 // and under a sheet. Flat DOM over the canvas; the scene itself stays the picture.
 import type { SpaceScene } from "@kepler/backend/protocol";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAppState } from "../state/app-state";
 import styles from "./HomeOverlay.module.css";
+import type { LabelRegistry } from "./label-registry";
 
 /** A memory counts as new for this long after it was saved. */
 export const NEW_FOR_MS = 24 * 60 * 60 * 1000;
@@ -98,8 +99,27 @@ export function useLegendFits(): boolean {
   return fits;
 }
 
-export function HomeOverlay({ scene, hidden }: { scene: SpaceScene; hidden: boolean }) {
+export function HomeOverlay({
+  scene,
+  hidden,
+  registry,
+}: {
+  scene: SpaceScene;
+  hidden: boolean;
+  /** Where the cards tell the labels' layout what they cover, so no name sits under one. */
+  registry?: LabelRegistry;
+}) {
   const [, dispatch] = useAppState();
+  const avoided = useCallback(
+    (el: HTMLElement | null) => {
+      if (!registry || !el) return;
+      registry.avoid.add(el);
+      return () => {
+        registry.avoid.delete(el);
+      };
+    },
+    [registry],
+  );
   const now = Date.now();
   const rows = legendRows(scene, now);
   const latest = latestSaves(scene, now);
@@ -110,7 +130,7 @@ export function HomeOverlay({ scene, hidden }: { scene: SpaceScene; hidden: bool
     <div className={styles.overlay} data-hidden={hidden ? "" : undefined} inert={hidden}>
       {/* One column down the left: the legend takes what the latest saves leave. */}
       <div className={styles.side}>
-        <nav className={styles.legend} aria-labelledby="home-legend">
+        <nav ref={avoided} className={styles.legend} aria-labelledby="home-legend">
           <h2 id="home-legend" className={styles.heading}>
             In the space
           </h2>
@@ -152,7 +172,7 @@ export function HomeOverlay({ scene, hidden }: { scene: SpaceScene; hidden: bool
         </nav>
 
         {latest.length > 0 && (
-          <section className={styles.latest} aria-labelledby="home-latest">
+          <section ref={avoided} className={styles.latest} aria-labelledby="home-latest">
             <h2 id="home-latest" className={styles.heading}>
               Latest
             </h2>

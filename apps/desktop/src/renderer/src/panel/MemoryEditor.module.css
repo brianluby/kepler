@@ -50,8 +50,8 @@
 
 .title:focus-visible,
 .body:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 0;
+  outline: none;
+  box-shadow: var(--recess-focus);
 }
 
 /* Bleeds like the fields above, so the three text starts line up. */
@@ -162,6 +162,12 @@
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
+  .title:focus-visible,
+  .body:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
   .title:not(:focus-visible),
   .body:not(:focus-visible),
   .notice,

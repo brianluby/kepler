@@ -179,7 +179,7 @@
   align-items: center;
   gap: 6px;
   min-width: 160px;
-  height: 32px;
+  height: var(--height-search);
   margin-left: auto;
   padding: 0 6px 0 10px;
   border-radius: var(--radius-card);
@@ -197,8 +197,8 @@
 }
 
 .search:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--recess-focus);
 }
 
 .search input {
@@ -211,6 +211,7 @@
   color: var(--text);
   font: 13px var(--font-sans);
   outline: none;
+  box-shadow: none; /* the field around it shows the focus, once */
 }
 
 .search input::placeholder {
@@ -296,8 +297,8 @@
 .railHeading {
   margin: 14px 10px 6px;
   color: var(--tertiary);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--size-caption);
+  font-weight: var(--weight-caption);
 }
 
 .project {
@@ -314,6 +315,8 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
+  font-size: var(--size-index-row);
+  font-weight: var(--weight-index-row);
   text-align: left;
   transition:
     background-color var(--dur-fast) var(--ease),
@@ -362,7 +365,7 @@
 
 .projectName {
   overflow: hidden;
-  font-weight: 500;
+  font-weight: var(--weight-index-row);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -732,6 +735,11 @@
 /* Windows' contrast themes remove box-shadow, so the edges, wells and the chosen states drawn
    with one are drawn again as outlines, in system colours. Focus rings stay the app's own. */
 @media (forced-colors: active) {
+  .search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
   .rail,
   .search:not(:focus-within),
   .quiet:not(:focus-visible),

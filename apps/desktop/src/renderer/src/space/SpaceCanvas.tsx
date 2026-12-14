@@ -109,14 +109,14 @@ export function SpaceCanvas({
     () => ({ selected: app.selectedMemoryId, lit, focusedProject }),
     [app.selectedMemoryId, lit, focusedProject],
   );
-  // Left click on a moon selects it, on a planet or the sun focuses it, on empty space clears
-  // the selection (a new memory being written is left alone). Right click on a moon opens its menu.
+  // Left click on a moon selects it, on a planet or the sun focuses it; on empty space it only
+  // closes a moon menu, never the open reading panel. Right click on a moon opens its menu.
   const selectedMemoryId = app.selectedMemoryId;
   const onGesture = useCallback(
     (gesture: MoonGesture, at: { x: number; y: number }) => {
-      for (const action of gestureActions(gesture, at, selectedMemoryId)) dispatch(action);
+      for (const action of gestureActions(gesture, at)) dispatch(action);
     },
-    [dispatch, selectedMemoryId],
+    [dispatch],
   );
   // `[` and `]` step through the planets by size: the scene is what knows the order.
   const sceneData = scene.data;
@@ -227,7 +227,7 @@ export function SpaceCanvas({
             onFocusSun={() => dispatch({ type: "focusSun" })}
           />
         )}
-        {scene.data && <HomeOverlay scene={scene.data} hidden={homeHidden} />}
+        {scene.data && <HomeOverlay scene={scene.data} hidden={homeHidden} registry={registry} />}
         {scene.data && <HoverCard scene={scene.data} registry={registry} hidden={dimmed} />}
         <SpaceStatus
           kind={spaceStatus(scene, connection.status)}
