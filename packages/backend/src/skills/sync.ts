@@ -8,6 +8,7 @@
 //   scan at least 10 s after becomes `missing`. The start-up sync only makes candidates. A skill with
 //   no live install gets `removed_at`; it is cleared when one comes back. Nothing is ever deleted.
 // - An unchanged scan writes nothing at all: no transaction is opened unless something differs.
+import { basename, dirname, join, resolve, sep } from "node:path";
 import type { Db } from "../db/connection.js";
 import { type Store, writeTx } from "../db/open.js";
 import {
@@ -32,6 +33,7 @@ import { enqueue } from "../jobs/queue.js";
 import { bodyHash, parseSkillFile } from "./frontmatter.js";
 import { type CachedInstall, type FoundInstall, type ScanResult, scanSource } from "./scan.js";
 import {
+  installNamespace,
   listSkillSources,
   PROJECT_SOURCE_PREFIX,
   type SkillSource,
@@ -119,6 +121,27 @@ export async function syncSkills(
   return report;
 }
 
+/** Whether a source has an install that was not seen once and is waiting to be confirmed. */
+export function hasCandidate(db: Db, sourceId: string): boolean {
+  return installsForSource(db, sourceId).some((r) => r.missing_state === "candidate");
+}
+
+const norm = (p: string): string => resolve(p).replaceAll("\\", "/").toLowerCase();
+
+/**
+ * The other sources with an install whose real file lies under `root` (a link into this folder):
+ * a change here changes them too, and the file watcher can't see it from their side.
+ */
+export function sourcesLinkedInto(db: Db, root: string, exceptId: string): string[] {
+  const prefix = `${norm(root).replace(/\/+$/, "")}/`;
+  const rows = db
+    .prepare("select distinct source, real_path from skill_install where source != ?")
+    .all(exceptId) as { source: string; real_path: string }[];
+  return [
+    ...new Set(rows.filter((r) => norm(r.real_path).startsWith(prefix)).map((r) => r.source)),
+  ].sort();
+}
+
 // One scan in flight per source. A trigger during a scan sets `again`, and the scan runs once more
 // when it ends (so a watch event and the timer never race, and a burst costs at most one extra scan).
 interface Running {
@@ -176,8 +199,17 @@ async function scanAndApply(
   options: SkillSyncOptions,
 ): Promise<SourceSyncReport> {
   const rows = installsForSource(store.db, source.id);
+  // A mirrored skill recorded under another namespace than the mirror rule gives now (the manifest
+  // appeared or changed) is read again, so it moves to the right skill.
+  const mirrorMoved = (r: SkillInstallRow): boolean => {
+    if (!source.mirror || !r.path.startsWith(join(source.root, "synced") + sep)) return false;
+    const want = installNamespace(source, { synced: true, folder: basename(dirname(r.path)) });
+    return getSkill(store.db, r.skill_id)?.namespace !== want;
+  };
   const cache = new Map<string, CachedInstall>(
-    rows.map((r) => [r.path, { size: r.size, mtime: r.mtime, realPath: r.real_path }]),
+    rows
+      .filter((r) => !mirrorMoved(r))
+      .map((r) => [r.path, { size: r.size, mtime: r.mtime, realPath: r.real_path }]),
   );
   const scan = await scanSource(source, {
     cache,
@@ -280,7 +312,11 @@ function applySource(
       continue;
     }
     const skill = getSkill(db, row.skill_id);
-    if (skill && skill.namespace === source.namespace && skill.name === found.read.name) {
+    if (
+      skill &&
+      skill.namespace === installNamespace(source, f) &&
+      skill.name === found.read.name
+    ) {
       ctx.refresh(row, found);
     } else {
       // The file now names another skill: the old one lost this install, a new one may be a rename.
@@ -382,14 +418,15 @@ class Applier {
   rename(source: SkillSource, old: SkillInstallRow, f: Found): boolean {
     const skill = getSkill(this.db, old.skill_id);
     if (!skill) return false;
-    if (skill.namespace === source.namespace && skill.name === f.read.name) {
+    const namespace = installNamespace(source, f);
+    if (skill.namespace === namespace && skill.name === f.read.name) {
       updateInstall(this.db, old.id, this.fields(skill.id, f), this.at);
       addVersionIfNew(this.db, skill.id, this.version(skill.name, f), this.at);
       this.touched.add(skill.id);
       return true;
     }
-    if (skill.namespace !== source.namespace) return false;
-    if (getSkillByIdentity(this.db, source.namespace, f.read.name)) return false;
+    if (skill.namespace !== namespace) return false;
+    if (getSkillByIdentity(this.db, namespace, f.read.name)) return false;
     const elsewhere = installsForSkill(this.db, skill.id).some(
       (i) => i.id !== old.id && i.missing_state !== "missing",
     );
@@ -405,12 +442,13 @@ class Applier {
 
   /** A new install (or a file at a known path that now names another skill). */
   attach(source: SkillSource, f: Found, existing: SkillInstallRow | undefined): void {
-    let skill = getSkillByIdentity(this.db, source.namespace, f.read.name);
+    const namespace = installNamespace(source, f);
+    let skill = getSkillByIdentity(this.db, namespace, f.read.name);
     if (!skill) {
       const id = insertSkill(
         this.db,
         {
-          namespace: source.namespace,
+          namespace,
           name: f.read.name,
           description: f.read.description,
           body: f.read.text,

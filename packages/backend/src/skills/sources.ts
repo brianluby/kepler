@@ -39,6 +39,22 @@ export interface SkillSource {
   pluginId?: string;
   /** Only these skill folders count (a plugin source whose manifest enables some skills). */
   include?: readonly string[];
+  /**
+   * `<root>/synced/<bucket>/<name>` is a mirror of the desktop's skills-plugin: a skill there whose
+   * folder is listed in that plugin's manifest has the plugin's namespace, so it merges with the
+   * plugin's own install. Absent when no manifest was found: the mirrored skills stay bare.
+   */
+  mirror?: { namespace: string; names: ReadonlySet<string> };
+}
+
+/** The namespace of one install: the source's, or the mirror's for a synced skill the plugin lists. */
+export function installNamespace(
+  source: Pick<SkillSource, "namespace" | "mirror">,
+  found: { synced?: boolean; folder: string },
+): string {
+  return found.synced && source.mirror?.names.has(found.folder)
+    ? source.mirror.namespace
+    : source.namespace;
 }
 
 /**
@@ -56,31 +72,17 @@ export function sourceRank(agent: string, scope: string): number {
 }
 
 export function userSkillSources(env: Env = process.env): SkillSource[] {
+  const mirror = skillsPluginMirror(env);
+  const base = {
+    scope: "user",
+    layout: "plain",
+    namespace: "",
+    ...(mirror ? { mirror } : {}),
+  } as const;
   return [
-    {
-      id: "claude-code",
-      agent: "claude-code",
-      scope: "user",
-      root: join(claudeHome(env), "skills"),
-      layout: "plain",
-      namespace: "",
-    },
-    {
-      id: "shared",
-      agent: "shared",
-      scope: "user",
-      root: join(agentsHome(env), ".agents", "skills"),
-      layout: "plain",
-      namespace: "",
-    },
-    {
-      id: "codex",
-      agent: "codex",
-      scope: "user",
-      root: join(codexHome(env), "skills"),
-      layout: "plain",
-      namespace: "",
-    },
+    { ...base, id: "claude-code", agent: "claude-code", root: join(claudeHome(env), "skills") },
+    { ...base, id: "shared", agent: "shared", root: join(agentsHome(env), ".agents", "skills") },
+    { ...base, id: "codex", agent: "codex", root: join(codexHome(env), "skills") },
   ];
 }
 
@@ -280,6 +282,25 @@ function skillsPluginSources(env: Env, out: PluginDiscovery): void {
       });
     }
   }
+}
+
+/**
+ * The skills the desktop's skills-plugin manifest lists (enabled or not), with its namespace; what
+ * `synced/` mirrors. Undefined when no manifest can be read.
+ */
+function skillsPluginMirror(env: Env): SkillSource["mirror"] {
+  const names = new Set<string>();
+  let namespace: string | undefined;
+  for (const data of claudeDataDirs(env)) {
+    for (const pair of pairs(join(data, "local-agent-mode-sessions", "skills-plugin"))) {
+      const json = readJson(join(pair, "manifest.json"));
+      if (!isRecord(json) || !Array.isArray(json.skills)) continue;
+      namespace ??= pluginJsonName(pair) ?? ANTHROPIC_SKILLS;
+      for (const s of json.skills)
+        if (isRecord(s) && typeof s.skillId === "string" && s.skillId) names.add(s.skillId);
+    }
+  }
+  return namespace && names.size > 0 ? { namespace, names } : undefined;
 }
 
 function cliPlugins(env: Env, out: PluginDiscovery): void {

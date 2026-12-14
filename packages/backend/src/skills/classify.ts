@@ -7,7 +7,7 @@ import { readConfig } from "../config.js";
 import type { Db } from "../db/connection.js";
 import { getMeta, setMeta } from "../db/meta.js";
 import { type Store, writeTx } from "../db/open.js";
-import type { SkillRow } from "../db/skill-rows.js";
+import { getSkill, type SkillRow } from "../db/skill-rows.js";
 import { embed, MODEL_ID } from "../embed/model.js";
 import { enqueue } from "../jobs/queue.js";
 import { isSkillCategory, OTHER_CATEGORY, SKILL_CATEGORIES } from "./categories.js";
@@ -18,7 +18,7 @@ export const EMBED_BODY_CHARS = 1_000;
 /** Below this best similarity nothing matches: the skill is Other. Tune on the real set. */
 export const SIMILARITY_FLOOR = 0.2;
 /** A best match ahead of the runner-up by less than this is uncertain: Haiku is asked. Tune on the real set. */
-export const REVIEW_MARGIN = 0.05;
+export const REVIEW_MARGIN = 0.03;
 
 /** The text the model embeds for a skill. */
 export function skillEmbedText(skill: Pick<SkillRow, "name" | "description" | "body">): string {
@@ -29,7 +29,7 @@ export function skillEmbedText(skill: Pick<SkillRow, "name" | "description" | "b
 export type AnchorVectors = Map<string, Float32Array[]>;
 
 const ANCHORS_HASH = createHash("sha256")
-  .update(JSON.stringify(SKILL_CATEGORIES.map((c) => [c.id, c.anchors])))
+  .update(JSON.stringify(SKILL_CATEGORIES.map((c) => [c.id, c.anchors, c.keywords])))
   .digest("hex")
   .slice(0, 16);
 const anchorsKey = (): string => `skill_anchors:${MODEL_ID}`;
@@ -42,6 +42,8 @@ const fromB64 = (s: string): Float32Array => {
 };
 
 const memo = new Map<string, AnchorVectors>();
+/** Tests only: forget the in-process anchors, so the stored ones are read again. */
+export const forgetAnchorsForTests = (): void => memo.clear();
 
 /**
  * The anchor sentences' vectors, embedded once per model and anchor text and kept in `meta`
@@ -74,9 +76,36 @@ export async function anchorVectors(store: Store): Promise<AnchorVectors> {
     hash: ANCHORS_HASH,
     vectors: Object.fromEntries([...out].map(([id, vs]) => [id, vs.map(toB64)])),
   });
-  writeTx(store, () => setMeta(store.db, anchorsKey(), json));
+  writeTx(store, () => {
+    setMeta(store.db, anchorsKey(), json);
+    // New or changed anchors: the model's earlier guesses were made against the old ones.
+    reclassifyModelSkills(store.db, store.dataDir, out);
+  });
   memo.set(memoKey, out);
   return out;
+}
+
+/**
+ * Sorts again, from the stored vectors (no re-embedding), every skill the model sorted. Haiku's and
+ * the user's categories are never touched (applyModelCategory checks). Call inside a writeTx.
+ */
+export function reclassifyModelSkills(db: Db, dataDir: string, anchors: AnchorVectors): number {
+  const rows = db
+    .prepare(
+      `select s.id, v.embedding from skill s join skill_vec v on v.rowid = s.rowid
+       where s.category_source = 'model'`,
+    )
+    .all() as { id: string; embedding: Buffer }[];
+  let n = 0;
+  for (const row of rows) {
+    const skill = getSkill(db, row.id);
+    if (!skill) continue;
+    const b = row.embedding;
+    const v = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    applyModelCategory(db, dataDir, skill, classifyVector(v, anchors, skillKeywordText(skill)));
+    n++;
+  }
+  return n;
 }
 
 function readStoredAnchors(raw: string | undefined): AnchorVectors | null {
@@ -124,16 +153,44 @@ export interface Classification {
   top: number;
 }
 
-/** The closest category (best anchor per category); Other below the similarity floor. */
-export function classifyVector(v: Float32Array, anchors: AnchorVectors): Classification {
+/** What each keyword hit adds to a category's score, and how many hits count. */
+export const KEYWORD_BONUS = 0.05;
+export const KEYWORD_MAX_HITS = 2;
+
+const escapeRe = (w: string): string => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const keywordRes = new Map(
+  SKILL_CATEGORIES.map((c) => [
+    c.id,
+    c.keywords.map((w) => new RegExp(`(^|[^a-z0-9])${escapeRe(w.toLowerCase())}`)),
+  ]),
+);
+
+/** The text keywords are looked for in: a skill's name (its separators as spaces) and description. */
+export const skillKeywordText = (skill: Pick<SkillRow, "name" | "description">): string =>
+  `${skill.name.replace(/[-_:]/g, " ")} ${skill.description}`.toLowerCase();
+
+function keywordBonus(categoryId: string, text: string): number {
+  let hits = 0;
+  for (const re of keywordRes.get(categoryId) ?? []) if (re.test(text)) hits++;
+  return Math.min(hits, KEYWORD_MAX_HITS) * KEYWORD_BONUS;
+}
+
+/**
+ * The closest category (best anchor per category, plus the keyword bonus); Other when the winner's
+ * similarity to its best anchor is below the floor. `text` is skillKeywordText of the skill.
+ */
+export function classifyVector(v: Float32Array, anchors: AnchorVectors, text = ""): Classification {
   const scores = [...anchors]
-    .map(([id, vs]) => ({ id, score: Math.max(...vs.map((a) => cosine(v, a))) }))
+    .map(([id, vs]) => {
+      const similarity = Math.max(...vs.map((a) => cosine(v, a)));
+      return { id, similarity, score: similarity + keywordBonus(id, text) };
+    })
     .sort((a, b) => b.score - a.score);
   const first = scores[0];
   if (!first) return { category: OTHER_CATEGORY, confidence: 0, top: 0 };
   const second = scores[1]?.score ?? 0;
   const confidence = first.score - second;
-  const category = first.score < SIMILARITY_FLOOR ? OTHER_CATEGORY : first.id;
+  const category = first.similarity < SIMILARITY_FLOOR ? OTHER_CATEGORY : first.id;
   return { category, confidence, top: first.score };
 }
 

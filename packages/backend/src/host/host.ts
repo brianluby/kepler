@@ -120,7 +120,13 @@ import { memoryNeighbours, spaceScene } from "../ops-app-only/space.js";
 import { setSummaryModel, summaryModel } from "../ops-app-only/summarizer.js";
 import { plainError } from "../plain-errors.js";
 import { listSkillSources, pluginWatchTargets, type SkillSource } from "../skills/sources.js";
-import { type SourceSyncReport, syncSkillSource, syncSkills } from "../skills/sync.js";
+import {
+  hasCandidate,
+  type SourceSyncReport,
+  sourcesLinkedInto,
+  syncSkillSource,
+  syncSkills,
+} from "../skills/sync.js";
 import { SKILL_WATCH_DEBOUNCE_MS, watchSkills } from "../skills/watch.js";
 import type { Change, HostApi, HostMethod, HostRequest, HostResponse } from "./protocol.js";
 
@@ -187,6 +193,10 @@ export interface HostOptions {
     everyMs?: number;
     /** The environment the sources are listed from. Default: the process environment. */
     env?: Record<string, string | undefined>;
+    /** After a watched scan leaves a not-seen install, one more scan of that source this much later (default 12 s). */
+    followUpMs?: number;
+    /** The clock the sync uses (tests move it past the 10 s the removal rule waits). */
+    now?: () => Date;
   };
   /**
    * Finds, ends and starts Claude Desktop's processes, for Restart Claude Desktop. No default: only
@@ -243,6 +253,11 @@ export const DOC_SCAN_DELAY_MS = 3_000;
 export const SKILL_SCAN_DELAY_MS = 10_000;
 /** The stat-only rescan of every skill source, whatever the watchers saw. */
 export const SKILL_SCAN_EVERY_MS = 5 * 60 * 1000;
+/**
+ * A watched scan that leaves an install not seen is followed by one more scan of that source this
+ * much later, just past the 10 s the removal rule waits, so a removal is confirmed within seconds.
+ */
+export const SKILL_FOLLOW_UP_MS = 12_000;
 
 /** The automatic backup is checked this long after the host starts, then every hour. */
 export const BACKUP_DELAY_MS = 20_000;
@@ -664,13 +679,14 @@ export function createHost(
         onError(error instanceof Error ? error : new Error(String(error))),
       );
     };
+    const clock = skills.now ? { now: skills.now } : {};
     let fullRunning = false;
     const syncAll = (startup: boolean) =>
       guarded(async () => {
         if (fullRunning) return;
         fullRunning = true;
         try {
-          const report = await syncSkills(store, { env, startup, sources: list() });
+          const report = await syncSkills(store, { env, startup, sources: list(), ...clock });
           if (closed) return;
           watcher.refresh(); // plugins installed or projects linked since the last look
           queued(report);
@@ -678,18 +694,44 @@ export function createHost(
           fullRunning = false;
         }
       });
+    // One pending timer per key, never stacked: a scan that is already waiting will see the latest state.
+    const pending = new Map<string, ReturnType<typeof setTimeout>>();
+    const later = (key: string, ms: number, run: () => void) => {
+      if (closed || pending.has(key)) return;
+      const timer = setTimeout(() => {
+        pending.delete(key);
+        run();
+      }, ms);
+      timer.unref();
+      pending.set(key, timer);
+    };
+    /** Scans one source; `chase`: also follow up what it left behind (a watch event's scans, not the follow-up itself). */
+    const scanSource = (id: string, fallback: SkillSource | undefined, chase: boolean) =>
+      guarded(async () => {
+        // The latest listing's version of it (a plugin's skill list may have changed since).
+        const current = sources.find((s) => s.id === id) ?? fallback;
+        if (!current) return;
+        const report: SourceSyncReport = await syncSkillSource(store, current, { env, ...clock });
+        if (closed) return;
+        queued(report);
+        if (chase && hasCandidate(store.db, id))
+          later(`follow\0${id}`, skills.followUpMs ?? SKILL_FOLLOW_UP_MS, () =>
+            scanSource(id, current, false),
+          );
+      });
     const watcher = watchSkills({
       sources: () => (sources.length > 0 ? sources : list()),
       discovery: () => pluginWatchTargets(env),
       debounceMs: skills.debounceMs ?? SKILL_WATCH_DEBOUNCE_MS,
       onError,
-      onSource: (source) =>
-        guarded(async () => {
-          // The latest listing's version of it (a plugin's skill list may have changed since).
-          const current = sources.find((s) => s.id === source.id) ?? source;
-          const report: SourceSyncReport = await syncSkillSource(store, current, { env });
-          if (!closed) queued(report);
-        }),
+      onSource: (source) => {
+        scanSource(source.id, source, true);
+        // fs.watch gets nothing for a change inside a linked sub-folder, so the sources whose
+        // installs live under this root are scanned too.
+        const delay = Math.min(skills.debounceMs ?? SKILL_WATCH_DEBOUNCE_MS, 500);
+        for (const other of sourcesLinkedInto(store.db, source.root, source.id))
+          later(`link\0${other}`, delay, () => scanSource(other, undefined, true));
+      },
       onDiscover: () => syncAll(false),
     });
     const first = setTimeout(() => syncAll(true), skills.scanDelayMs);
@@ -700,6 +742,8 @@ export function createHost(
       closed = true;
       clearTimeout(first);
       clearInterval(every);
+      for (const timer of pending.values()) clearTimeout(timer);
+      pending.clear();
       watcher();
     };
   }

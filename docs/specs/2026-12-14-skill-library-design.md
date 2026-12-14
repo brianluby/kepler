@@ -14,7 +14,7 @@ Kepler keeps a library of the skills (folders with a `SKILL.md`) installed in th
 
 **Proposed 2026-12-14**
 - **Collect only.** Kepler never writes into an agent's folders. Installing a skill from Kepler into an agent is a later, separate decision.
-- **A fixed category list:** UI & design, Coding, Testing & review, Git & shipping, Writing & docs, Files & data, Agents & automation, Other. A skill with no category yet shows as Unsorted.
+- **A fixed category list:** UI & design, Coding, Testing & review, Git & shipping, Writing & docs, Files & data, Agents & automation, Planning & workflow, Media & motion, Other. A skill with no category yet shows as Unsorted.
 - **Hybrid sorting.** The local model sorts first; Claude Haiku looks only at the uncertain ones, capped per day; the user's choice always wins.
 - **Nothing is forgotten.** A skill gone from every agent is kept, marked "no longer installed", still searchable.
 
@@ -61,11 +61,13 @@ Plugins are the hard part: several folders hold the same plugin, and a plugin on
 4. **Claude Code's own plugins:** `~/.claude/plugins/installed_plugins.json` (user scope only), minus any `enabledPlugins[key] === false` in `settings.json` or `settings.local.json`.
 5. **One source per plugin**, keyed on the plugin's own id (`name@marketplace`), not its folder, so a plugin that moves to a new folder keeps its installs. A plugin no longer listed (uninstalled, disabled, folder gone) is scanned once more as an empty folder, so its installs go missing by the usual two-scan rule below. If a list itself cannot be read (Desktop not installed, a file mid-write) nothing is recorded for it.
 
+6. **Mirrors (`synced/`):** `~/.claude/skills/synced/<bucket>/<name>` and `~/.agents/skills/synced/<bucket>/<name>` are both mirrors of the desktop's skills-plugin (checked read-only: the same manifest skill list, plus the user's own uploads under other names). A synced skill whose folder name the skills-plugin manifest lists (enabled or not) gets that plugin's namespace (`anthropic-skills`), so bare `pdf` in the mirror and `anthropic-skills:pdf` from the plugin are one skill with two installs. With no manifest, or for a name it does not list, the skill stays bare. An install recorded before the manifest appeared is read again and moves to the right skill.
+
 Not known: what a disabled Desktop plugin looks like in `plugins.json` (`enabled: false`, or the entry removed; both are handled), and whether a Claude Code started outside the desktop app sees the Desktop plugins. Kepler shows each skill under the agent whose list named it. The MSIX folder layout is assumed from this machine; other installs may use `%APPDATA%\Claude`.
 
 ### When a skill is removed *(Built)*
 
-Missing installs go through two states: **candidate** (not seen once) and **missing** (still not seen in a later scan at least 10 seconds after). A watcher-triggered scan confirms within seconds, otherwise the next 5-minute scan does. The sync at host start only makes candidates.
+Missing installs go through two states: **candidate** (not seen once) and **missing** (still not seen in a later scan at least 10 seconds after). A watcher-triggered scan that leaves any install as a candidate schedules one follow-up scan of that source 12 seconds later (one timer per source, never stacked, dropped when the host closes), so a removal is confirmed within seconds; the next 5-minute scan is the backstop. The sync at host start only makes candidates.
 
 | What happens | What Kepler does |
 |---|---|
@@ -80,15 +82,15 @@ Missing installs go through two states: **candidate** (not seen once) and **miss
 
 ### Sorting *(Built)*
 
-- **Local model:** the skill's name, description and first 1,000 characters of text are embedded and compared with 2 or 3 anchor sentences per category. The best match wins; confidence is the gap to the second best. Below a similarity floor of 0.2 the skill is Other.
+- **Local model:** the skill's name, description and first 1,000 characters of text are embedded and compared with 3 to 6 anchor sentences per category (written like skill descriptions, concrete and distinct: a vague sentence becomes a hub everything lands in). Each category also has keywords (a word prefix in the skill's name or description adds 0.05 to its score, at most two hits), because the small model is weak on short abstract descriptions. The best match wins; confidence is the gap to the second best. Below a similarity floor of 0.2 (the winner's similarity to its best anchor) the skill is Other. When the anchors or keywords change (their hash in `meta` differs), the skills the model sorted are sorted again from their stored vectors; Haiku's and the user's choices are not touched.
 - **Precedence: user > Haiku > model.** A job never overwrites a higher source, and a job re-checks the skill's text before writing, so a stale job writes nothing. A model change re-embeds but keeps a Haiku category whose text still matches.
 - Before the search model is installed skills stay Unsorted and their jobs wait.
-- **Haiku review** only when the gap is under 0.05, capped at 30 reviews a day (`skills.reviewsPerDay` in `config.json`; `skills.haikuReview: false` turns it off). It runs `claude -p --model haiku` with no tools, no MCP servers and no session file, from a neutral folder. The skill text goes in as quoted data; the answer must be strict JSON `{category, summary}`, the category checked against the list and the summary cut to 200 characters. A review is tied to the text it read.
+- **Haiku review** only when the gap is under 0.03, capped at 30 reviews a day (`skills.reviewsPerDay` in `config.json`; `skills.haikuReview: false` turns it off). It runs `claude -p --model haiku` with no tools, no MCP servers and no session file, from a neutral folder. The skill text goes in as quoted data; the answer must be strict JSON `{category, summary}`, the category checked against the list and the summary cut to 200 characters. A review is tied to the text it read.
 - The user, or Claude when the user asks, can set a category and clear it again; clearing hands the skill back to the jobs.
 
 ### Compute budget: well under 1% *(Agreed; Built)*
 
-- `fs.watch` costs nothing idle. A change rescans only its own source after a 2-second debounce; events under `.in_use`, `.staging` and `.trash` are ignored, so starting a Claude session triggers nothing.
+- `fs.watch` costs nothing idle. A change rescans only its own source after a 2-second debounce; events under `.in_use`, `.staging` and `.trash` are ignored, so starting a Claude session triggers nothing. fs.watch on Windows sees nothing inside a linked sub-folder, so after a source is rescanned for a watch event, every other source with an install whose real file lies under that source's root is rescanned too (after a short debounce, one scan in flight per source): a change in `~/.agents/skills` also rescans `claude-code`.
 - The 5-minute rescan is a stat-only walk (size and modified time). No read, hash, write, job or worker start unless something changed.
 - The worker starts only when a skill job can run: `embed_skill` needs the model, `review_skill` needs reviews on, summaries not paused, Claude ready and the daily cap not reached. Held jobs do not count as waiting work in the app's status.
 - Skill jobs run at a lower process priority than captures and summaries.

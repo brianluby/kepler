@@ -14,6 +14,7 @@ import {
   classifyVector,
   markReviewed,
   skillEmbedText,
+  skillKeywordText,
 } from "./classify.js";
 import { parseReview, type RunReviewOptions, runReview } from "./review-claude.js";
 
@@ -36,7 +37,7 @@ export const embedSkill: JobHandler = async (store, payload) => {
   if (!embedderAvailable(store.dataDir)) return "wait";
   const anchors = await anchorVectors(store);
   const [v] = await embed(store.dataDir, [skillEmbedText(skill)], "passage");
-  const result = classifyVector(v as Float32Array, anchors);
+  const result = classifyVector(v as Float32Array, anchors, skillKeywordText(skill));
   const rowid = (
     store.db.prepare("select rowid from skill where id = ?").get(skillId) as
       | { rowid: number }

@@ -41,6 +41,8 @@ export interface FoundInstall {
   realPath: string;
   /** The skill folder's name. */
   folder: string;
+  /** Found under `synced/<bucket>/`: a mirror of the desktop's skills-plugin. */
+  synced?: boolean;
   size: number;
   mtime: number;
   /** Set when the file was read; absent when the stat cache matched. */
@@ -72,7 +74,7 @@ export async function scanSource(
   let reads = 0;
 
   /** Records `<dir>/SKILL.md` when it is a file. Returns whether it is one. */
-  const tryFolder = async (dir: string, folder: string): Promise<boolean> => {
+  const tryFolder = async (dir: string, folder: string, synced = false): Promise<boolean> => {
     const file = join(dir, SKILL_FILE);
     let st: Stats;
     try {
@@ -89,6 +91,7 @@ export async function scanSource(
         path: file,
         realPath: cached?.realPath ?? file,
         folder,
+        ...(synced ? { synced } : {}),
         size,
         mtime,
         skipped: "too_large",
@@ -96,7 +99,14 @@ export async function scanSource(
       return true;
     }
     if (cached && cached.size === size && cached.mtime === mtime) {
-      found.push({ path: file, realPath: cached.realPath, folder, size, mtime });
+      found.push({
+        path: file,
+        realPath: cached.realPath,
+        folder,
+        ...(synced ? { synced } : {}),
+        size,
+        mtime,
+      });
       return true;
     }
     let text: string;
@@ -110,6 +120,7 @@ export async function scanSource(
         path: file,
         realPath: cached?.realPath ?? file,
         folder,
+        ...(synced ? { synced } : {}),
         size,
         mtime,
         skipped: "unreadable",
@@ -121,6 +132,7 @@ export async function scanSource(
       path: file,
       realPath,
       folder,
+      ...(synced ? { synced } : {}),
       size,
       mtime,
       read: {
@@ -179,7 +191,7 @@ export async function scanSource(
         continue;
       }
       for (const skill of (await folders(childDir)) ?? []) {
-        await tryFolder(join(childDir, skill), skill);
+        await tryFolder(join(childDir, skill), skill, true);
       }
     }
     await nextTurn();
