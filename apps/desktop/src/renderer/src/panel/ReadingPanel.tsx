@@ -32,8 +32,8 @@ const PANEL_MIN_WIDE = 480;
 const PANEL_MARGIN = 28;
 /** A sheet or the Settings window beside the panel never gets narrower than this. */
 export const SHEET_MIN = 320;
-/** The sheet's own 16px margin from the window's left edge. */
-const SHEET_MARGIN = 16;
+/** The rail (48px, --rail-width) and the sheet's own 16px margin from it. */
+const SHEET_MARGIN = 48 + 16;
 /** The panel leaves this much of the window on its left: a whole sheet, with both margins. */
 const PANEL_LEAVES = SHEET_MIN + SHEET_MARGIN + PANEL_MARGIN;
 

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const call = vi.hoisted(() => vi.fn());
 vi.mock("../src/renderer/src/host", () => ({ rpc: { call, onChanges: () => () => {} } }));
 
+import { Rail } from "../src/renderer/src/shell/Rail";
 import { Stage } from "../src/renderer/src/shell/Stage";
 import { useShortcuts } from "../src/renderer/src/shell/useShortcuts";
 import { AppStateProvider } from "../src/renderer/src/state/AppStateProvider";
@@ -29,7 +30,8 @@ function renderStage(sheet: "projects" | null = "projects") {
     <QueryClientProvider client={client}>
       <AppStateProvider initial={{ ...initialState(true, true), sheet }}>
         <Shortcuts />
-        <Stage counts={{}} />
+        <Rail />
+        <Stage />
         <SheetState />
         <input aria-label="elsewhere" />
       </AppStateProvider>

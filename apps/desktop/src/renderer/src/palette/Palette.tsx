@@ -60,7 +60,7 @@ export function activate(item: PaletteItem, dispatch: Dispatch<Action>): void {
 
 const NO_HITS: SearchHit[] = [];
 
-/** The one glyph for each kind of result: the same as the dock, the sheets and Settings. */
+/** The one glyph for each kind of result: the same as the rail, the sheets and Settings. */
 function itemIcon(item: PaletteItem): ReactNode {
   switch (item.target.type) {
     case "memory":

@@ -79,7 +79,7 @@
   left: 0;
   translate: -50% 0;
   padding: 1px 9px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-small);
   background: var(--lifted);
   box-shadow:
     var(--rim-top),

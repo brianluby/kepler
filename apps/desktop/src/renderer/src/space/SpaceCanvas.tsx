@@ -95,10 +95,10 @@ export function SpaceCanvas({
   const moons = scene.data?.moons ?? NO_MOONS;
   const visibleLabels = useShownLabels();
   const registry = useMemo(createLabelRegistry, []);
-  // The hover card keeps clear of the top bar and of the list or panel on the right.
+  // The hover card keeps clear of the list or panel on the right.
   const sidePanel = app.focus.kind !== "system" || panelOpen(app);
   registry.cardInsets = {
-    top: TOP_BAR,
+    top: 0,
     right: sidePanel ? PANEL.width + PANEL.margin : 0,
     bottom: 0,
     left: 0,
@@ -279,8 +279,6 @@ function ContextWatch({ dispatch }: { dispatch: Dispatch<Action> }) {
 }
 
 const NO_PLANETS: [] = [];
-/** The top bar's height (TopBar.module.css). */
-const TOP_BAR = 64;
 const NO_MOONS: [] = [];
 
 /**

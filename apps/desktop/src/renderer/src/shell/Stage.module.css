@@ -1,15 +1,16 @@
-/* Where the stage may stand: under the top bar, 16px from the other edges. While a sheet is open
-   and the reading panel is too, it ends where the panel begins (--panel-room, set by the panel),
-   so nothing under the panel is lost. Closed, the rail stays centred in the window. */
+/* Where the stage may stand: the space's room, 16px in from its edges. While a sheet is open and
+   the reading panel is too, it ends where the panel begins (--panel-room, set by the panel), so
+   nothing under the panel is lost. It sits on the sheet layer, over the dim; the reading panel
+   sits over it. */
 .area {
   position: absolute;
-  z-index: var(--layer-dock);
-  top: 64px;
+  z-index: var(--layer-sheet);
+  top: 16px;
   right: 16px;
   bottom: 16px;
   left: 16px;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: center;
   min-width: 0;
   pointer-events: none;
@@ -20,71 +21,56 @@
   right: var(--panel-room, 16px);
 }
 
-/* One surface for the rail and its sheet. Closed it is as wide as the rail (auto); open, it grows
-   to the sheet's width. interpolate-size lets the width glide to and from auto. */
+/* The sheet: one surface, 10px corners and a 1px edge. Closed, it fades out and stays out of the
+   way; open, it rises a little into place. Grids open wide; the Projects index opens compact
+   and widens for a project's page. */
 .stage {
   display: flex;
   flex-direction: column;
-  width: auto;
+  width: min(720px, 100%);
+  height: min(560px, 100%);
   max-width: 100%;
-  border-radius: var(--radius-island);
-  background: transparent;
-  box-shadow: none;
-  pointer-events: auto;
+  border-radius: var(--radius-window);
+  background: var(--sheet);
+  box-shadow: var(--elevation-island);
+  opacity: 0;
+  transform: translateY(var(--rise));
   interpolate-size: allow-keywords;
   transition:
     width var(--glide) var(--ease),
-    background-color var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease);
+    height var(--glide) var(--ease),
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
 }
 
 .stage[data-open] {
-  width: min(720px, 100%);
-  background: var(--sheet);
-  box-shadow: var(--elevation-island);
-  --rail-bg: transparent;
-  --rail-shadow: none;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition:
+    width var(--glide) var(--ease),
+    height var(--glide) var(--ease),
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
 }
 
-.stage[data-open][data-wide] {
+.stage[data-wide] {
   width: min(1440px, 100%);
+  height: 100%;
 }
 
-/* The sheet's room. Its own content never widens the stage (contain), so a folding sheet shrinks
-   to the rail, not to its grid. The rail and its padding take 61px. */
+/* The sheet's room. Its own content never widens the stage (contain). */
 .body {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 0;
   min-height: 0;
   overflow: hidden;
+  border-radius: inherit;
   contain: inline-size;
-  transition: height var(--glide) var(--ease);
 }
 
-.stage[data-open] .body {
-  height: min(560px, calc(100vh - 64px - 16px - 61px));
-}
-
-.stage[data-open][data-wide] .body {
-  height: calc(100vh - 64px - 16px - 61px);
-}
-
-.rail {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  padding: 6px;
-  border-top: 1px solid transparent;
-  transition: border-color var(--dur) var(--ease);
-}
-
-.stage[data-open] .rail {
-  border-top-color: var(--divider);
-}
-
-/* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
-   are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
+/* Windows' contrast themes remove box-shadow, so the sheet's edge is drawn again as an outline. */
 @media (forced-colors: active) {
   .stage[data-open] {
     outline: 1px solid CanvasText;

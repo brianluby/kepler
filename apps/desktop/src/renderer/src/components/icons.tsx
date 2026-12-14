@@ -1,5 +1,5 @@
 // The app's one icon set: Lucide (ISC licence, credited in Settings → About), copied in so there is
-// no dependency. One glyph per idea, the same wherever that idea appears: the dock, the palette,
+// no dependency. One glyph per idea, the same wherever that idea appears: the rail, the palette,
 // the reading panel, the sheets and Settings. Stroke icons in currentColor, so they follow the
 // tokens. Lucide draws on a 24px grid; the stroke is scaled so it is 1.4px on screen at any size.
 import type { ReactNode } from "react";

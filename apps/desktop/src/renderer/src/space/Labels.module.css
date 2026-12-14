@@ -80,7 +80,7 @@
 
 .fresh {
   padding: 0 5px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-small);
   background: var(--tint-2);
   box-shadow:
     var(--rim-top),

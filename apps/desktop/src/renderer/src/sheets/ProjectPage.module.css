@@ -346,8 +346,8 @@ textarea.edit {
 .tick::after {
   width: 9px;
   height: 5px;
-  border-bottom: 2px solid var(--on-primary);
-  border-left: 2px solid var(--on-primary);
+  border-bottom: 2px solid var(--on-primary); /* check-ui-ignore: a check glyph's stroke */
+  border-left: 2px solid var(--on-primary); /* check-ui-ignore: a check glyph's stroke */
   content: "";
   opacity: 0;
   transform: translateY(-1px) rotate(-45deg) scale(calc(1 - 0.4 * var(--motion)));

@@ -1,14 +1,13 @@
 /*
  * Every color, shadow, radius, font and easing in the app. Space spec §10.
- * Contrast dark (Agreed 2026-12-05), layered (Agreed 2026-12-13, from the Sessions sheet, now
- * app-wide): a near-black void; sheets a step up; sunken wells (rails, fields, tab tracks) and
- * lifted panes and cards on them; edges 1.6px thick (--line-width); rounded-square corners
- * (16/14/12/10/6). One cool
- * accent (2026-12-07), used sparingly: links, text selection and the caret, checked controls,
- * search matches, the active search result and the undo action. Primary buttons, the active dock
- * pill and focus rings stay white. State is still never colour alone: it keeps a second cue
- * (a ring, weight, wording). The other colours are the project ramps on the planets, the sun (the
- * one warm thing), Connected's green and a failed job's red, the last two always with words. The
+ * Contrast dark (Agreed 2026-12-05), layered (Agreed 2026-12-13): a near-black void; sheets a
+ * step up; sunken wells and lifted panes on them. Edges 1px, corners 10/8/6/4 and 0 where flush
+ * (Agreed 2026-12-14). Interface colour is neutrals plus one cool accent (2026-12-07), used
+ * sparingly: links, text selection and the caret, checked controls, search matches, the active
+ * search result and the undo action. Primary buttons, the active rail item and focus rings stay
+ * white. State is never colour alone: it keeps a second cue (a ring, a fill, wording). The other
+ * colours are the project ramps on the planets, the sun (the one warm thing), the Claude logo and
+ * a failed job's red, the last always with words. The
  * scene reads these same variables at run time. Nothing outside this file may hold a color value
  * (checked by test/no-hardcoded-colors.test.ts).
  */
@@ -17,7 +16,7 @@
 
   /* Surfaces: the void, then each floating surface a small step up */
   --void: #08090a; /* the scene background; the window behind the islands */
-  --sheet: #111215; /* the dock, sheets, the palette: every floating surface */
+  --sheet: #111215; /* sheets, the palette: every floating surface */
   --panel: #0e0f11; /* the reading panel and the Settings window: a touch deeper */
   --raised: #1e1f23; /* hover rows, a chosen tab or chip, a key cap */
   --popover: #16171a; /* small menus and the Activity popover */
@@ -29,10 +28,8 @@
   --tertiary: #a4a6ac; /* counts, metadata, small mono text */
   --muted: #7d7f85; /* icons, placeholders: 4.5:1 on the wells */
 
-  /* Lines: solid, --line-width thick (2026-12-13). 1.6px is two device pixels at Windows' 125%
-     scale, so borders and rings land on whole pixels there; at 100% a border snaps to 1px. Quiet
-     dividers inside a surface stay 1px. */
-  --line-width: 1.6px;
+  /* Lines: solid and 1px (Agreed 2026-12-14, replacing the 1.6px of 2026-12-13). */
+  --line-width: 1px;
   --hairline: #2d2f35; /* borders, rings, dividers between controls */
   --divider: #1f2125; /* quieter dividers inside a surface, 1px */
   --line-strong: #45474d; /* a border under the pointer */
@@ -61,22 +58,26 @@
   /* States. Brightness, rings and tints carry state; the accent only adds to them. */
   --focus: #f4f4f2; /* the focus ring: 2px, well over 3:1 on every surface */
   --link: var(--accent); /* links: the accent, with an underline */
-  --primary: #f4f4f2; /* the one primary button per place, and the active dock pill: a white fill */
+  --primary: #f4f4f2; /* the one primary button per place, and the active rail item: a white fill */
   --primary-hover: #ffffff;
   --on-primary: #0a0a0b; /* its label */
   --selected: rgba(255, 255, 255, 0.07); /* a selected row's tint, always with --selected-ring */
   --selected-ring: rgba(255, 255, 255, 0.3);
   --mark: var(--accent-tint); /* search matches behind text */
 
-  /* Connected: a soft green, always beside the word */
-  --success: #82cb92;
+  /* Connected, done: no colour of its own (Agreed 2026-12-14, the green retired). A filled dot or
+     a check in a light grey, always beside the word. */
+  --success: #c6c7cb;
 
-  /* Agents, on the project page only (its chart, agent table and marks), never in the scene.
-     Each differs in lightness as well as hue, so a stacked bar reads without colour. */
-  --agent-claude-code: #d97757; /* Claude's orange */
-  --agent-claude-desktop: #f2c4a9; /* a light peach of the same hue */
-  --agent-codex: #6f737a; /* OpenAI's brand is black and white: a neutral grey */
-  --agent-you: #9d9fa5;
+  /* Agents' data colours, on the project page only (its chart and agent table): neutral grey
+     steps, brightest first, so the series read by lightness alone (Agreed 2026-12-14: agent
+     colours are never data colours). */
+  --agent-claude-code: #c6c7cb;
+  --agent-claude-desktop: #8e9096;
+  --agent-codex: #606166;
+  --agent-you: #42444a;
+  /* Agent logos keep their brand colour, as logos only: never a fill, tint or text colour. */
+  --brand-claude: #d97757; /* the Claude spark */
 
   /* A failed job: the one red, always beside words that say what failed */
   --failure: #f26d6d;
@@ -125,7 +126,7 @@
   --shade: rgba(0, 0, 0, 0.55); /* the dark side of a small planet, a thumb's drop */
   --no-project-dark: #2a2b2e; /* a planet swatch for no project, from dark to light */
   --no-project-light: #b0b1b5;
-  --success-tint: rgba(130, 203, 146, 0.1); /* behind a run's check mark, always with the mark */
+  --success-tint: rgba(255, 255, 255, 0.06); /* behind a run's check mark, always with the mark */
   --failure-tint: rgba(242, 109, 109, 0.12); /* behind a failed step's cross, always with words */
   --rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --recess:
@@ -166,16 +167,19 @@
   --ramp-glacier-mid: #5e9aa3;
   --ramp-glacier-light: #c3e2e6;
 
-  /* Corners: rounded squares that follow size, each step nested inside the one above it with
-     about 4px of padding (Agreed 2026-12-13, replacing 14/12/8/6/4) */
-  --radius-window: 18px; /* the Settings window */
-  --radius-island: 16px; /* the dock and what unfolds from it, the palette, the reading panel */
-  --radius-well: 14px; /* rails and reading panes inside a sheet */
-  --radius-card: 12px; /* cards, popovers, setting groups */
-  --radius-row: 10px;
-  --radius-button: 10px;
-  --radius-small: 6px; /* key caps, tooltips, small buttons */
-  --radius-pill: 999px;
+  /* Corners (Agreed 2026-12-14, replacing 18/16/14/12/10/6): a little rounded, mostly square.
+     10 for window-level surfaces, 8 for panels in or over them, 6 for controls, 4 for small parts,
+     and 0 for any edge that meets the window or another pane. Round only for dots and avatars. */
+  --radius-window: 10px; /* sheets, the Settings window */
+  --radius-island: 10px; /* the palette, the reading panel, the planet view's list */
+  --radius-well: 8px; /* panes inside a sheet */
+  --radius-card: 8px; /* popovers, menus, setting groups, dialogs */
+  --radius-row: 6px;
+  --radius-button: 6px;
+  --radius-small: 4px; /* key caps, badges, tooltips, checkboxes */
+  --radius-bar: 2px; /* chart bars, meters and progress tracks */
+  --radius-flush: 0; /* the title bar, the rail, an edge against the window or another pane */
+  --radius-pill: 999px; /* dots and avatars only */
 
   /* Motion: one curve, three lengths (space spec §9). 160 for hovers, presses, menus and exits;
      240 for things that arrive (dialogs, the toast, sheet content); 340 for big surfaces that
@@ -199,8 +203,14 @@
   --window-scale: calc(1 - 0.03 * var(--motion)); /* dialogs and windows start at 97% */
   --press-scale: calc(1 - 0.03 * var(--motion)); /* a pressed button */
 
-  /* Stacking, bottom to top: the space, a sheet (and its dim), the reading panel, the dock and
-     status chip, the Activity popover, the undo toast, first-run setup, the palette (and its
+  /* The window's chrome (Agreed 2026-12-14): a custom title bar across the top and the icon rail
+     down the left, both flush, replacing the floating top bar and dock. */
+  --titlebar-height: 40px;
+  --rail-width: 48px;
+  --chrome: #0c0d0f; /* the title bar and the rail: a step under the sheets */
+
+  /* Stacking, bottom to top: the space, a sheet (and its dim), the reading panel, the title bar,
+     rail and status chip, the Activity popover, the undo toast, first-run setup, the palette (and its
      backdrop), confirm dialogs. */
   --layer-sheet: 10;
   --layer-panel: 20;

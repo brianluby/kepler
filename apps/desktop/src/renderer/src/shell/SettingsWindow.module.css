@@ -1,10 +1,10 @@
-/* Between the top bar and the dock; with the reading panel open, it ends where the panel begins. */
+/* In the space, under the title bar; with the reading panel open, it ends where the panel begins. */
 .place {
   position: absolute;
   z-index: var(--layer-sheet);
-  top: 64px;
+  top: 16px;
   right: var(--panel-room, 16px);
-  bottom: 76px;
+  bottom: 16px;
   left: 16px;
   display: grid;
   place-items: center;

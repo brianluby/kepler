@@ -641,7 +641,7 @@ input.check[aria-disabled="true"] {
 .updateTrack {
   height: 6px;
   overflow: hidden;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-bar);
   background: var(--well);
   box-shadow: var(--recess);
 }

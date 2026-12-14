@@ -73,14 +73,15 @@ describe("stored sizes", () => {
       for (const stored of [null, 300, 1280, 4000]) {
         for (const wide of [false, true]) {
           const width = panelWidth(stored, wide, viewport);
-          // The sheet: the window less its 16px margin, the panel and the panel's 28px.
-          expect(viewport - 16 - (width + 28)).toBeGreaterThanOrEqual(SHEET_MIN);
+          // The sheet: the window less the 48px rail, the sheet's 16px margin, the panel and the
+          // panel's 28px.
+          expect(viewport - 48 - 16 - (width + 28)).toBeGreaterThanOrEqual(SHEET_MIN);
           expect(width).toBeGreaterThan(0);
         }
       }
     }
     // At the smallest window History takes the reading column's room, not its own 640.
-    expect(panelWidth(null, true, 820)).toBe(456);
+    expect(panelWidth(null, true, 820)).toBe(408);
     expect(panelWidth(null, false, 1440)).toBe(420);
     expect(panelWidth(null, true, 1440)).toBe(640);
   });

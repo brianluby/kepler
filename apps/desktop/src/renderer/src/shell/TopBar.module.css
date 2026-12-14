@@ -1,32 +1,47 @@
-/* 64px across the top. The search is centred in the window unless the name and the chip need
-   more room: then it gives up width first. */
+/* The title bar: 40px, flush across the window's top (0px corners), split from what is under it by
+   a 1px line. Its content keeps to the title bar area the system leaves free of the caption
+   buttons (env(titlebar-area-*), falling back to the whole width). The search is centred in that
+   area unless the name and the chip need more room: then it gives up width first. */
 .bar {
-  position: absolute;
+  position: relative;
   z-index: var(--layer-dock);
-  top: 0;
-  right: 0;
-  left: 0;
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  height: 64px;
-  padding: 0 24px;
-  pointer-events: none;
+  gap: 12px;
+  height: var(--titlebar-height);
+  padding: 0 12px;
+  padding-left: calc(env(titlebar-area-x, 0px) + 12px);
+  padding-right: calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%) + 12px);
+  border-bottom: 1px solid var(--hairline);
+  border-radius: var(--radius-flush);
+  background: var(--chrome);
+  user-select: none;
 }
 
-.bar > * {
-  pointer-events: auto;
+/* Its empty parts move the window; every control in it stays a control. */
+.bar[data-drag] {
+  -webkit-app-region: drag;
 }
 
-.bar > :last-child {
-  pointer-events: none;
+.bar[data-drag] button {
+  -webkit-app-region: no-drag;
+}
+
+/* A modal dialog over the window (a confirm, Delete forever) takes clicks the bar would swallow. */
+:root:has([aria-modal="true"]) .bar {
+  -webkit-app-region: no-drag;
+}
+
+/* While the window is in the background its bar's content steps back, as Windows' does. */
+.bar[data-inactive] > * {
+  opacity: 0.55;
 }
 
 .start {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -34,71 +49,70 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .name {
   flex: none;
   color: var(--text);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
 .search {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: min(440px, 42vw);
+  width: min(400px, 40vw);
   max-width: 100%;
-  height: 40px;
-  padding: 0 8px 0 14px;
-  border: 0;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-button);
-  background: var(--tint-1);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2);
+  background: var(--sheet);
   color: var(--tertiary);
+  cursor: default;
   font-size: 13px;
   transition:
     background-color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
     color var(--dur-fast) var(--ease);
 }
 
 .search:hover {
+  border-color: var(--line-strong);
   background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-3);
   color: var(--text-secondary);
+}
+
+.search:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .prompt {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: inherit;
 }
 
 .prompt > svg {
-  color: var(--text-secondary);
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
 }
 
-/* A key cap: raised, mono, an edge all round and a heavier one underneath. */
+/* A key cap: mono, a 1px edge. */
 .key {
-  padding: 4px 6px;
+  padding: 2px 5px;
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-small);
   background: var(--raised);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    inset 0 -1px 0 var(--edge-3);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 @media (max-width: 720px) {
@@ -107,8 +121,7 @@
   }
 }
 
-/* Windows' contrast themes remove box-shadow: the search field's edge and the key cap are drawn
-   again as outlines. Focus keeps the app's own ring. */
+/* Windows' contrast themes: the search field's edge and the key cap keep their outlines. */
 @media (forced-colors: active) {
   .search:not(:focus-visible) {
     outline: 1px solid ButtonText;

@@ -1,8 +1,8 @@
-/* One quiet line on the void, just above the dock: no box, so the scene stays the picture. Anchored
+/* One quiet line on the void, near the foot of the space: no box, so the scene stays the picture. Anchored
    to the bottom, not the middle, so it never crosses the sun (its size follows the window). */
 .line {
   position: absolute;
-  bottom: 104px;
+  bottom: 32px;
   left: 50%;
   display: flex;
   align-items: center;

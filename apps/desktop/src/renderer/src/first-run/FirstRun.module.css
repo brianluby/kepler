@@ -1,5 +1,5 @@
 /* First-run setup: the welcome over the live space, then one centred card over the dimmed window,
-   the app talking, so all sans. It sits above the dock and the toast and below the tour, the
+   the app talking, so all sans. It sits above the rail and the toast and below the tour, the
    palette and dialogs (--layer-setup). */
 .backdrop {
   position: absolute;
@@ -266,7 +266,7 @@
   width: 8px;
   height: 8px;
   margin-top: 6px;
-  border: 1.5px solid currentColor;
+  border: 1px solid currentColor;
   border-radius: 50%;
 }
 
@@ -403,7 +403,7 @@
   margin-top: 1px;
   padding: 0;
   border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-pill); /* check-ui-ignore: a toggle switch */
   background: var(--raised);
   cursor: pointer;
   transition:
@@ -470,7 +470,7 @@
 .bar {
   height: 4px;
   overflow: hidden;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-bar);
   background: var(--well);
   box-shadow: var(--recess);
 }
@@ -499,7 +499,7 @@
   box-sizing: border-box;
   width: 11px;
   height: 11px;
-  border: 1.5px solid var(--hairline);
+  border: 1.5px solid var(--hairline); /* check-ui-ignore: a spinner's stroke */
   border-top-color: var(--text);
   border-right-color: var(--text);
   border-radius: 50%;
@@ -584,7 +584,7 @@
   box-sizing: border-box;
   width: 18px;
   height: 18px;
-  border: 1.5px solid var(--line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
 }
 

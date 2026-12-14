@@ -1,13 +1,13 @@
-/* The reading panel: one island on the right, under the top bar, the island elevation. It slides
+/* The reading panel: one island on the right of the space, the island elevation. It slides
    in from the right (--dur-slow), slides back out (--dur) and widens for History; with reduced
    motion it fades instead.
    The memory type for the memory, the app's smaller, dimmer type for everything around it. */
 .panel {
   position: absolute;
   z-index: var(--layer-panel);
-  top: 64px;
+  top: 16px;
   right: 16px;
-  bottom: 76px;
+  bottom: 16px;
   display: flex;
   flex-direction: column;
   /* The width is set inline: 420px (640px for History) until the person drags the left edge. */

@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 /**
- * Sizes the person set by dragging an edge: the reading panel, the dock's sheet, the Settings
+ * Sizes the person set by dragging an edge: the reading panel, the stage's sheet, the Settings
  * window and the split panes inside them. Each is kept per key in localStorage, so it comes back
  * after a restart. `null` means "the default size", which the surface's own CSS gives.
  *

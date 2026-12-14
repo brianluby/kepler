@@ -1,0 +1,136 @@
+/* The rail: a column flush to the window's left edge, under the title bar, split from the space
+   by a 1px line. Square where it meets the window (0px); its items are 6px tiles. */
+.rail {
+  position: relative;
+  z-index: var(--layer-dock); /* its tooltips go over a sheet and the reading panel */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: var(--rail-width);
+  height: 100%;
+  padding: 6px 0;
+  border-right: 1px solid var(--hairline);
+  border-radius: var(--radius-flush);
+  background: var(--chrome);
+  user-select: none;
+}
+
+.button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--tertiary);
+  cursor: default;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.button > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.button:hover {
+  background: var(--tint-2);
+  color: var(--text);
+}
+
+/* The active place: a filled white tile. */
+.button[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* The name and count are in the button's text for screen readers and tests, not shown. */
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.divider {
+  flex: none;
+  width: 20px;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--hairline);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* A tooltip to the right: white, small, after a short wait (at once for the keyboard). */
+.button::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: calc(100% + 10px);
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-small);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: pre;
+  opacity: 0;
+  transform: translate(calc(-4px * var(--motion)), -50%);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.button:hover::after {
+  opacity: 1;
+  transform: translate(0, -50%);
+  transition-delay: 400ms; /* check-ui-ignore: a tooltip's wait, not motion */
+}
+
+.button:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* Once one tooltip has shown, the others show at once while the pointer stays on the rail
+   (Rail.tsx): moving along it reads each name without waiting. */
+.rail[data-warm] .button::after {
+  transition-delay: 0ms;
+  transition-duration: 0ms;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Windows' contrast themes: the active place is drawn again as an outline, in system colours.
+   Focus rings stay the app's own outline. */
+@media (forced-colors: active) {
+  .button[aria-current="page"]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .button[aria-current="page"]:focus-visible {
+    /* selected and focused: a double line, so the choice shows through the focus */
+    outline: 4px double Highlight;
+    outline-offset: -4px;
+  }
+}

@@ -71,7 +71,7 @@ export interface AppState {
   afterDiscard?: DiscardingAction;
   /** First-run setup is over everything. While it shows, nothing else opens (see `appReducer`). */
   firstRun: FirstRunState | null;
-  /** Counts each end of first-run setup: the top bar's search takes focus when it changes. */
+  /** Counts each end of first-run setup: the title bar's search takes focus when it changes. */
   focusSearch?: number;
   /** The right-click menu of a moon, at the pointer. */
   moonMenu: { id: string; x: number; y: number } | null;
@@ -106,7 +106,7 @@ export type Action =
   | { type: "closePalette" }
   | { type: "toggleActivity" }
   | { type: "closeActivity" }
-  /** Focus the top bar's search (a focused control in the top bar went away). */
+  /** Focus the title bar's search (a focused control in the title bar went away). */
   | { type: "focusSearch" }
   | { type: "selectMemory"; id: string | null; intent?: MemoryIntent }
   | { type: "openMoonMenu"; id: string; x: number; y: number }
@@ -147,7 +147,7 @@ export type Action =
   | { type: "firstRunBack" }
   /**
    * Setup is over (Done, Skip setup, or closed after a failed save): the space shows (without WebGL
-   * the List, at All memories), and the top bar's search takes focus.
+   * the List, at All memories), and the title bar's search takes focus.
    */
   | { type: "endFirstRun" }
   /**
@@ -289,7 +289,7 @@ function closeTopmost(s: AppState): AppState {
   return s;
 }
 
-/** What can't happen while setup is over the window: the dock, the palette and the shortcuts are all stopped here. */
+/** What can't happen while setup is over the window: the rail, the palette and the shortcuts are all stopped here. */
 const BLOCKED_BY_FIRST_RUN: ReadonlySet<Action["type"]> = new Set([
   "openSheet",
   "closeSheet",

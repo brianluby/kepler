@@ -37,15 +37,16 @@ describe("stacking order", () => {
     uses("shell/Shell.module.css", ".dim", "sheet");
     uses("shell/SettingsWindow.module.css", ".place", "sheet");
     uses("panel/ReadingPanel.module.css", ".panel", "panel");
-    // The dock and what unfolds from it are one surface, over the panel's layer.
-    uses("shell/Stage.module.css", ".area", "dock");
+    // The sheets sit on the sheet layer, under the reading panel; the title bar and the rail over both.
+    uses("shell/Stage.module.css", ".area", "sheet");
     uses("shell/TopBar.module.css", ".bar", "dock");
+    uses("shell/Rail.module.css", ".rail", "dock");
     uses("shell/Activity.module.css", ".popover", "popover");
     uses("shell/Shell.module.css", ".toastSlot", "toast");
     uses("first-run/FirstRun.module.css", ".backdrop", "setup");
     // The tour's spotlight and popover share one layer over the inert window.
     uses("tour/Tour.module.css", ".layer", "tour");
-    // The palette's backdrop covers the dock, so the dock can't be clicked under it.
+    // The palette's backdrop covers the rail, so the rail can't be clicked under it.
     uses("palette/Palette.module.css", ".backdrop", "palette");
     uses("components/ConfirmDialog.module.css", ".backdrop", "dialog");
   });

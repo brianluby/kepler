@@ -11,7 +11,7 @@ body,
   margin: 0;
 }
 
-/* The window itself never scrolls: the top bar, the sheets and the dock are laid out to it.
+/* The window itself never scrolls: the title bar, the rail and the sheets are laid out to it.
    `overflow: hidden` on body only hides the scrollbar; focus on anything that reaches past the
    window's edge (a long legend) would still scroll the document and carry the chrome out of reach.
    `clip` makes #root no scroll container at all, so what reaches past it adds nothing to scroll to. */

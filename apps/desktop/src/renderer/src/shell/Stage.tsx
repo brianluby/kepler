@@ -5,13 +5,12 @@ import { ProjectsSheet } from "../sheets/ProjectsSheet";
 import { SessionsSheet } from "../sheets/SessionsSheet";
 import { SheetSizeContext } from "../sheets/SheetFrame";
 import { useAppState } from "../state/app-state";
-import { Dock, type DockCounts } from "./Dock";
 import styles from "./Stage.module.css";
 import { useLinger } from "./useLinger";
 
 /**
- * The sheets that unfold from the dock. Settings opens as its own window instead. A new memory is
- * its own wide page here too (2026-12-11, out of the reading panel), over whatever sheet was open.
+ * The sheets the rail opens. Settings opens as its own window instead. A new memory is its own
+ * wide page here too (2026-12-11, out of the reading panel), over whatever sheet was open.
  */
 type DockedSheet = "list" | "sessions" | "projects" | "new-memory";
 
@@ -27,11 +26,10 @@ const OPENS_WIDE: Record<DockedSheet, boolean> = {
 };
 
 /**
- * The dock and the sheet it unfolds, one surface: closed, it is the rail alone; open, the rail
- * sits at the foot of the sheet and the surface grows up and out of it. Switching sheets reshapes
- * the same surface. The closing sheet stays (inert) while it folds away.
+ * Where the sheets stand: one surface over the space, beside the rail. Switching sheets reshapes
+ * the same surface; the closing sheet stays (inert) while it fades away.
  */
-export function Stage({ counts, newKey = 0 }: { counts: DockCounts; newKey?: number }) {
+export function Stage({ newKey = 0 }: { newKey?: number }) {
   const [state] = useAppState();
   const docked: DockedSheet | null =
     state.editing === "new"
@@ -72,9 +70,6 @@ export function Stage({ counts, newKey = 0 }: { counts: DockCounts; newKey?: num
               <DockedContent key={shown === "new-memory" ? `new-${newKey}` : shown} sheet={shown} />
             </SheetSizeContext.Provider>
           )}
-        </div>
-        <div className={styles.rail}>
-          <Dock counts={counts} />
         </div>
       </div>
     </div>

@@ -258,7 +258,7 @@
   flex: none;
   width: 8px;
   height: 8px;
-  border: 1.5px solid var(--failure);
+  border: 1px solid var(--failure);
   border-radius: 50%;
 }
 
@@ -267,7 +267,7 @@
   flex: none;
   width: 11px;
   height: 11px;
-  border: 1.5px solid var(--hairline);
+  border: 1.5px solid var(--hairline); /* check-ui-ignore: a spinner's stroke */
   border-top-color: var(--text);
   border-right-color: var(--text);
   border-radius: 50%;

@@ -1,14 +1,30 @@
-/* The window is the space's: its canvas fills it (the void shows without WebGL), and the top bar,
-   the dock's stage and the windows float over it. */
+/* The window: the title bar across the top, the rail down the left, the content area beside it.
+   The palette and the window-wide layers are placed against the whole window. */
 .window {
   position: relative;
+  display: grid;
+  grid-template-rows: var(--titlebar-height) minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
   height: 100%;
   background: var(--void);
 }
 
-/* Groups what setup makes inert without changing the layout: its children are placed against the window. */
+/* Groups what setup makes inert without changing the layout: its children are the window's grid items. */
 .base {
   display: contents;
+}
+
+.base > header {
+  grid-column: 1 / -1;
+}
+
+/* The space's own room: its canvas fills it (the void shows without WebGL), and the sheets, the
+   panel and the windows float over it. */
+.content {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* The space stays behind a sheet, dimmed and still. Fades in and out with the sheet. */
@@ -27,12 +43,12 @@
   pointer-events: auto;
 }
 
-/* The undo toast floats just above the dock, centred in the room the reading panel leaves
+/* The undo toast floats at the foot of the space, centred in the room the reading panel leaves
    (--panel-room, set while it is open), so it never covers the panel's controls (UI-23). */
 .toastSlot {
   position: absolute;
   z-index: var(--layer-toast);
-  bottom: 88px;
+  bottom: 16px;
   left: 16px;
   right: var(--panel-room, 16px);
   display: flex;
@@ -54,7 +70,7 @@
   white-space: nowrap;
 }
 
-/* The update notice: bottom left, clear of the dock in the middle and the reading panel on the right. */
+/* The update notice: bottom left, clear of the toast in the middle and the reading panel on the right. */
 .updateSlot {
   position: absolute;
   z-index: var(--layer-toast);
@@ -68,8 +84,7 @@
 }
 
 /* The Get started card: bottom right of the home view, where nothing else sits (the latest saves
-   are bottom left, the dock in the middle). Lifted over the dock's top where the window is too
-   narrow for the two to sit side by side, as the home view's left column is. */
+   are bottom left). */
 .startSlot {
   position: absolute;
   z-index: var(--layer-dock);
@@ -80,10 +95,4 @@
 
 .startSlot > * {
   pointer-events: auto;
-}
-
-@media (max-width: 1099px) {
-  .startSlot {
-    bottom: 96px;
-  }
 }

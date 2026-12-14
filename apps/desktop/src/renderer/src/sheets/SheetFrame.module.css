@@ -1,4 +1,4 @@
-/* The sheet fills the surface it sits in (the dock's stage or the Settings window). */
+/* The sheet fills the surface it sits in (the stage or the Settings window). */
 .sheet {
   display: flex;
   flex-direction: column;

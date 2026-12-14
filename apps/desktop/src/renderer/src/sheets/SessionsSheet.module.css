@@ -407,7 +407,7 @@
   justify-self: center;
   width: 14px;
   height: 14px;
-  border: 1.5px solid var(--tertiary);
+  border: 1px solid var(--tertiary);
   border-radius: 50%;
 }
 
@@ -642,7 +642,10 @@
 }
 
 .state[data-status="queued"]::before {
-  background: conic-gradient(var(--text-secondary) 0 50%, transparent 0);
+  background: conic-gradient(
+    var(--text-secondary) 0 50%,
+    transparent 0
+  ); /* check-ui-ignore: a half-filled state mark */
   box-shadow: inset 0 0 0 1.5px var(--text-secondary);
 }
 

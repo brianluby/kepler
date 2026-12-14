@@ -304,6 +304,7 @@
   border-top: 1px solid var(--divider);
   border-bottom: 1px solid var(--hairline);
   background: linear-gradient(
+    /* check-ui-ignore: the chart's midline, not decoration */
     to top,
     transparent calc(50% - 0.5px),
     var(--divider) calc(50% - 0.5px),
@@ -388,7 +389,7 @@
   display: block;
   height: 3px;
   margin: 0 18%;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-bar);
   background: var(--hairline);
 }
 
@@ -540,7 +541,7 @@
 .track {
   display: block;
   height: 6px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-bar);
   background: var(--divider);
   overflow: hidden;
 }
@@ -553,7 +554,7 @@
   display: block;
   min-width: 6px;
   height: 100%;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-bar);
   background: var(--ramp-sage-mid);
 }
 

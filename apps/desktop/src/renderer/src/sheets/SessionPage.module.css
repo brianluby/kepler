@@ -371,8 +371,8 @@
   align-self: center;
   width: 5px;
   height: 5px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor; /* check-ui-ignore: a chevron glyph's stroke */
+  border-bottom: 1.5px solid currentColor; /* check-ui-ignore: a chevron glyph's stroke */
   content: "";
   transform: rotate(-45deg);
   transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);

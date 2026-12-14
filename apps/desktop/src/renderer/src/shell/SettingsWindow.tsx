@@ -7,8 +7,8 @@ import { useLinger } from "./useLinger";
 const CLOSE_MS = 240;
 
 /**
- * Settings, as its own floating window over the dimmed space: it is too large to unfold from
- * the dock. It rises from the dock as it opens and sinks back as it closes.
+ * Settings, as its own floating window over the dimmed space. It rises a little as it opens and
+ * sinks back as it closes.
  */
 export function SettingsWindow() {
   const [state] = useAppState();

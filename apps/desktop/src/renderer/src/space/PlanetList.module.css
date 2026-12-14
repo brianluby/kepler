@@ -5,9 +5,9 @@
 .list {
   position: absolute;
   z-index: var(--layer-panel);
-  top: 64px;
+  top: 16px;
   right: 16px;
-  bottom: 76px;
+  bottom: 16px;
   display: flex;
   flex-direction: column;
   width: 400px;

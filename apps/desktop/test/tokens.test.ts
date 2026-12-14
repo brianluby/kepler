@@ -94,7 +94,7 @@ describe("tokens.css", () => {
       accent: "#99ADF7",
       "accent-strong": "#BBCBFF",
       link: "#99ADF7",
-      success: "#82CB92",
+      success: "#C6C7CB",
       primary: "#F4F4F2",
       "on-primary": "#0A0A0B",
       sun: "#FFF3D6",
@@ -164,16 +164,18 @@ describe("tokens.css", () => {
     expect(steps[2]).toBeGreaterThan(steps[1] ?? 1);
   });
 
-  it("only the ramps, the sun, the accent, Connected, a failed job and the agents have a hue (greys may lean slightly blue)", () => {
-    // agent-*: the project page's agent colours, the one exception to warmth in the sun alone (decisions, 2026-12-11).
-    const hued = /^(ramp-|sun|failure|accent|link|success|about-me|no-project|agent-)/;
+  it("only the ramps, the sun, the accent, a failed job and the Claude logo have a hue (greys may lean slightly blue)", () => {
+    // brand-*: an agent's logo keeps its brand colour, as a logo only (Agreed 2026-12-14). The
+    // agents' data colours (agent-*) are greys now, so they are checked like every other grey.
+    const hued = /^(ramp-|sun|failure|accent|link|about-me|no-project|brand-)/;
     for (const [name, value] of Object.entries(base)) {
       if (hued.test(name) || !/^#[0-9a-f]{6}$/i.test(value)) continue;
       const [r, g, b] = rgb(value);
       expect(Math.max(r, g, b) - Math.min(r, g, b), `${name} ${value}`).toBeLessThanOrEqual(8);
     }
     expect(Object.keys(base).filter((n) => /amber/.test(n))).toEqual([]);
-    // The exception stays narrow: exactly these four agents.
+    // The exception stays narrow: the Claude logo alone.
+    expect(Object.keys(base).filter((n) => n.startsWith("brand-"))).toEqual(["brand-claude"]);
     expect(Object.keys(base).filter((n) => n.startsWith("agent-"))).toEqual([
       "agent-claude-code",
       "agent-claude-desktop",

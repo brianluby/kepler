@@ -302,7 +302,7 @@
   width: 5px;
   height: 9px;
   border: solid var(--void);
-  border-width: 0 2px 2px 0;
+  border-width: 0 2px 2px 0; /* check-ui-ignore: a check glyph's stroke */
   transform: rotate(45deg);
 }
 

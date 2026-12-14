@@ -82,6 +82,13 @@ process.on("unhandledRejection", (reason) => log.write(`[main] unhandled: ${Stri
 // Matches --void in tokens.css, so the window doesn't flash before the page paints.
 const WINDOW_BACKGROUND = "#08090A";
 
+/**
+ * The window has no native title bar (Agreed 2026-12-14): the page draws its own across the top,
+ * and the system draws only the caption buttons over its right end (on a Mac, the traffic lights
+ * at its left). Colour and height match --chrome, --tertiary and --titlebar-height in tokens.css.
+ */
+const TITLE_BAR = { color: "#0C0D0F", symbolColor: "#A4A6AC", height: 40 };
+
 let host: HostSupervisor | null = null;
 
 /**
@@ -134,6 +141,10 @@ function createWindow(host: HostSupervisor): BrowserWindow {
     icon: appIcon,
     show: false,
     backgroundColor: WINDOW_BACKGROUND,
+    titleBarStyle: "hidden",
+    titleBarOverlay: process.platform === "darwin" ? { height: TITLE_BAR.height } : TITLE_BAR,
+    // A Mac's traffic lights, centred in the 40px bar.
+    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 14, y: 13 } } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,

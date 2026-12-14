@@ -109,7 +109,7 @@ export function HomeOverlay({ scene, hidden }: { scene: SpaceScene; hidden: bool
 
   return (
     <div className={styles.overlay} data-hidden={hidden ? "" : undefined} inert={hidden}>
-      {/* One column between the top bar and the dock: the legend takes what the latest saves leave. */}
+      {/* One column down the left: the legend takes what the latest saves leave. */}
       <div className={styles.side}>
         <nav className={styles.legend} aria-labelledby="home-legend">
           <h2 id="home-legend" className={styles.heading}>

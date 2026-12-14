@@ -1,4 +1,4 @@
-/* Drops from the search field in the top bar: the scene stays visible behind it while the matches
+/* Drops from the search field in the title bar: the scene stays visible behind it while the matches
    light up. */
 .backdrop {
   position: absolute;
@@ -67,7 +67,7 @@
   color: var(--tertiary);
 }
 
-/* A key cap: raised, mono, a heavier bottom edge. The same cap as the top bar's Ctrl K. */
+/* A key cap: raised, mono, a heavier bottom edge. The same cap as the title bar's Ctrl K. */
 .key {
   display: inline-flex;
   align-items: center;

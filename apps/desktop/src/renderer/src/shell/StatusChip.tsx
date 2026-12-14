@@ -137,7 +137,7 @@ export function JobStatusChip() {
     if (silent && state.activityOpen) dispatch({ type: "closeActivity" });
   }, [silent, state.activityOpen, dispatch]);
   // Esc in Activity, a run or repair that ends, Retry that clears the last failed job: the
-  // focused control goes away. Focus goes back to the chip, or to the top bar's search when the
+  // focused control goes away. Focus goes back to the chip, or to the title bar's search when the
   // chip is gone too, never <body> (B-I1). Focus the person moved elsewhere is left alone.
   const chip = useRef<HTMLButtonElement>(null);
   const inside = useRef<Element | null>(null);
