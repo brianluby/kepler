@@ -220,7 +220,16 @@ export const BACKUP_DELAY_MS = 20_000;
 export const BACKUP_CHECK_MS = 60 * 60 * 1000;
 
 /** What `changes` reports after a restore: every table, no single row. */
-const ALL_TABLES = ["memory", "project", "project_path", "session", "document", "link"];
+const ALL_TABLES = [
+  "memory",
+  "project",
+  "project_path",
+  "session",
+  "document",
+  "link",
+  "skill",
+  "skill_install",
+];
 
 interface Context {
   store: Store;
