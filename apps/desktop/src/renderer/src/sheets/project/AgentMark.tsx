@@ -3,20 +3,20 @@ import { AGENT_NAME, type Agent } from "../project-stats";
 import styles from "./tabs.module.css";
 
 /**
- * The colour token each agent is drawn in on this page (space spec §10.2, agents). The agreed
- * colours cover the Claude apps, Codex and You; the other coding agents share the chart's "Other
- * agents" band, a neutral text tone, so no new colour is added for them.
+ * The grey step each agent's data is drawn in on this page (the chart and the agents table): agent
+ * colours are never data colours (Agreed 2026-12-14). The Claude apps, Codex and You have a step
+ * each; the other coding agents share the "Other agents" band, a step of their own.
  */
 export const AGENT_COLOR: Record<Agent | "other", string> = {
   "claude-code": "var(--agent-claude-code)",
   "claude-desktop": "var(--agent-claude-desktop)",
   codex: "var(--agent-codex)",
-  ...(Object.fromEntries(CONFIG_AGENTS.map((a) => [a, "var(--text-secondary)"])) as Record<
+  ...(Object.fromEntries(CONFIG_AGENTS.map((a) => [a, "var(--tertiary)"])) as Record<
     ConfigAgent,
     string
   >),
   you: "var(--agent-you)",
-  other: "var(--text-secondary)",
+  other: "var(--tertiary)",
 };
 
 /**
@@ -34,15 +34,11 @@ export function AgentMark({
   /** In a small square tile, as in the agents table and the sessions rail. */
   tile?: boolean;
 }) {
-  // Both Claude clients draw the Claude mark in Claude's orange (Desktop's peach is for the chart
-  // only, to tell the two apart); every other mark is white, as their brands are black and white
-  // or would otherwise bring a new colour.
+  // Logos keep their brand colour (Agreed 2026-12-14): both Claude clients draw the Claude mark in
+  // Claude's orange. Every other mark is white, as their brands are black and white or would
+  // otherwise bring a new colour; You is the person glyph in the text colour.
   const color =
-    agent === "claude-code" || agent === "claude-desktop"
-      ? AGENT_COLOR["claude-code"]
-      : agent === "you"
-        ? AGENT_COLOR.you
-        : "var(--text)";
+    agent === "claude-code" || agent === "claude-desktop" ? "var(--brand-claude)" : "var(--text)";
   const path = agent === "you" ? null : AGENT_INFO[agent].mark;
   const glyph =
     agent === "you" ? (

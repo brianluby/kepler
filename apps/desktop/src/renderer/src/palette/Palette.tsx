@@ -14,6 +14,7 @@ import { useProjects, useSearch, useSessions } from "../data/queries";
 import { rpc } from "../host";
 import { docTarget } from "../sheets/docs/tree-model";
 import { PlanetSwatch } from "../sheets/PlanetSwatch";
+import { useLinger } from "../shell/useLinger";
 import { type Action, useAppState } from "../state/app-state";
 import { COMMANDS, SETTINGS } from "./commands";
 import {
@@ -60,7 +61,7 @@ export function activate(item: PaletteItem, dispatch: Dispatch<Action>): void {
 
 const NO_HITS: SearchHit[] = [];
 
-/** The one glyph for each kind of result: the same as the dock, the sheets and Settings. */
+/** The one glyph for each kind of result: the same as the rail, the sheets and Settings. */
 function itemIcon(item: PaletteItem): ReactNode {
   switch (item.target.type) {
     case "memory":
@@ -106,8 +107,66 @@ function countMessage(total: number, query: string, searching: boolean): string 
   return query ? `Nothing matches “${query}”` : "";
 }
 
-/** Ctrl+K: one box that finds memories, projects, sessions, commands and settings. */
+/** How long the palette takes to fold back into the title bar's field (--dur-fast). */
+const CLOSE_MS = 160;
+
+/**
+ * Ctrl+K: one box that finds memories, projects, sessions, commands and settings. It is always
+ * mounted by the window: it opens out of the title bar's search field and folds back into it,
+ * and while it folds it is inert. Opened from the keyboard it appears at once (motion.md).
+ */
 export function Palette() {
+  const [state] = useAppState();
+  const open = state.paletteOpen;
+  const shown = useLinger(open ? "open" : null, CLOSE_MS);
+  const lastInput = useLastInput();
+  // Fixed as the palette opens (before it draws, so the field that had focus still has it).
+  const [wasOpen, setWasOpen] = useState(false);
+  const [by, setBy] = useState<"key" | "pointer">("pointer");
+  const [returnTo, setReturnTo] = useState<Element | null>(null);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setBy(lastInput.current);
+      setReturnTo(document.activeElement);
+    }
+  }
+  if (!shown) return null;
+  return <PaletteBody open={open} by={by} returnTo={returnTo} />;
+}
+
+/** Whether the last thing the user did was Ctrl+K or something else (a click, another key). */
+function useLastInput() {
+  const last = useRef<"key" | "pointer">("pointer");
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const chord =
+        event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k";
+      if (chord) last.current = "key";
+      else if (!["Control", "Shift", "Alt", "Meta"].includes(event.key)) last.current = "pointer";
+    };
+    const onPointer = () => {
+      last.current = "pointer";
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+    };
+  }, []);
+  return last;
+}
+
+function PaletteBody({
+  open,
+  by,
+  returnTo,
+}: {
+  open: boolean;
+  by: "key" | "pointer";
+  returnTo: Element | null;
+}) {
   const [state, dispatch] = useAppState();
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<PaletteScope>("All");
@@ -147,14 +206,14 @@ export function Palette() {
   );
   const optionId = (index: number) => `${id}-option-${index}`;
 
-  // Focus the box on open; give focus back to whatever had it on close.
+  // Focus the box on open; give focus back to whatever had it as it starts to close.
   useEffect(() => {
-    const before = document.activeElement;
+    if (!open) return;
     inputRef.current?.focus();
     return () => {
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
+      if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
     };
-  }, []);
+  }, [open, returnTo]);
 
   // The space lights the memories that match while you type. Closing the palette leaves the
   // lighting on: the Esc chain clears it last. Nothing is sent while the first answer loads.
@@ -167,22 +226,22 @@ export function Palette() {
   const stale = search.stale;
   const { searchLit } = state;
   useEffect(() => {
-    if (searching || stale) return;
+    if (!open || searching || stale) return;
     const ids = litKey === "" ? [] : litKey.split("\n");
     if (ids.length === searchLit.length && ids.every((hitId, i) => hitId === searchLit[i])) return;
     dispatch({ type: "lightSearch", ids });
-  }, [searching, stale, litKey, searchLit, dispatch]);
+  }, [open, searching, stale, litKey, searchLit, dispatch]);
 
   // Enter while the answer for what is typed is still on its way waits for it, then opens the
   // top (or highlighted) result of that answer, never one left over from the last query.
   const [enterWaiting, setEnterWaiting] = useState(false);
   const settled = !stale && !(searching && !search.isError);
   useEffect(() => {
-    if (!enterWaiting || !settled) return;
+    if (!open || !enterWaiting || !settled) return;
     setEnterWaiting(false);
     const item = flat[active];
     if (item) activate(item, dispatch);
-  }, [enterWaiting, settled, flat, active, dispatch]);
+  }, [open, enterWaiting, settled, flat, active, dispatch]);
 
   // The row the arrows reach stays on screen.
   const keepInView = useCallback((row: HTMLDivElement | null) => {
@@ -246,6 +305,9 @@ export function Palette() {
     // biome-ignore lint/a11y/noStaticElementInteractions: a click outside the palette closes it; Esc does the same from the keyboard
     <div
       className={styles.backdrop}
+      data-by={by}
+      data-closing={open ? undefined : ""}
+      inert={!open}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) dispatch({ type: "closePalette" });
       }}
@@ -253,144 +315,148 @@ export function Palette() {
       <div
         className={styles.palette}
         role="dialog"
-        aria-modal="true"
+        aria-modal={open || undefined}
         aria-label="Search everything"
       >
-        <div className={styles.field}>
-          <SearchIcon />
-          <input
-            ref={inputRef}
-            className={styles.input}
-            type="text"
-            role="combobox"
-            aria-expanded={flat.length > 0}
-            aria-controls={flat.length > 0 ? `${id}-list` : undefined}
-            aria-activedescendant={current}
-            aria-autocomplete="list"
-            aria-label="Search everything"
-            placeholder={
-              scope === "All" ? "Search everything" : `Search ${SCOPE_LABEL[scope].toLowerCase()}`
-            }
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActiveKey(null); // a new search starts at its top
-              setEnterWaiting(false);
-            }}
-            onKeyDown={onKeyDown}
-          />
-          <kbd className={styles.key}>Esc</kbd>
-        </div>
-        {/* biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a form fieldset */}
-        <div className={styles.scopes} role="group" aria-label="Search in">
-          {SCOPES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              tabIndex={-1}
-              aria-pressed={s === scope}
-              className={styles.scope}
-              // Keeps focus in the box.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => narrow(s)}
-            >
-              {SCOPE_LABEL[s]}
-            </button>
-          ))}
-          <span className={styles.scopeHint} aria-hidden="true">
-            <kbd className={styles.key}>Tab</kbd>
-            to narrow
-          </span>
-        </div>
-        {flat.length > 0 && (
-          <div
-            className={styles.results}
-            id={`${id}-list`}
-            role="listbox"
-            aria-label="Results"
-            aria-busy={stale || undefined}
-            data-stale={stale ? "" : undefined}
-          >
-            {groups.map(({ group, items }) => (
-              // biome-ignore lint/a11y/useSemanticElements: a fieldset is not allowed inside a listbox; ARIA groups are
-              <div key={group} role="group" aria-labelledby={`${id}-group-${group}`}>
-                <div className={styles.heading} id={`${id}-group-${group}`}>
-                  {group}
-                </div>
-                {items.map((item) => {
-                  index += 1;
-                  const at = index;
-                  const selected = at === active;
-                  return (
-                    // biome-ignore lint/a11y/useKeyWithClickEvents: the combobox input handles the keys; options are reached with aria-activedescendant
-                    <div
-                      key={item.key}
-                      id={optionId(at)}
-                      ref={selected ? keepInView : undefined}
-                      role="option"
-                      tabIndex={-1}
-                      aria-selected={selected}
-                      className={styles.option}
-                      onMouseMove={() => setActiveKey(item.key)}
-                      // Keeps focus in the box when an option is pressed.
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => activate(item, dispatch)}
-                    >
-                      <span className={styles.icon}>{itemIcon(item)}</span>
-                      <span
-                        className={item.group === "Memories" ? styles.memoryTitle : styles.title}
-                      >
-                        <Title text={item.title} query={query} />
-                      </span>
-                      {item.detail && (
-                        <span className={styles.detail}>
-                          {swatch(item.planet)}
-                          {item.detail}
-                        </span>
-                      )}
-                      <span className={styles.enter}>
-                        <EnterIcon />
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+        <div className={styles.surface}>
+          <div className={styles.field}>
+            <SearchIcon />
+            <input
+              ref={inputRef}
+              className={styles.input}
+              type="text"
+              role="combobox"
+              aria-expanded={flat.length > 0}
+              aria-controls={flat.length > 0 ? `${id}-list` : undefined}
+              aria-activedescendant={current}
+              aria-autocomplete="list"
+              aria-label="Search everything"
+              placeholder={
+                scope === "All" ? "Search everything" : `Search ${SCOPE_LABEL[scope].toLowerCase()}`
+              }
+              autoComplete="off"
+              spellCheck={false}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActiveKey(null); // a new search starts at its top
+                setEnterWaiting(false);
+              }}
+              onKeyDown={onKeyDown}
+            />
+            <kbd className={styles.key}>Esc</kbd>
+          </div>
+          {/* biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a form fieldset */}
+          <div className={styles.scopes} role="group" aria-label="Search in">
+            {SCOPES.map((s) => (
+              <button
+                key={s}
+                type="button"
+                tabIndex={-1}
+                aria-pressed={s === scope}
+                className={styles.scope}
+                // Keeps focus in the box.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => narrow(s)}
+              >
+                {SCOPE_LABEL[s]}
+              </button>
             ))}
+            <span className={styles.scopeHint} aria-hidden="true">
+              <kbd className={styles.key}>Tab</kbd>
+              to narrow
+            </span>
           </div>
-        )}
-        {flat.length === 0 && typed && !searching && (
-          <div className={styles.empty}>
-            <p className={styles.emptyTitle}>Nothing matches “{query.trim()}”</p>
-            <p className={styles.emptyHint}>
-              {scope === "All"
-                ? "Try fewer words, or other words for the same thing."
-                : "Try fewer words, or press Tab to search everything."}
-            </p>
+          {flat.length > 0 && (
+            <div
+              className={styles.results}
+              id={`${id}-list`}
+              role="listbox"
+              aria-label="Results"
+              aria-busy={stale || undefined}
+              data-stale={stale ? "" : undefined}
+            >
+              {groups.map(({ group, items }) => (
+                // biome-ignore lint/a11y/useSemanticElements: a fieldset is not allowed inside a listbox; ARIA groups are
+                <div key={group} role="group" aria-labelledby={`${id}-group-${group}`}>
+                  <div className={styles.heading} id={`${id}-group-${group}`}>
+                    {group}
+                  </div>
+                  {items.map((item) => {
+                    index += 1;
+                    const at = index;
+                    const selected = at === active;
+                    return (
+                      // biome-ignore lint/a11y/useKeyWithClickEvents: the combobox input handles the keys; options are reached with aria-activedescendant
+                      <div
+                        key={item.key}
+                        id={optionId(at)}
+                        ref={selected ? keepInView : undefined}
+                        role="option"
+                        tabIndex={-1}
+                        aria-selected={selected}
+                        className={styles.option}
+                        onMouseMove={() => setActiveKey(item.key)}
+                        // Keeps focus in the box when an option is pressed.
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => activate(item, dispatch)}
+                      >
+                        <span className={styles.icon}>{itemIcon(item)}</span>
+                        <span
+                          className={item.group === "Memories" ? styles.memoryTitle : styles.title}
+                        >
+                          <Title text={item.title} query={query} />
+                        </span>
+                        {item.detail && (
+                          <span className={styles.detail}>
+                            {swatch(item.planet)}
+                            {item.detail}
+                          </span>
+                        )}
+                        <span className={styles.enter}>
+                          <EnterIcon />
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+          {flat.length === 0 && typed && !searching && (
+            <div className={styles.empty}>
+              <p className={styles.emptyTitle}>Nothing matches “{query.trim()}”</p>
+              <p className={styles.emptyHint}>
+                {scope === "All"
+                  ? "Try fewer words, or other words for the same thing."
+                  : "Try fewer words, or press Tab to search everything."}
+              </p>
+            </div>
+          )}
+          {flat.length === 0 && !typed && scope !== "All" && (
+            <div className={styles.empty}>
+              <p className={styles.emptyHint}>Type to search {SCOPE_LABEL[scope].toLowerCase()}.</p>
+            </div>
+          )}
+          <div className={styles.footer} aria-hidden="true">
+            <span className={styles.hint}>
+              <kbd className={styles.key}>↑</kbd>
+              <kbd className={styles.key}>↓</kbd>
+              to move
+            </span>
+            <span className={styles.hint}>
+              <kbd className={styles.key}>↵</kbd>
+              to open
+            </span>
+            <span className={styles.count}>
+              {flat.length > 0 || searching
+                ? countMessage(flat.length, query.trim(), searching)
+                : ""}
+            </span>
           </div>
-        )}
-        {flat.length === 0 && !typed && scope !== "All" && (
-          <div className={styles.empty}>
-            <p className={styles.emptyHint}>Type to search {SCOPE_LABEL[scope].toLowerCase()}.</p>
+          <div className={styles.live} role="status" aria-live="polite">
+            {countMessage(flat.length, query.trim(), searching)}
           </div>
-        )}
-        <div className={styles.footer} aria-hidden="true">
-          <span className={styles.hint}>
-            <kbd className={styles.key}>↑</kbd>
-            <kbd className={styles.key}>↓</kbd>
-            to move
-          </span>
-          <span className={styles.hint}>
-            <kbd className={styles.key}>↵</kbd>
-            to open
-          </span>
-          <span className={styles.count}>
-            {flat.length > 0 || searching ? countMessage(flat.length, query.trim(), searching) : ""}
-          </span>
-        </div>
-        <div className={styles.live} role="status" aria-live="polite">
-          {countMessage(flat.length, query.trim(), searching)}
         </div>
       </div>
     </div>

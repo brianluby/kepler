@@ -107,7 +107,7 @@ function Checklist({ since, stored }: { since: string; stored: string[] | undefi
   const section = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  /** Gone for good; focus inside it goes to the top bar's search, never to the page. */
+  /** Gone for good; focus inside it goes to the title bar's search, never to the page. */
   const finish = useCallback(() => {
     if (section.current?.contains(document.activeElement)) dispatch({ type: "focusSearch" });
     updateOnboarding({ checklistDismissed: true });

@@ -1,12 +1,12 @@
 // The tour ("Show me around"): five stops (three without the space: no sun, no planet), each a spotlight on one part of the window and a small
 // popover beside it that says what it is. The sun, a planet and its moons (the Example planet
-// when there is no project yet), search, the dock, and the status chip. It starts from the
+// when there is no project yet), search, the rail, and the status chip. It starts from the
 // palette, Settings → About, or the end of first-run setup.
 //
 // While it shows, the rest of the window is inert (Shell.tsx) and every other action waits
 // (app-state.ts). Esc ends it (useShortcuts → "escape"); ArrowLeft and ArrowRight step; Tab stays
 // in the popover. Focus goes to each stop's title, and back to what had it before the tour (or to
-// the top bar's search when that is gone) once the window is live again.
+// the title bar's search when that is gone) once the window is live again.
 import {
   type KeyboardEvent,
   useEffect,
@@ -32,8 +32,8 @@ import { TOUR, TOUR_COPY, type TourStop } from "./tour-copy";
 const COACH_WIDTH = 300;
 const GAP = 16;
 const EDGE = 12;
-/** The top bar's height plus a gap: the popover stays under it. */
-const TOP = 72;
+/** The title bar's height (--titlebar-height) plus a gap: the popover stays under it. */
+const TOP = 56;
 /** How far the target may move from where the popover was placed for it before it is placed again (px). */
 const DRIFT = 40;
 
@@ -50,16 +50,16 @@ export function stopTarget(stop: TourStop, planet: string | null): SpotTarget {
     case "planet":
       return planet ? { kind: "planet", id: planet } : { kind: "example" };
     case "search":
-      return { kind: "element", selector: '[aria-keyshortcuts="Control+K"]', radius: 10 };
-    case "dock":
-      return { kind: "element", selector: 'nav[aria-label="Main"]', radius: 14 };
+      return { kind: "element", selector: '[aria-keyshortcuts="Control+K"]', radius: 6 };
+    case "rail":
+      return { kind: "element", selector: 'nav[aria-label="Main"]', radius: 0 };
     case "status":
       // The chip shows only when it has something to say; else the corner it appears in: the
-      // top bar's name and the chip's slot.
+      // title bar's name and the chip's slot.
       return {
         kind: "element",
         selector: ["[data-activity] button", "div:has(> [data-activity])"],
-        radius: 10,
+        radius: 6,
       };
   }
 }
@@ -80,7 +80,7 @@ export interface CoachPlace {
  * Puts the popover beside its target, inside the window. A body of the space (`body`: the sun, a
  * planet, the Example) gets it on the side away from the sun's centre (`sun`), left or right, so it
  * never covers the system; for the sun itself, beside the whole system (`system`) when there is
- * room, else on the roomier side. The window's chrome (search, dock, status) gets it under a short
+ * room, else on the roomier side. The window's chrome (search, rail, status) gets it under a short
  * target with room below, over a target low in the window, else to its right or its left. Its
  * transform origin faces the target, so it grows from it. No target: centred.
  */

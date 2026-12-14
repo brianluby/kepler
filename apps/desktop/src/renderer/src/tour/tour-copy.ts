@@ -1,7 +1,7 @@
 // Every word the tour ("Show me around") says, and the Example planet's name.
 import { TOUR_STOPS } from "../state/app-state";
 
-export type TourStopId = "sun" | "planet" | "search" | "dock" | "status";
+export type TourStopId = "sun" | "planet" | "search" | "rail" | "status";
 
 export interface TourStop {
   id: TourStopId;
@@ -30,8 +30,8 @@ export const TOUR: readonly TourStop[] = [
     text: "Find any memory, project or session. Press Ctrl K from anywhere.",
   },
   {
-    id: "dock",
-    title: "The dock",
+    id: "rail",
+    title: "The rail",
     text: "Space, List, Sessions, Projects and Settings, and a button to write a memory yourself.",
   },
   {
@@ -49,7 +49,7 @@ export const TOUR_COPY = {
   commandKeywords: "tour help guide onboarding",
   /** Settings → About's row. */
   settingsTitle: "Tour",
-  settingsText: "A short tour of the space, search, the dock and the status.",
+  settingsText: "A short tour of the space, search, the rail and the status.",
   settingsButton: "Show me around",
   /** The popover's controls. */
   next: "Next",

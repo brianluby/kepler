@@ -17,9 +17,14 @@ export interface LabelRegistry {
   card: { node: HTMLElement | null; anchor: string | null };
   /**
    * What the window's chrome covers at each edge, in pixels: the hover card stays clear of it
-   * (the top bar, and the planet view's list or the reading panel on the right).
+   * (the planet view's list or the reading panel on the right).
    */
   cardInsets: CardInsets;
+  /**
+   * Boxes of DOM laid over the canvas that names must not sit under (the home screen's legend and
+   * latest saves). Measured when the labels are decided, so they follow the real layout.
+   */
+  avoid: Set<HTMLElement>;
   /** Writes every node's position now. The projector sets it; Labels calls it after it renders new nodes. */
   refresh: (() => void) | null;
 }
@@ -27,7 +32,8 @@ export interface LabelRegistry {
 export const createLabelRegistry = (): LabelRegistry => ({
   nodes: new Map(),
   card: { node: null, anchor: null },
-  cardInsets: { top: 64, right: 0, bottom: 0, left: 0 },
+  cardInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+  avoid: new Set(),
   refresh: null,
 });
 

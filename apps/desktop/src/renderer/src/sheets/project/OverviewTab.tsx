@@ -22,7 +22,7 @@ import {
   spanLabel,
   sumRange,
 } from "../project-stats";
-import { memoriesLabel, memoriesNoun, sinceLabel } from "../projects-model";
+import { memoriesLabel, sinceLabel } from "../projects-model";
 import { sessionStatus } from "../timeline";
 import { AGENT_COLOR, AgentMark } from "./AgentMark";
 import styles from "./tabs.module.css";
@@ -99,30 +99,28 @@ export function OverviewTab({
 
   return (
     <div className={styles.overview}>
-      <dl className={styles.totals}>
-        <Total
+      <dl className={styles.facts}>
+        <Fact
           label="Memories"
           value={memories.length}
-          note={`${thisWeek} this week, ${pinned} pinned`}
+          hint={`${thisWeek} this week, ${pinned} pinned`}
         />
-        <Total
+        <Fact
           label="Last active"
           value={latest?.last ? capital(sinceLabel(latest.last)) : "Not yet"}
-          note={latest ? AGENT_NAME[latest.agent] : "Nothing saved yet"}
+          hint={latest ? AGENT_NAME[latest.agent] : undefined}
         />
-        <Total
+        <Fact
           label="Sessions"
           value={sessions.length}
-          note={waiting === 0 ? "All summarized" : `${waiting} waiting for a summary`}
+          hint={waiting === 0 ? "All summarized" : `${waiting} waiting for a summary`}
         />
         {documents && (
-          <Total
+          <Fact
             label="Documents"
             value={documents.length}
-            note={
-              folders === 0
-                ? "Open documents to add one"
-                : `In ${folders} ${folders === 1 ? "folder" : "folders"}`
+            hint={
+              folders === 0 ? undefined : `In ${folders} ${folders === 1 ? "folder" : "folders"}`
             }
           />
         )}
@@ -157,7 +155,7 @@ export function OverviewTab({
                     <tr key={a.agent}>
                       <th scope="row">
                         <span className={styles.agentName}>
-                          <AgentMark agent={a.agent} tile />
+                          <AgentMark agent={a.agent} size={16} />
                           {AGENT_NAME[a.agent]}
                         </span>
                       </th>
@@ -189,7 +187,7 @@ export function OverviewTab({
               Recent activity
             </h3>
             {recent.length === 0 ? (
-              <p className={styles.help}>Nothing yet. Claude saves memories here as you work.</p>
+              <p className={styles.help}>Nothing yet.</p>
             ) : (
               <ul className={styles.recent}>
                 {recent.map((m) => (
@@ -237,10 +235,9 @@ export function OverviewTab({
                     </span>
                     <span className={styles.track} aria-hidden="true">
                       <span
-                        className={`${styles.fill} ${styles.grow}`}
+                        className={styles.fill}
                         style={{
                           width: `${(k.count / (kinds[0]?.count ?? 1)) * 100}%`,
-                          animationDelay: `${i * 45}ms`,
                         }}
                         data-top={i === 0 ? "" : undefined}
                       />
@@ -249,7 +246,6 @@ export function OverviewTab({
                 </li>
               ))}
             </ul>
-            {kinds.length > 0 && <p className={styles.help}>Pick a kind to see those memories.</p>}
           </section>
 
           {documents && (
@@ -258,10 +254,7 @@ export function OverviewTab({
                 Documents
               </h3>
               {documents.length === 0 ? (
-                <p className={styles.help}>
-                  No documents yet. Plans, specs and notes for this project are Markdown files that
-                  you and Claude both read and write.
-                </p>
+                <p className={styles.help}>No documents yet.</p>
               ) : (
                 <ul className={styles.recent}>
                   {recentDocs.map((d) => (
@@ -293,12 +286,12 @@ export function OverviewTab({
   );
 }
 
-function Total({ label, value, note }: { label: string; value: number | string; note: string }) {
+/** One label and its value, plain on the page; the detail is in a tooltip. */
+function Fact({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return (
-    <div className={styles.total}>
-      <dt className={styles.totalLabel}>{label}</dt>
-      <dd className={styles.totalValue}>{value}</dd>
-      <dd className={styles.totalNote}>{note}</dd>
+    <div className={styles.fact} title={hint}>
+      <dt className={styles.factLabel}>{label}</dt>
+      <dd className={styles.factValue}>{value}</dd>
     </div>
   );
 }
@@ -327,7 +320,6 @@ function AddedChart({
   const weekly = range === 90;
   const top = chartTop(Math.max(0, ...series.map((b) => b.total)));
   const total = sumRange(memories, range, now);
-  const before = sumRange(memories, range, now, 1);
   const average = series.length ? series.reduce((n, b) => n + b.total, 0) / series.length : 0;
   const shown = hover === null ? null : series[hover];
 
@@ -346,22 +338,16 @@ function AddedChart({
           <h3 id="added-h" className={styles.blockTitle}>
             Memories added
           </h3>
-          <p className={styles.big} aria-live="polite">
-            <span className={styles.bigNumber}>{shown ? shown.total : total}</span>
-            <span className={styles.bigLabel}>
-              {shown
-                ? `${memoriesNoun(shown.total)} ${weekly ? "in the week from" : "on"} ${dayShort.format(shown.from)}`
-                : `in the last ${range} days`}
-            </span>
-          </p>
-          <p className={styles.split}>
+          <p className={styles.readout} aria-live="polite">
             {shown
-              ? shown.total === 0
-                ? "Nothing saved."
-                : CHART_AGENTS.map((a) => `${AGENT_NAME[a]} ${shown.counts[a]}`).join(", ")
-              : weekly
-                ? "Point at a week for its count, click it for its memories."
-                : `${total >= before ? "Up from" : "Down from"} ${before} in the ${range} days before.`}
+              ? `${shown.total} ${weekly ? "in the week from" : "on"} ${dayShort.format(shown.from)}${
+                  shown.total > 0
+                    ? `: ${CHART_AGENTS.filter((a) => shown.counts[a] > 0)
+                        .map((a) => `${AGENT_NAME[a]} ${shown.counts[a]}`)
+                        .join(", ")}`
+                    : ""
+                }`
+              : `${total} in ${range} days`}
           </p>
         </div>
         <fieldset className={styles.segmented}>
@@ -448,16 +434,9 @@ function AddedChart({
         ))}
       </div>
       <div className={styles.chartFoot}>
-        <span className={styles.footNote}>
-          {weekly
-            ? "Each bar is a week"
-            : range === 7
-              ? "Each bar is a day"
-              : "Each bar is a day, labels on Mondays"}
-          <span className={styles.avgKey}>
-            <i aria-hidden="true" />
-            Average, {average.toFixed(1)} a {weekly ? "week" : "day"}
-          </span>
+        <span className={styles.avgKey}>
+          <i aria-hidden="true" />
+          Average, {average.toFixed(1)} a {weekly ? "week" : "day"}
         </span>
         <span className={styles.legend}>
           {CHART_AGENTS.map((a) => (

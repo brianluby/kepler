@@ -28,12 +28,12 @@ const PANEL_WIDTH = 420;
 const PANEL_WIDTH_WIDE = 640;
 const PANEL_MIN = 340;
 const PANEL_MIN_WIDE = 480;
-/** The panel's 16px margin from the window edge, and a 12px gap before whatever sits beside it. */
-const PANEL_MARGIN = 28;
+/** The panel is flush to the window's right edge, with nothing between it and a sheet beside it. */
+const PANEL_MARGIN = 0;
 /** A sheet or the Settings window beside the panel never gets narrower than this. */
 export const SHEET_MIN = 320;
-/** The sheet's own 16px margin from the window's left edge. */
-const SHEET_MARGIN = 16;
+/** The rail (48px, --rail-width): sheets are flush to it. */
+const SHEET_MARGIN = 48;
 /** The panel leaves this much of the window on its left: a whole sheet, with both margins. */
 const PANEL_LEAVES = SHEET_MIN + SHEET_MARGIN + PANEL_MARGIN;
 
@@ -77,14 +77,19 @@ export function ReadingPanel() {
   const shown = useLinger(id, CLOSE_MS);
   const closing = !open;
 
-  // A sheet behind the panel makes room for it: it ends where the panel begins (SheetFrame).
-  // `width` already leaves a whole sheet beside it (panelWidth).
+  // A sheet behind the panel makes room for it: it ends where the panel begins (the stage and the
+  // Settings window). `width` already leaves a whole sheet beside it (panelWidth). The sheet glides
+  // to the new room only while the panel is open (--panel-glide, the panel's own glide: arriving,
+  // widening); the panel leaving removes both, so the sheet takes its room back at once, under the
+  // panel sliding away, instead of re-laying out every frame after it is gone.
   useEffect(() => {
     if (!open) return;
-    const room = `${width + PANEL_MARGIN}px`;
-    document.documentElement.style.setProperty("--panel-room", room);
+    const root = document.documentElement.style;
+    root.setProperty("--panel-room", `${width + PANEL_MARGIN}px`);
+    root.setProperty("--panel-glide", "var(--glide)");
     return () => {
-      document.documentElement.style.removeProperty("--panel-room");
+      root.removeProperty("--panel-room");
+      root.removeProperty("--panel-glide");
     };
   }, [open, width]);
 
@@ -432,7 +437,7 @@ function Details({ detail }: { detail: MemoryDetail }) {
           disabled={pending}
           onChange={(e) => void change({ pinned: e.target.checked })}
         />
-        <span className={styles.detailHint}>Goes into every briefing</span>
+        <span className={styles.detailHint}>Always in the briefing</span>
       </label>
       {error && (
         <p className={controls.error} role="alert">

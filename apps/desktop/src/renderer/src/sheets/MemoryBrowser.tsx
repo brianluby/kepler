@@ -10,11 +10,22 @@ import {
   useState,
 } from "react";
 import controls from "../components/controls.module.css";
-import { SearchIcon } from "../components/icons";
+import {
+  ArchiveIcon,
+  DecisionIcon,
+  EventIcon,
+  FactIcon,
+  MemoryIcon,
+  NoteIcon,
+  PinIcon,
+  PreferenceIcon,
+  SearchIcon,
+  SummariesIcon,
+} from "../components/icons";
 import { PaneSplitter } from "../components/ResizeHandle";
 import { clampSize, fitSize, useElementWidth, useStoredSize } from "../components/sizes";
 import { useMemories, useMemory, useProjects, useSearch } from "../data/queries";
-import { BY, KIND, WHO } from "../panel/labels";
+import { BY, formatDay, KIND, WHO } from "../panel/labels";
 import { panelOpen, useAppState } from "../state/app-state";
 import { ABOUT_ME } from "./BulkBar";
 import { MemoryBody } from "./docs/MemoryBody";
@@ -46,6 +57,14 @@ type Place =
 type PaneName = "nav" | "list" | "read";
 
 const KINDS: Kind[] = ["preference", "decision", "fact", "event", "note", "session_summary"];
+const KIND_ICON: Record<Kind, ReactNode> = {
+  preference: <PreferenceIcon />,
+  decision: <DecisionIcon />,
+  fact: <FactIcon />,
+  event: <EventIcon />,
+  note: <NoteIcon />,
+  session_summary: <SummariesIcon />,
+};
 const SOURCES = Object.keys(WHO) as MemoryListRow["source"][];
 const SORTS: { value: SortKey; label: string }[] = [
   { value: "changed", label: "Last changed" },
@@ -103,19 +122,6 @@ const SEARCH_LIMIT = 50;
 /** Lower case without accents, so "ca phe" finds "cà phê" while the search hasn't answered. */
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d");
-
-const shortDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-function whenSaved(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days < 1) return "Today";
-  if (days < 2) return "Yesterday";
-  if (days < 7) return `${days} days ago`;
-  return shortDay.format(new Date(iso));
-}
-
-/** "Today" and "Yesterday" go mid-sentence in lower case; a date keeps its month's capital. */
-const inSentence = (when: string): string =>
-  when === "Today" || when === "Yesterday" ? when.toLowerCase() : when;
 
 function placeFromTarget(target: string | undefined): Place {
   if (target === "archived") return { type: "archived" };
@@ -190,14 +196,20 @@ export function MemoryBrowser() {
         items: [
           {
             place: { type: "briefing" },
-            label: "In every briefing",
+            label: "Always in the briefing",
             count: count((m) => m.pinned),
+            icon: <PinIcon />,
           },
-          { place: { type: "all" }, label: "All memories", count: rows.length },
+          {
+            place: { type: "all" },
+            label: "All memories",
+            count: rows.length,
+            icon: <MemoryIcon />,
+          },
         ],
       },
       {
-        heading: "Places",
+        heading: "Projects",
         items: [
           {
             place: { type: "about" },
@@ -219,12 +231,18 @@ export function MemoryBrowser() {
           place: { type: "kind", kind: k } as Place,
           label: KIND[k],
           count: count((m) => m.kind === k),
+          icon: KIND_ICON[k],
         })).filter((i) => i.count > 0),
       },
       {
         heading: null,
         items: [
-          { place: { type: "archived" }, label: "Archived", count: archived.data?.length ?? 0 },
+          {
+            place: { type: "archived" },
+            label: "Archived",
+            count: archived.data?.length ?? 0,
+            icon: <ArchiveIcon />,
+          },
         ],
       },
     ];
@@ -632,7 +650,7 @@ export function MemoryBrowser() {
             {work.note}
             {capped && (
               <p className={styles.capped}>
-                {`The best ${SEARCH_LIMIT} matches. Add a word to find the others.`}
+                {`First ${SEARCH_LIMIT} shown. Add a word to narrow.`}
               </p>
             )}
           </header>
@@ -641,9 +659,9 @@ export function MemoryBrowser() {
               {searching
                 ? "Nothing matches. Try fewer words."
                 : source !== "" || pinnedOnly
-                  ? "No memories here match these filters."
+                  ? "No match. Clear a filter."
                   : place.type === "briefing"
-                    ? "Nothing is pinned yet. Pin a memory and Claude reads it at the start of every session."
+                    ? "Nothing pinned. Pin a memory to keep it in the briefing."
                     : "No memories here yet."}
             </p>
           )}
@@ -710,7 +728,11 @@ export function MemoryBrowser() {
                         </svg>
                       </span>
                       {m.pinned && (
-                        <span className={styles.pin} role="img" aria-label="In every briefing" />
+                        <span
+                          className={styles.pin}
+                          role="img"
+                          aria-label="Always in the briefing"
+                        />
                       )}
                       <span className={styles.rowTitleText}>{m.title}</span>
                     </span>
@@ -825,27 +847,28 @@ function MemoryPane({
             <dd>{KIND[memory.kind]}</dd>
             <dt>Saved by</dt>
             <dd>
-              {BY[memory.source] ?? memory.source}, {inSentence(whenSaved(memory.createdAt))}
+              {BY[memory.source] ?? memory.source}, {formatDay(memory.createdAt)}
             </dd>
             {memory.updatedAt !== memory.createdAt && (
               <>
                 <dt>Changed</dt>
-                <dd>{whenSaved(memory.updatedAt)}</dd>
+                <dd>{formatDay(memory.updatedAt)}</dd>
               </>
             )}
             <dt>Briefing</dt>
-            <dd>{memory.pinned ? "Goes into every briefing" : "Only when it's relevant"}</dd>
+            <dd>{memory.pinned ? "Always" : "When relevant"}</dd>
+            {links > 0 && (
+              <>
+                <dt>Links</dt>
+                <dd className={styles.figure}>{links}</dd>
+              </>
+            )}
           </dl>
-          {links > 0 && (
-            <p className={styles.linksNote}>
-              {links} linked {links === 1 ? "memory" : "memories"}
-            </p>
-          )}
         </>
       ) : (
         <p className={styles.empty}>
           {!id
-            ? "Choose a memory to read it here."
+            ? "Choose a memory."
             : detail.isError
               ? "Couldn't open this memory. Choose it again to retry."
               : "Opening…"}

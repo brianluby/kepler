@@ -169,9 +169,9 @@ describe("the view's drag (SP-21, SP-22)", () => {
 });
 
 describe("what a click on the space does", () => {
-  it("a left click on a moon selects it; on empty space it clears the selection", () => {
+  it("a left click on a moon selects it; on empty space it only closes a menu", () => {
     expect(moonGesture("m1", 0)).toEqual({ type: "select", id: "m1" });
-    expect(moonGesture(null, 0)).toEqual({ type: "clear" });
+    expect(moonGesture(null, 0)).toEqual({ type: "closeMenu" });
   });
 
   it("a right click on a moon opens its menu; on empty space it only closes one", () => {

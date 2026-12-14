@@ -10,7 +10,6 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
-import { BackupIcon, ClockIcon, CopiesIcon, ExportIcon } from "../../components/icons";
 import { useHostMutation, useLongCall } from "../../data/mutations";
 import { keys, useBackupSettings, useBackups, useRefreshSettings } from "../../data/queries";
 import { rpc } from "../../host";
@@ -65,12 +64,7 @@ function KeepField({
     }
   };
   return (
-    <SettingRow
-      icon={<CopiesIcon />}
-      title="Backups to keep"
-      titleFor={id}
-      help={BACKUP_COPY.keepHelp}
-    >
+    <SettingRow title="Backups to keep" titleFor={id} hint={BACKUP_COPY.keepHint}>
       <input
         id={id}
         type="number"
@@ -173,18 +167,13 @@ export function BackupSection() {
 
   return (
     <Section id="backup">
-      <p className={styles.lead}>{BACKUP_COPY.lead}</p>
+      <p className={styles.hint}>{BACKUP_COPY.excludes}</p>
 
       <ReadError what="the backup settings" queries={[settings, backups]} />
       <Rows>
         {settings.data && (
           <>
-            <SettingRow
-              icon={<BackupIcon />}
-              title="Back up every day"
-              titleFor={dailyId}
-              help={BACKUP_COPY.dailyHelp}
-            >
+            <SettingRow title="Back up every day" titleFor={dailyId} hint={BACKUP_COPY.dailyHint}>
               <input
                 id={dailyId}
                 type="checkbox"
@@ -204,7 +193,6 @@ export function BackupSection() {
           </>
         )}
         <SettingRow
-          icon={<ClockIcon />}
           title="Latest backup"
           help={
             list[0]
@@ -238,9 +226,6 @@ export function BackupSection() {
         <ul className={styles.list}>
           {list.map((b) => (
             <li key={b.path}>
-              <span className={styles.tile} aria-hidden="true">
-                <BackupIcon />
-              </span>
               <span className={styles.what}>
                 {formatWhen(b.time)} <span className={styles.size}>{megabytes(b.size)}</span>
               </span>
@@ -291,11 +276,7 @@ export function BackupSection() {
 
       <h3 className={styles.subheading}>Export</h3>
       <Rows>
-        <SettingRow
-          icon={<ExportIcon />}
-          title={BACKUP_COPY.exportTitle}
-          help={BACKUP_COPY.exportHelp}
-        >
+        <SettingRow title={BACKUP_COPY.exportTitle} hint={BACKUP_COPY.exportHint}>
           <button
             type="button"
             className={controls.secondary}

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import controls from "../../components/controls.module.css";
-import { SearchIcon } from "../../components/icons";
 import { useKeepFocus } from "../../components/keep-focus";
 import { useHostMutation } from "../../data/mutations";
 import { useModelDownloadProgress, useModelStatus, useRefreshSettings } from "../../data/queries";
@@ -60,10 +59,8 @@ export function SearchModelSection({ bare = false }: { bare?: boolean }) {
 
   return (
     <Section id="search-model" bare={bare} onFocus={keep.onFocus}>
-      <p className={styles.lead}>{SEARCH_MODEL_COPY.lead}</p>
       <Rows>
         <SettingRow
-          icon={<SearchIcon />}
           title={SEARCH_MODEL_COPY.title}
           help={line ?? ""}
           helpProps={{

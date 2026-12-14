@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import controls from "../../components/controls.module.css";
-import { IgnoredFolderIcon } from "../../components/icons";
 import { useHostMutation } from "../../data/mutations";
 import { useIgnoredPaths, useRefreshSettings } from "../../data/queries";
 import { ErrorText, fileName, Rows, Section, SettingRow, sectionDomId } from "./Section";
@@ -40,19 +39,13 @@ export function IgnoredFoldersSection() {
 
   return (
     <Section id="ignored-folders">
-      <p className={styles.lead}>{IGNORED_COPY.lead}</p>
       {ignored.isSuccess && paths.length === 0 && (
         <p className={styles.empty}>{IGNORED_COPY.empty}</p>
       )}
       {paths.length > 0 && (
         <Rows>
           {paths.map((p, index) => (
-            <SettingRow
-              key={p.path}
-              icon={<IgnoredFolderIcon />}
-              title={fileName(p.path)}
-              help={p.path}
-            >
+            <SettingRow key={p.path} title={fileName(p.path)} help={p.path}>
               <button
                 type="button"
                 className={controls.secondary}

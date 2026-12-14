@@ -44,6 +44,20 @@ describe("Settings shows the tier Auto picked", () => {
     expect(screen.getByRole("status").textContent).toBe("Auto is using Low.");
   });
 
+  it("marks the picked tier with a small dot, not a line on the page", async () => {
+    const { container } = renderSection();
+    await screen.findByRole("status");
+    const dots = container.querySelectorAll('[data-testid="auto-pick"]');
+    expect(dots).toHaveLength(1);
+    expect(dots[0]?.closest("label")?.textContent).toBe("High");
+    // The status is spoken only: it has no room on screen.
+    expect(screen.getByRole("status").className).toMatch(/srOnly/);
+    act(() => quality.setPicked("low"));
+    expect(
+      container.querySelector('[data-testid="auto-pick"]')?.closest("label")?.textContent,
+    ).toBe("Low");
+  });
+
   it("says nothing of the sort for a manual setting", async () => {
     kepler.getGraphicsQuality.mockResolvedValue("low");
     renderSection();

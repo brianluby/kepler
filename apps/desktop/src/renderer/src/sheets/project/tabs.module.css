@@ -1,6 +1,6 @@
 /* The project page's tabs (decisions, 2026-12-11).
    Every colour is a token. Agent colours (--agent-*) appear only here: the chart, the agents table and the marks.
-   Motion answers a click only: the period pill slides, a session opens, kind bars grow once on load. */
+   Motion answers a click only: the period pill slides, a session opens. Kind bars draw at their final width. */
 
 .help {
   margin: 0;
@@ -56,7 +56,7 @@
 
 /* ---- Overview ----
    One vertical rhythm: 28px between blocks, 12px from a block's heading to what it holds. The
-   totals are one lifted card with dividers; the chart another; below them two independent
+   figures are one plain row and the chart sits flat on the page; below them two independent
    columns (no row to line them up, so no dead space), each a stack of titled blocks whose
    content sits in a lifted card or group. */
 .overview {
@@ -66,48 +66,32 @@
   padding-bottom: 8px;
 }
 
-.totals {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  margin: 0;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
-  overflow: hidden;
-}
-
-.total {
+/* The four figures are one plain row of label and value pairs: no tiles, no card. */
+.facts {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px 20px;
-  box-shadow: -1px 0 0 0 var(--divider);
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
 }
 
-.totalLabel {
+.fact {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.factLabel {
   color: var(--tertiary);
   font-size: 13px;
 }
 
-.totalValue,
-.totalNote {
+.factValue {
   margin: 0;
-}
-
-.totalValue {
   font-family: var(--font-mono);
   font-stretch: 87.5%;
   font-size: 24px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-}
-
-.totalNote {
-  color: var(--tertiary);
-  font-size: 12.5px;
 }
 
 .block {
@@ -151,13 +135,6 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 22px 24px 20px;
-  border-radius: var(--radius-card);
-  background: var(--lifted);
-  box-shadow:
-    var(--rim-top),
-    0 0 0 var(--line-width) var(--edge-2),
-    var(--lift-1);
 }
 
 .chartHead {
@@ -174,33 +151,15 @@
   gap: 4px;
 }
 
-.big {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: baseline;
-  margin: 0;
-}
-
-.bigNumber {
-  font-family: var(--font-mono);
-  font-stretch: 87.5%;
-  font-size: 30px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.bigLabel {
-  color: var(--text-secondary);
-  font-size: 14px;
-}
-
-.split {
+/* What the pointer is on, or the period's total: one small line, not a headline. */
+.readout {
   min-height: 19px;
   margin: 0;
-  color: var(--tertiary);
-  font-size: 13px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The period switch: three equal options with room between them, the raised thumb sliding under
@@ -294,6 +253,7 @@
 
 .plot {
   position: relative;
+  isolation: isolate; /* the midline sits behind the bars */
   display: flex;
   flex: 1;
   gap: 6px;
@@ -303,13 +263,18 @@
   padding: 0;
   border-top: 1px solid var(--divider);
   border-bottom: 1px solid var(--hairline);
-  background: linear-gradient(
-    to top,
-    transparent calc(50% - 0.5px),
-    var(--divider) calc(50% - 0.5px),
-    var(--divider) calc(50% + 0.5px),
-    transparent calc(50% + 0.5px)
-  );
+}
+
+/* The chart's midline: a 1px line halfway up, behind the bars. */
+.plot::before {
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: 50%;
+  z-index: -1;
+  border-top: 1px solid var(--divider);
+  content: "";
+  pointer-events: none;
 }
 
 .plot[data-range="90"] {
@@ -388,7 +353,7 @@
   display: block;
   height: 3px;
   margin: 0 18%;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-bar);
   background: var(--hairline);
 }
 
@@ -444,7 +409,6 @@
   font-size: 13px;
 }
 
-.footNote,
 .legend {
   display: inline-flex;
   flex-wrap: wrap;
@@ -535,12 +499,12 @@
   justify-content: flex-end;
 }
 
-/* Share bars: fully round ends on the track and the fill. A fill is never shorter than it is
-   tall, so even a small share is a round dot, not a sliver. */
+/* Share bars: 2px ends on the track and the fill. A fill is never shorter than it is tall, so
+   even a small share is a short block, not a sliver. Neutral greys only: the top kind is lighter. */
 .track {
   display: block;
   height: 6px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-bar);
   background: var(--divider);
   overflow: hidden;
 }
@@ -553,27 +517,12 @@
   display: block;
   min-width: 6px;
   height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--ramp-sage-mid);
+  border-radius: var(--radius-bar);
+  background: var(--tertiary);
 }
 
 .fill[data-top] {
   background: var(--text-secondary);
-}
-
-/* Kind bars grow in once, one after another, when the Overview opens. A clip-path reveal, not
-   scaleX: scaling would squash the round ends while it runs. */
-.grow {
-  animation: grow calc(var(--dur-slow) * var(--motion)) var(--ease) both;
-}
-
-@keyframes grow {
-  from {
-    clip-path: inset(0 100% 0 0 round 999px);
-  }
-  to {
-    clip-path: inset(0 0 0 0 round 999px);
-  }
 }
 
 .kinds {
@@ -851,7 +800,8 @@
 }
 
 .searchField:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: none;
+  box-shadow: var(--recess-focus);
 }
 
 .chips {
@@ -1310,9 +1260,12 @@
 /* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
+  .searchField:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
   .markTile,
-  .totals,
-  .chartBlock,
   .segmented,
   .agents,
   .kinds,

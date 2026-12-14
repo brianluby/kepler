@@ -5,17 +5,17 @@ import { useAppState } from "../state/app-state";
 import styles from "./SheetFrame.module.css";
 
 /**
- * Tells the surface a sheet sits in how much room it wants. The dock's stage (List, Sessions,
+ * Tells the surface a sheet sits in how much room it wants. The stage (List, Sessions,
  * Projects) grows to the wide size for grids and pages; the Settings window ignores it.
  */
 export const SheetSizeContext = createContext<(wide: boolean) => void>(() => {});
 
 /**
  * What every sheet sits in: a title, a close button, and its content. It takes focus when it
- * opens and gives it back when it closes. The surface around it (the dock's stage, or the
+ * opens and gives it back when it closes. The surface around it (the stage, or the
  * Settings window) is the shell's; this is only what is inside.
  *
- * It is a labelled region (`<main>`), not a modal dialog: the dock, the reading panel and the
+ * It is a labelled region (`<main>`), not a modal dialog: the rail, the reading panel and the
  * palette stay usable beside it, so there is no focus trap and no `aria-modal`. Esc is not handled
  * here: the window's one Esc listener (useShortcuts) closes the sheet, after anything above it.
  * `wide` asks for the large size, for sheets that need columns.

@@ -1,11 +1,9 @@
 import { useId } from "react";
 import controls from "../../components/controls.module.css";
-import { ActivityIcon, IgnoredFolderIcon, SummariesIcon } from "../../components/icons";
 import { useHostMutation } from "../../data/mutations";
 import { useJobStatus, useRefreshSettings, useSummaryModel } from "../../data/queries";
 import { useLocate } from "./AgentsSection";
 import { ErrorText, MoreOptions, plural, ReadError, Rows, Section, SettingRow } from "./Section";
-import styles from "./settings.module.css";
 import { modelName, SUMMARIES_COPY } from "./settings-copy";
 
 /**
@@ -30,14 +28,8 @@ export function SummariesSection() {
 
   return (
     <Section id="summaries">
-      <p className={styles.lead}>{SUMMARIES_COPY.lead}</p>
       <Rows>
-        <SettingRow
-          icon={<SummariesIcon />}
-          title="Model"
-          titleFor={modelId}
-          help={SUMMARIES_COPY.modelHelp}
-        >
+        <SettingRow title="Model" titleFor={modelId} hint={SUMMARIES_COPY.modelHint}>
           <select
             id={modelId}
             className={controls.select}
@@ -66,8 +58,8 @@ export function SummariesSection() {
         </SettingRow>
         {waiting > 0 && (
           <SettingRow
-            icon={<ActivityIcon />}
             title="Waiting for Claude"
+            hint={SUMMARIES_COPY.waitingHint}
             // As the back end does (B-M2): a summary that finds Claude not ready waits (a few
             // minutes offline, until the limit resets, up to six hours signed out), then Kepler
             // tries again by itself; Retry ends the wait now.
@@ -90,12 +82,8 @@ export function SummariesSection() {
       <ErrorText error={setModel.error ?? retry.error} />
       <ReadError what="the summary settings" queries={[model, status]} />
 
-      <MoreOptions help={SUMMARIES_COPY.moreHelp}>
-        <SettingRow
-          icon={<IgnoredFolderIcon />}
-          title={SUMMARIES_COPY.locateTitle}
-          help={SUMMARIES_COPY.locateHelp}
-        >
+      <MoreOptions>
+        <SettingRow title={SUMMARIES_COPY.locateTitle}>
           <button type="button" className={controls.secondary} onClick={locate}>
             {SUMMARIES_COPY.locateButton}
           </button>

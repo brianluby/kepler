@@ -376,10 +376,10 @@ export function useSearch(query: string, options: SearchOptions = {}) {
   return { ...result, stale };
 }
 
-// ---- The dock's counts ----
+// ---- The rail's counts ----
 
 /**
- * How many active memories, sessions and projects there are, for the dock: one cheap count call,
+ * How many active memories, sessions and projects there are, for the rail: one cheap count call,
  * so no list is loaded while its sheet is closed. Undefined until loaded.
  */
 export function useDockCounts(): Partial<Counts> {

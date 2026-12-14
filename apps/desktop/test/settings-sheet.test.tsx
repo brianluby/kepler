@@ -340,11 +340,12 @@ describe("Summaries", () => {
     const user = userEvent.setup();
     renderSheet();
     const summaries = await section("Summaries");
-    expect(await within(summaries).findByText(/3 sessions are waiting for Claude/)).toBeTruthy();
+    expect(await within(summaries).findByText(/3 sessions are waiting/)).toBeTruthy();
     expect(summaries.textContent).toMatch(/sign in to Claude/i);
     // As the back end does (B-M2): it tries again by itself after a wait; Retry starts them now.
     // No command to run, and no "don't start again by themselves".
-    expect(summaries.textContent).toMatch(/tries again by itself/);
+    // (the wait's detail is the row's tooltip, not a line on the page)
+    expect(summaries.querySelector('[title*="tries again by itself"]')).not.toBeNull();
     expect(summaries.textContent).not.toMatch(/don't start again|in a terminal/);
     await user.click(within(summaries).getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(called("retryFailedJobs")).toHaveLength(1));
@@ -419,13 +420,11 @@ describe("Import", () => {
 });
 
 describe("Data folder", () => {
-  it("Data folder says it in a sentence, never prints the path, and opens it with Open data folder", async () => {
+  it("Data folder never prints the path, and opens it with Open data folder", async () => {
     const user = userEvent.setup();
     renderSheet();
     const data = await section("Data folder");
-    expect(
-      await within(data).findByText(/Kepler keeps everything in one folder on this PC/),
-    ).toBeTruthy();
+    expect(await within(data).findByRole("button", { name: "Open data folder" })).toBeTruthy();
     expect(data.textContent).not.toContain(DATA_DIR);
     await waitFor(() =>
       expect(
@@ -460,9 +459,8 @@ describe("Backup", () => {
     const user = userEvent.setup();
     renderSheet();
     const backups = await section("Backup");
-    // It says what a backup holds, with no file name.
-    expect(backups.textContent).toMatch(/memories, projects, sessions and summaries/);
-    expect(backups.textContent).toMatch(/not .*documents.*transcripts|documents or transcripts/);
+    // It says what a backup leaves out, with no file name.
+    expect(backups.textContent).toMatch(/not .*documents.*transcripts|documents or transcripts/i);
     expect(backups.textContent).not.toMatch(/kepler\.db|\.json/);
     const list = () => within(backups).getAllByRole("listitem");
     await waitFor(() => expect(list()).toHaveLength(1));

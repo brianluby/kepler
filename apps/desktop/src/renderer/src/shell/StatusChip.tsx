@@ -115,7 +115,7 @@ export function StatusChip({ status, connect = null, open, onToggle, chipRef, on
           </button>
         )}
       </div>
-      {open && message !== null && <Activity id={popover} status={status} open />}
+      {message !== null && <Activity id={popover} status={status} open={open} />}
     </div>
   );
 }
@@ -137,16 +137,18 @@ export function JobStatusChip() {
     if (silent && state.activityOpen) dispatch({ type: "closeActivity" });
   }, [silent, state.activityOpen, dispatch]);
   // Esc in Activity, a run or repair that ends, Retry that clears the last failed job: the
-  // focused control goes away. Focus goes back to the chip, or to the top bar's search when the
+  // focused control goes away. Focus goes back to the chip, or to the title bar's search when the
   // chip is gone too, never <body> (B-I1). Focus the person moved elsewhere is left alone.
   const chip = useRef<HTMLButtonElement>(null);
   const inside = useRef<Element | null>(null);
   useEffect(() => {
     const was = inside.current;
-    if (!was || was.isConnected) return;
+    // Activity now lingers, inert, while it fades out: a control in it stays connected but has lost
+    // focus, so a closed Activity counts as gone too.
+    if (!was || (was.isConnected && (state.activityOpen || !was.closest("[inert]")))) return;
     inside.current = null;
     const active = document.activeElement;
-    if (active !== null && active !== document.body) return;
+    if (active !== null && active !== document.body && !active.closest("[inert]")) return;
     if (chip.current?.isConnected) chip.current.focus();
     else dispatch({ type: "focusSearch" });
   });

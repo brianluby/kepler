@@ -1,28 +1,41 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SearchIcon } from "../components/icons";
 import { Logo } from "../components/Logo";
-import { useAppState } from "../state/app-state";
+import { tourOpen, useAppState } from "../state/app-state";
 import { JobStatusChip } from "./StatusChip";
 import styles from "./TopBar.module.css";
 
 /**
- * Across the top of the window: the name and the status chip on the left, and the way into the
- * palette in the middle (Ctrl K does the same). Nothing on the right: that is the reading
- * panel's side.
+ * The title bar (Agreed 2026-12-14): the window has no native one, so this bar is it. The name and
+ * the status chip on the left, the way into the palette in the middle (Ctrl K does the same), and
+ * room on the right for the caption buttons the system draws over it (on a Mac, the traffic
+ * lights sit on the left instead: the env() insets in its CSS make room either way). Its empty
+ * parts drag the window; a double-click maximises it.
  */
 export function TopBar() {
   const [state, dispatch] = useAppState();
   const search = useRef<HTMLButtonElement>(null);
+  const focused = useWindowFocused();
   // After first-run setup ends, focus lands here (its Ctrl K hint says how to come back). An
   // effect, so it runs once the window under setup is no longer inert.
   useEffect(() => {
     if (state.focusSearch) search.current?.focus();
   }, [state.focusSearch]);
+  // A drag region takes every click over it, even one meant for a layer above. While something
+  // covers the bar (the palette, setup, the tour, the discard question), it stops dragging.
+  const covered =
+    state.paletteOpen || state.firstRun !== null || tourOpen(state) || state.confirmDiscard;
   return (
-    <div className={styles.bar}>
+    <header
+      className={styles.bar}
+      data-drag={covered ? undefined : ""}
+      data-inactive={focused ? undefined : ""}
+      // The open palette takes the search field's place (it grows out of it and folds back into it).
+      data-palette={state.paletteOpen ? "" : undefined}
+    >
       <div className={styles.start}>
         <span className={styles.brand}>
-          <Logo size={22} />
+          <Logo size={18} />
           <span className={styles.name}>Kepler</span>
         </span>
         <JobStatusChip />
@@ -41,6 +54,22 @@ export function TopBar() {
         <kbd className={styles.key}>Ctrl K</kbd>
       </button>
       <div />
-    </div>
+    </header>
   );
+}
+
+/** Whether the window has the focus: the bar's content dims while it doesn't, as Windows' does. */
+function useWindowFocused(): boolean {
+  const [focused, setFocused] = useState(() => document.hasFocus());
+  useEffect(() => {
+    const on = () => setFocused(true);
+    const off = () => setFocused(false);
+    window.addEventListener("focus", on);
+    window.addEventListener("blur", off);
+    return () => {
+      window.removeEventListener("focus", on);
+      window.removeEventListener("blur", off);
+    };
+  }, []);
+  return focused;
 }

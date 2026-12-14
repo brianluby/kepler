@@ -1,12 +1,4 @@
 import controls from "../../components/controls.module.css";
-import {
-  ActivityIcon,
-  ClockIcon,
-  FailedIcon,
-  SummariesIcon,
-  UpdateIcon,
-  WaitingIcon,
-} from "../../components/icons";
 import { useHostMutation } from "../../data/mutations";
 import { useJobStatus, useRefreshSettings } from "../../data/queries";
 import { ErrorText, Rows, Section, SettingRow } from "./Section";
@@ -14,14 +6,6 @@ import styles from "./settings.module.css";
 import { BACKGROUND_COPY } from "./settings-copy";
 
 /** The job queue: what waits, runs and failed, with Retry failed and Pause. Polled every 5 s. */
-/** One glyph for each count: lined up, being worked on, stopped, held for Claude. */
-const COUNT_ICONS = {
-  waiting: <WaitingIcon />,
-  running: <ActivityIcon />,
-  failed: <FailedIcon />,
-  waitingForClaude: <ClockIcon />,
-} as const;
-
 export function BackgroundWorkSection() {
   const status = useJobStatus();
   const refresh = useRefreshSettings();
@@ -31,11 +15,10 @@ export function BackgroundWorkSection() {
 
   return (
     <Section id="background-work">
-      <p className={styles.lead}>{BACKGROUND_COPY.lead}</p>
       {s && (
         <Rows>
-          {BACKGROUND_COPY.counts.map(({ key, title, help }) => (
-            <SettingRow key={key} icon={COUNT_ICONS[key]} title={title} help={help}>
+          {BACKGROUND_COPY.counts.map(({ key, title, hint }) => (
+            <SettingRow key={key} title={title} hint={hint}>
               <span className={styles.rowNumber}>{s[key].toLocaleString()}</span>
             </SettingRow>
           ))}
@@ -54,17 +37,12 @@ export function BackgroundWorkSection() {
               </li>
             ))}
           </ul>
-          <p className={styles.hint}>{BACKGROUND_COPY.failedHint}</p>
         </div>
       )}
       {s && (
         <Rows>
           {/* Retry also wakes summaries that wait for Claude, so it stays on while any do. */}
-          <SettingRow
-            icon={<UpdateIcon />}
-            title={BACKGROUND_COPY.retryTitle}
-            help={BACKGROUND_COPY.retryHelp}
-          >
+          <SettingRow title={BACKGROUND_COPY.retryTitle} hint={BACKGROUND_COPY.retryHint}>
             <button
               type="button"
               className={controls.secondary}
@@ -80,9 +58,9 @@ export function BackgroundWorkSection() {
             </button>
           </SettingRow>
           <SettingRow
-            icon={<SummariesIcon />}
             title="Summaries"
-            help={s.paused ? BACKGROUND_COPY.pausedHelp : BACKGROUND_COPY.runningHelp}
+            hint={BACKGROUND_COPY.runningHint}
+            help={s.paused ? BACKGROUND_COPY.pausedHelp : undefined}
           >
             <button
               type="button"

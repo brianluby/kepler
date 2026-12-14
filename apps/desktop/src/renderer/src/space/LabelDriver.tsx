@@ -18,6 +18,7 @@ import {
   cardPoint,
   clampCard,
   type LabelAnchor,
+  type LabelObstacle,
   type LabelSide,
   labelPin,
   type Project,
@@ -35,6 +36,9 @@ import {
   setPlanetIds,
 } from "./screen-rects";
 
+/** Names keep this far from a card laid over the space. */
+const AVOID_GAP = 8;
+
 const sameSides = (a: ReadonlyMap<string, LabelSide>, b: ReadonlyMap<string, LabelSide>) =>
   a.size === b.size && [...a].every(([id, side]) => b.get(id) === side);
 
@@ -42,6 +46,26 @@ const sameSides = (a: ReadonlyMap<string, LabelSide>, b: ReadonlyMap<string, Lab
 const SETTLE_MS = 120;
 /** While frames keep coming, the labels are decided again this often (ms). */
 const REDECIDE_MS = 250;
+
+/**
+ * What the shown cards cover, in the canvas's pixels. A card that is hidden (the overlay faded
+ * out for a focused body or a sheet) or not displayed (a narrow window) covers nothing.
+ */
+function coveredBoxes(nodes: ReadonlySet<HTMLElement>, left: number, top: number) {
+  const boxes: LabelObstacle[] = [];
+  for (const node of nodes) {
+    if (!node.isConnected || node.closest("[data-hidden]")) continue;
+    const r = node.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    boxes.push({
+      x: r.left - left - AVOID_GAP,
+      y: r.top - top - AVOID_GAP,
+      width: r.width + 2 * AVOID_GAP,
+      height: r.height + 2 * AVOID_GAP,
+    });
+  }
+  return boxes;
+}
 
 export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: LabelRegistry }) {
   const camera = useThree((state) => state.camera);
@@ -117,6 +141,9 @@ export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: 
     notifyRects();
   }, [anchors, planetIds, project, scene, left, top]);
 
+  /** Where the cards over the space end at the left, for the hover card (measured by `decide`). */
+  const coveredLeft = useRef(0);
+
   /** Writes each rendered label's position. */
   const place = useCallback(() => {
     camera.updateMatrixWorld();
@@ -145,7 +172,9 @@ export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: 
           cardPoint(anchor, p, boost, side),
           { width: card.offsetWidth, height: card.offsetHeight },
           size,
-          registry.cardInsets,
+          coveredLeft.current > registry.cardInsets.left
+            ? { ...registry.cardInsets, left: coveredLeft.current }
+            : registry.cardInsets,
           cardBelow(anchor, p, boost, side),
         );
         card.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
@@ -173,12 +202,13 @@ export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: 
         ...orbitClock.at(projectId, x, z),
         radius,
       }));
+    // In window pixels: the canvas sits beside the rail and under the title bar.
     devHook().point = (x, z) => {
       camera.updateMatrixWorld();
       const p = project(x, 0, z);
-      return p ? { x: p.x, y: p.y } : null;
+      return p ? { x: left + p.x, y: top + p.y } : null;
     };
-  }, [camera, project, scene]);
+  }, [camera, project, scene, left, top]);
 
   /** Decides which labels get a place. */
   const lastDecided = useRef(0);
@@ -189,9 +219,12 @@ export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: 
     const boost = bodyScale.get();
     const candidates = planCandidates({ scene, anchors, project, boost });
     const sun = sunObstacle({ scene, project, boost });
+    // The cards laid over the space (the home legend) cover names too: none sits under one.
+    const cards = coveredBoxes(registry.avoid, left, top);
+    coveredLeft.current = cards.reduce((edge, b) => Math.max(edge, b.x + b.width), 0);
     const nextSides = new Map<string, LabelSide>();
     const placed = placeLabels(candidates, size, {
-      obstacles: sun ? [sun] : [],
+      obstacles: sun ? [sun, ...cards] : cards,
       sides: nextSides,
     });
     const moved = !sameSides(sides.current, nextSides);
@@ -199,7 +232,7 @@ export function LabelDriver({ scene, registry }: { scene: SpaceScene; registry: 
     shownLabels.set(placed);
     // A name that changed sides moves now: no frame is drawn for it.
     if (moved) place();
-  }, [camera, scene, anchors, project, size, place, follow]);
+  }, [camera, scene, anchors, project, size, place, follow, registry, left, top]);
 
   // The latest decide, for the timer below.
   const latest = useRef(decide);

@@ -50,8 +50,8 @@
   margin: 0 0 12px;
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--size-detail-title);
+  font-weight: var(--weight-detail-title);
   line-height: 1.25;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -256,7 +256,8 @@
 }
 
 .state[data-status="queued"]::before {
-  background: conic-gradient(var(--text-secondary) 0 50%, transparent 0);
+  /* A half-filled state mark. */
+  background: conic-gradient(var(--text-secondary) 0 50%, transparent 0); /* check-ui-ignore */
   box-shadow: inset 0 0 0 1.5px var(--text-secondary);
 }
 
@@ -372,8 +373,8 @@
 }
 
 .field:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--recess-focus);
 }
 
 .field input {
@@ -386,6 +387,7 @@
   color: var(--text);
   font: 13px var(--font-sans);
   outline: none;
+  box-shadow: none; /* the field around it shows the focus, once */
 }
 
 .field input::placeholder {
@@ -1006,6 +1008,11 @@
 /* Windows' contrast themes remove box-shadow: the pane, the wells and the chosen states are drawn
    again as outlines. */
 @media (forced-colors: active) {
+  .field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
   .pane,
   .tabs,
   .field:not(:focus-within),

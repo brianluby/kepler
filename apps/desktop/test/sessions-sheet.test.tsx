@@ -768,8 +768,8 @@ describe("the session page", () => {
     renderSheet({ sheetTarget: "a" });
     expect(await screen.findByText("Waiting for Claude")).toBeTruthy();
     // Kepler tries again by itself after its wait; to start now, the person retries from Settings.
-    const notice = screen.getByText(/sign in to Claude Code/i);
-    expect(notice.textContent).toMatch(/tries again by itself/);
+    const notice = screen.getByText(/sign in, then choose Retry/i);
+    expect(notice.textContent).toMatch(/Kepler retries/);
     expect(notice.textContent).not.toMatch(/in a terminal/);
     expect(notice.textContent).toMatch(/then choose Retry in Settings/);
     expect(notice.textContent).not.toMatch(/starts when Claude is signed in/);

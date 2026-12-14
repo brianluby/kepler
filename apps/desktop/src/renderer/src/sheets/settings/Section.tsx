@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import controls from "../../components/controls.module.css";
-import { ChevronIcon, MoreIcon } from "../../components/icons";
+import { ChevronIcon } from "../../components/icons";
 import { SETTINGS } from "../../palette/commands";
 import { errorSentence, isStillRunning } from "../../rpc";
 import styles from "./settings.module.css";
@@ -65,22 +65,22 @@ export function Rows({ children }: { children: ReactNode }) {
 }
 
 /**
- * One setting: a small icon tile, its title, one plain line, and its control on the right (the
- * children). `titleFor` makes the title the label of a field in the control. `helpProps` is for a
- * line that is also a status (role) or that takes focus when its control goes away (useKeepFocus).
+ * One setting: its title, at most one short line (only a value, a consequence or why it is off),
+ * and its control on the right (the children). `titleFor` makes the title the label of a field in
+ * the control. `helpProps` is for a line that is also a status (role) or that takes focus when its
+ * control goes away (useKeepFocus). `hint` is longer explanation for a tooltip, never on screen.
  */
 export function SettingRow({
-  icon,
   title,
   titleFor,
+  hint,
   help,
   helpProps,
   children,
 }: {
-  /** The row's glyph; none when no glyph fits (the empty tile keeps the rows aligned). */
-  icon?: ReactNode;
   title: string;
   titleFor?: string;
+  hint?: string;
   help?: ReactNode;
   helpProps?: ComponentProps<"p">;
   children?: ReactNode;
@@ -88,10 +88,7 @@ export function SettingRow({
   const { className, ...rest } = helpProps ?? {};
   return (
     <div className={styles.row}>
-      <span className={styles.tile} aria-hidden="true" data-empty={icon ? undefined : ""}>
-        {icon}
-      </span>
-      <div className={styles.rowText}>
+      <div className={styles.rowText} title={hint}>
         {titleFor ? (
           <label className={styles.rowLabel} htmlFor={titleFor}>
             {title}
@@ -118,13 +115,11 @@ export function SettingRow({
 export function MoreOptions({
   title = "More options",
   help,
-  icon,
   lazy = false,
   children,
 }: {
   title?: string;
   help?: ReactNode;
-  icon?: ReactNode;
   /** Mount the rows when first opened, not before: for text that shouldn't be on the page until asked for. */
   lazy?: boolean;
   children: ReactNode;
@@ -144,9 +139,6 @@ export function MoreOptions({
           setOpened(true);
         }}
       >
-        <span className={styles.tile} aria-hidden="true">
-          {icon ?? <MoreIcon />}
-        </span>
         <span className={styles.rowText}>
           <span className={styles.rowLabel}>{title}</span>
           {help !== undefined && <span className={styles.rowHelp}>{help}</span>}
