@@ -253,6 +253,7 @@
 
 .plot {
   position: relative;
+  isolation: isolate; /* the midline sits behind the bars */
   display: flex;
   flex: 1;
   gap: 6px;
@@ -262,14 +263,18 @@
   padding: 0;
   border-top: 1px solid var(--divider);
   border-bottom: 1px solid var(--hairline);
-  background: linear-gradient(
-    /* check-ui-ignore: the chart's midline, not decoration */
-    to top,
-    transparent calc(50% - 0.5px),
-    var(--divider) calc(50% - 0.5px),
-    var(--divider) calc(50% + 0.5px),
-    transparent calc(50% + 0.5px)
-  );
+}
+
+/* The chart's midline: a 1px line halfway up, behind the bars. */
+.plot::before {
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: 50%;
+  z-index: -1;
+  border-top: 1px solid var(--divider);
+  content: "";
+  pointer-events: none;
 }
 
 .plot[data-range="90"] {
