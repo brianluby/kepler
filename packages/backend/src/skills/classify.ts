@@ -217,8 +217,9 @@ export function setSkillCategory(db: Db, skillId: string, category: string): boo
 
 /**
  * Clears a user's choice and hands the skill back to the jobs: it shows as Unsorted until its
- * embed job runs again (queued here). A skill without a user choice is left as it is. Call inside
- * the caller's writeTx. False when there is no such skill.
+ * embed job runs again (queued here), which may ask Haiku again (the user's choice replaced its
+ * answer, so reviewed_hash is cleared too). A skill without a user choice is left as it is. Call
+ * inside the caller's writeTx. False when there is no such skill.
  */
 export function clearSkillCategory(db: Db, skillId: string): boolean {
   const row = db.prepare("select category_source from skill where id = ?").get(skillId) as
@@ -227,7 +228,8 @@ export function clearSkillCategory(db: Db, skillId: string): boolean {
   if (!row) return false;
   if (row.category_source !== "user") return true;
   db.prepare(
-    "update skill set category = null, category_source = null, category_confidence = null where id = ?",
+    `update skill set category = null, category_source = null, category_confidence = null,
+       reviewed_hash = null where id = ?`,
   ).run(skillId);
   enqueue(db, "embed_skill", { skillId });
   return true;

@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -253,6 +260,24 @@ describe("embed_skill", () => {
     expect(jobsOf(store, "embed_skill").filter((j) => j.status === "queued")).toHaveLength(1);
     await drain({ store, handlers: embedOnly });
     expect(skill(store, "ui")).toMatchObject({ category: "ui-design", category_source: "model" });
+
+    // Haiku read the uncertain one, the user overrode it, then cleared it: Haiku is asked again.
+    const tie = skill(store, "tie");
+    writeTx(store, () => {
+      store.db
+        .prepare(
+          "update skill set category = 'coding', category_source = 'haiku', reviewed_hash = content_hash where id = ?",
+        )
+        .run(tie.id);
+      store.db.prepare("delete from job").run();
+      setSkillCategory(store.db, tie.id, "files-data");
+      clearSkillCategory(store.db, tie.id);
+    });
+    await drain({ store, handlers: embedOnly });
+    expect(skill(store, "tie")).toMatchObject({ category_source: "model", reviewed_hash: null });
+    expect(jobsOf(store, "review_skill").map((j) => JSON.parse(j.payload).skillId)).toEqual([
+      tie.id,
+    ]);
     store.close();
   });
 });
@@ -310,6 +335,7 @@ describe("review_skill", () => {
     expect(call?.mcpConfig).toEqual({ mcpServers: {} });
     expect(call?.cwd.toLowerCase()).toContain(join(s.store.dataDir, "skill-review").toLowerCase());
     // The per-run files are gone.
+    expect(readdirSync(join(s.store.dataDir, "skill-review"))).toEqual([]);
     expect(readFileSync(join(s.store.dataDir, "logs", "network.log"), "utf8")).toMatch(
       /review of skill tie via claude -p/,
     );

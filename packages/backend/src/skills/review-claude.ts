@@ -52,7 +52,11 @@ export function buildReviewPrompt(
     .slice(0, REVIEW_TEXT_CHARS)
     .replaceAll(OPEN, "<<<")
     .replaceAll(CLOSE, ">>>");
-  const name = skill.namespace ? `${skill.namespace}:${skill.name}` : skill.name;
+  // The name comes from the file too: one line, short, so it can't carry instructions of its own.
+  const name = (skill.namespace ? `${skill.namespace}:${skill.name}` : skill.name)
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
   return `Skill name: ${name}\n\n${OPEN}\n${text}\n${CLOSE}\n\nAnswer with the JSON object only.`;
 }
 
