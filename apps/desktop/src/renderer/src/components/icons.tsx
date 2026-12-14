@@ -301,3 +301,53 @@ export const FailedIcon = () => (
     <path d="M12 8v4M12 16h.01" />
   </Icon>
 );
+
+// ---- Memory kinds (the List's index) ----
+
+/** A fact: something true (Lucide badge-check). */
+export const FactIcon = () => (
+  <Icon>
+    <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
+    <path d="m9 12 2 2 4-4" />
+  </Icon>
+);
+/** A preference: how you like things (Lucide sliders-horizontal). */
+export const PreferenceIcon = () => (
+  <Icon>
+    <path d="M21 4h-7" />
+    <path d="M10 4H3" />
+    <path d="M21 12h-9" />
+    <path d="M8 12H3" />
+    <path d="M21 20h-5" />
+    <path d="M12 20H3" />
+    <path d="M14 2v4" />
+    <path d="M8 10v4" />
+    <path d="M16 18v4" />
+  </Icon>
+);
+/** A decision: a choice made (Lucide git-fork). */
+export const DecisionIcon = () => (
+  <Icon>
+    <circle cx="12" cy="18" r="3" />
+    <circle cx="6" cy="6" r="3" />
+    <circle cx="18" cy="6" r="3" />
+    <path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9" />
+    <path d="M12 12v3" />
+  </Icon>
+);
+/** An event: something that happened (Lucide calendar). */
+export const EventIcon = () => (
+  <Icon>
+    <path d="M8 2v4" />
+    <path d="M16 2v4" />
+    <rect width="18" height="18" x="3" y="4" rx="2" />
+    <path d="M3 10h18" />
+  </Icon>
+);
+/** A note: anything else (Lucide sticky-note). */
+export const NoteIcon = () => (
+  <Icon>
+    <path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" />
+    <path d="M15 3v4a2 2 0 0 0 2 2h4" />
+  </Icon>
+);

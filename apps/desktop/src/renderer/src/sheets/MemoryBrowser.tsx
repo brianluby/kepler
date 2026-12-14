@@ -10,7 +10,18 @@ import {
   useState,
 } from "react";
 import controls from "../components/controls.module.css";
-import { SearchIcon } from "../components/icons";
+import {
+  ArchiveIcon,
+  DecisionIcon,
+  EventIcon,
+  FactIcon,
+  MemoryIcon,
+  NoteIcon,
+  PinIcon,
+  PreferenceIcon,
+  SearchIcon,
+  SummariesIcon,
+} from "../components/icons";
 import { PaneSplitter } from "../components/ResizeHandle";
 import { clampSize, fitSize, useElementWidth, useStoredSize } from "../components/sizes";
 import { useMemories, useMemory, useProjects, useSearch } from "../data/queries";
@@ -46,6 +57,14 @@ type Place =
 type PaneName = "nav" | "list" | "read";
 
 const KINDS: Kind[] = ["preference", "decision", "fact", "event", "note", "session_summary"];
+const KIND_ICON: Record<Kind, ReactNode> = {
+  preference: <PreferenceIcon />,
+  decision: <DecisionIcon />,
+  fact: <FactIcon />,
+  event: <EventIcon />,
+  note: <NoteIcon />,
+  session_summary: <SummariesIcon />,
+};
 const SOURCES = Object.keys(WHO) as MemoryListRow["source"][];
 const SORTS: { value: SortKey; label: string }[] = [
   { value: "changed", label: "Last changed" },
@@ -179,8 +198,14 @@ export function MemoryBrowser() {
             place: { type: "briefing" },
             label: "Always in the briefing",
             count: count((m) => m.pinned),
+            icon: <PinIcon />,
           },
-          { place: { type: "all" }, label: "All memories", count: rows.length },
+          {
+            place: { type: "all" },
+            label: "All memories",
+            count: rows.length,
+            icon: <MemoryIcon />,
+          },
         ],
       },
       {
@@ -206,12 +231,18 @@ export function MemoryBrowser() {
           place: { type: "kind", kind: k } as Place,
           label: KIND[k],
           count: count((m) => m.kind === k),
+          icon: KIND_ICON[k],
         })).filter((i) => i.count > 0),
       },
       {
         heading: null,
         items: [
-          { place: { type: "archived" }, label: "Archived", count: archived.data?.length ?? 0 },
+          {
+            place: { type: "archived" },
+            label: "Archived",
+            count: archived.data?.length ?? 0,
+            icon: <ArchiveIcon />,
+          },
         ],
       },
     ];
