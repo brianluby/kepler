@@ -3,6 +3,7 @@
 // ConnectClient, so an agent added there without a row here is a type error.
 import type { ConfigAgent, ConnectClient } from "@kepler/backend/protocol";
 import {
+  ANTIGRAVITY_PATH,
   CLAUDE_PATH,
   COPILOT_PATH,
   CURSOR_PATH,
@@ -60,10 +61,10 @@ export const AGENT_INFO: Record<ConnectClient, AgentInfo> = {
     homepage: "https://github.com/google-gemini/gemini-cli",
     keywords: "google gemini",
   },
-  // Simple Icons has no Antigravity mark (checked 2026-12-12): a letter monogram.
+  // Simple Icons has no Antigravity mark (checked 2026-12-13, 16.41.0): LobeHub Icons' (MIT).
   antigravity: {
     name: "Antigravity",
-    mark: null,
+    mark: ANTIGRAVITY_PATH,
     homepage: "https://antigravity.google",
     keywords: "google gemini ide editor",
   },

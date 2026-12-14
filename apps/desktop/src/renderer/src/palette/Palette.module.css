@@ -21,7 +21,7 @@
   border-radius: var(--radius-island);
   /* No light edge: the shared popover shadow's 1 px ring and top highlight, and a focus frame on
      the field, read as a white line round the palette's corners. */
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-palette);
   overflow: hidden;
   transform-origin: 50% 0;
   /* Opened from the keyboard many times a day: quick in, and Esc closes it at once. */
@@ -67,7 +67,7 @@
   color: var(--tertiary);
 }
 
-/* A key cap: mono, a heavier bottom edge. The same cap as the top bar's Ctrl K. */
+/* A key cap: raised, mono, a heavier bottom edge. The same cap as the top bar's Ctrl K. */
 .key {
   display: inline-flex;
   align-items: center;
@@ -77,9 +77,11 @@
   padding: 0 5px;
   box-sizing: border-box;
   border-radius: var(--radius-small);
+  background: var(--raised);
   box-shadow:
-    inset 0 0 0 1px var(--hairline),
-    inset 0 -1px 0 var(--line-strong);
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    inset 0 -1px 0 var(--edge-3);
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -112,12 +114,16 @@
 }
 
 .scope:hover {
+  background: var(--tint-2);
   color: var(--text);
 }
 
 .scope[aria-pressed="true"] {
-  background: var(--selected);
-  box-shadow: inset 0 0 0 1px var(--selected-ring);
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
   color: var(--text);
 }
 
@@ -143,10 +149,11 @@
   opacity: 0.6;
 }
 
-/* Sans: the app's labels. Small text, so --tertiary at the least and never --muted. */
+/* Sans: the app's labels. Small text, so --text-secondary here: a heading must stand out from
+   the rows' quiet details. */
 .heading {
   padding: 12px 10px 6px;
-  color: var(--tertiary);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 500;
 }
@@ -162,6 +169,10 @@
   border-radius: var(--radius-row);
   color: var(--text);
   cursor: default;
+}
+
+.option:hover {
+  background: var(--tint-2);
 }
 
 .option[aria-selected="true"] {

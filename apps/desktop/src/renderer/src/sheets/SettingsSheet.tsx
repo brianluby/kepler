@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -49,6 +50,31 @@ const PAGES: Record<string, () => ReactNode> = {
 };
 const FIRST = SETTINGS[0]?.section ?? "graphics";
 const pageFor = (id: string | undefined) => (id && id in PAGES ? id : FIRST);
+
+/** A group's heading id: lower case, no spaces, so aria-labelledby can name it. */
+const groupId = (group: string) =>
+  `settings-group-${group.trim().toLowerCase().replace(/\s+/g, "-")}`;
+
+/**
+ * The index is one Tab stop (the current page's button); the arrow keys move between its buttons,
+ * and Home and End go to the first and last.
+ */
+function moveInIndex(event: KeyboardEvent<HTMLElement>) {
+  const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+  if (!keys.includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+  const entries = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+  const at = entries.indexOf(event.target as HTMLButtonElement);
+  if (at < 0) return;
+  event.preventDefault();
+  const last = entries.length - 1;
+  const next =
+    event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? last
+        : Math.min(last, Math.max(0, at + (event.key === "ArrowDown" ? 1 : -1)));
+  entries[next]?.focus();
+}
 
 /** Puts focus on a page's heading, so a keyboard or screen-reader user hears where they landed. */
 function focusHeading(id: string) {
@@ -116,19 +142,25 @@ export function SettingsSheet() {
             label="Resize the Settings index"
             className={styles.splitter}
           />
-          <nav ref={index} className={styles.index} aria-label="Settings sections">
+          <nav
+            ref={index}
+            className={styles.index}
+            aria-label="Settings sections"
+            onKeyDown={moveInIndex}
+          >
             {GROUPS.map((group) => (
               <div key={group}>
-                <h3 className={styles.groupHeading} id={`settings-group-${group}`}>
+                <h3 className={styles.groupHeading} id={groupId(group)}>
                   {group}
                 </h3>
-                <ul aria-labelledby={`settings-group-${group}`}>
+                <ul aria-labelledby={groupId(group)}>
                   {SETTINGS.filter((s) => s.group === group).map((s) => (
                     <li key={s.section}>
                       <button
                         type="button"
                         className={styles.entry}
                         aria-current={current === s.section ? "page" : undefined}
+                        tabIndex={current === s.section ? 0 : -1}
                         onClick={() => goTo(s.section)}
                       >
                         <SectionIcon section={s.section} />

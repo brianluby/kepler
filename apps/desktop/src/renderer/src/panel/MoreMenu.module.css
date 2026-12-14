@@ -12,8 +12,8 @@
   flex-direction: column;
   min-width: 200px;
   padding: 4px;
-  background: var(--popover);
-  border-radius: var(--radius-card);
+  background: var(--lifted);
+  border-radius: var(--radius-well);
   box-shadow: var(--elevation-popover);
   transform-origin: 100% 0;
   /* Menus drop in quickly and close at once. */
@@ -30,8 +30,8 @@
 .item {
   display: flex;
   align-items: center;
-  height: 30px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--radius-row);
   background: transparent;
@@ -44,7 +44,7 @@
 
 .item:hover,
 .item:focus-visible {
-  background: var(--raised);
+  background: var(--tint-2);
   color: var(--text);
 }
 
@@ -59,9 +59,9 @@
   top: calc(100% + 4px);
   right: 0;
   width: 240px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: var(--radius-card);
-  background: var(--popover);
+  background: var(--lifted);
   box-shadow: var(--elevation-popover);
 }
 
@@ -98,15 +98,19 @@
   max-height: 50vh;
   padding: 8px 10px;
   border: 0;
-  border-radius: var(--radius-button);
-  background: var(--raised);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
   color: var(--text);
   font-family: var(--font-memory);
   font-size: 15px;
   line-height: 1.6;
   resize: vertical;
   field-sizing: content;
+}
+
+.combined:hover {
+  box-shadow: var(--recess-on);
 }
 
 .combined:focus-visible {

@@ -5,7 +5,11 @@ import {
   flatten,
   formatLength,
   groupByDay,
+  groupByPeriod,
+  lastActive,
+  rowWhen,
   sessionStatus,
+  startOfWeek,
 } from "../src/renderer/src/sheets/timeline";
 import { parseTranscript } from "../src/renderer/src/sheets/transcript-model";
 
@@ -175,5 +179,101 @@ describe("parseTranscript", () => {
     const second = "t here\nClaude: ok";
     const blocks = parseTranscript(first + second);
     expect(blocks[0]).toMatchObject({ type: "user", text: "a long\nmessage that was cut here" });
+  });
+});
+
+describe("groupByPeriod (the Sessions sheet's groups)", () => {
+  const labels = (now: Date, dates: Date[]) =>
+    groupByPeriod(
+      dates.map((d, i) => at(`s${i}`, d)),
+      now,
+      "en-GB",
+    ).map((g) => [g.label, g.sessions.map((s) => s.id).join(",")]);
+
+  it("starts the calendar week on Monday", () => {
+    // Sunday 6 December 2026: the week began on Monday 30 November.
+    expect(startOfWeek(new Date(2026, 11, 6, 23, 0))).toEqual(new Date(2026, 10, 30));
+    expect(startOfWeek(new Date(2026, 10, 30, 0, 5))).toEqual(new Date(2026, 10, 30));
+  });
+
+  it("says Earlier this week from Monday, and Last week for the calendar week before", () => {
+    // Thursday 3 December 2026.
+    const now = new Date(2026, 11, 3, 12, 0);
+    expect(
+      labels(now, [
+        new Date(2026, 11, 3, 9, 0), // today
+        new Date(2026, 11, 2, 9, 0), // yesterday
+        new Date(2026, 10, 30, 9, 0), // Monday: this week
+        new Date(2026, 10, 29, 23, 0), // Sunday, four days ago: last week, not "this week"
+        new Date(2026, 10, 23, 9, 0), // last week's Monday
+        new Date(2026, 10, 22, 9, 0), // before it: the month
+      ]),
+    ).toEqual([
+      ["Today", "s0"],
+      ["Yesterday", "s1"],
+      ["Earlier this week", "s2"],
+      ["Last week", "s3,s4"],
+      ["November", "s5"],
+    ]);
+  });
+
+  it("on a Monday, yesterday is Yesterday, not Last week", () => {
+    const monday = new Date(2026, 11, 7, 8, 0);
+    expect(labels(monday, [new Date(2026, 11, 6, 20, 0), new Date(2026, 11, 5, 20, 0)])).toEqual([
+      ["Yesterday", "s0"],
+      ["Last week", "s1"],
+    ]);
+  });
+
+  it("names a month in another year with its year, across the year's end", () => {
+    // Friday 1 January 2027: last week runs from Monday 21 December 2026.
+    const now = new Date(2027, 0, 1, 10, 0);
+    expect(
+      labels(now, [
+        new Date(2026, 11, 31, 22, 0), // yesterday, in the old year
+        new Date(2026, 11, 28, 9, 0), // this week's Monday, in the old year
+        new Date(2026, 11, 21, 9, 0), // last week
+        new Date(2026, 11, 2, 9, 0), // December 2026
+      ]),
+    ).toEqual([
+      ["Yesterday", "s0"],
+      ["Earlier this week", "s1"],
+      ["Last week", "s2"],
+      ["December 2026", "s3"],
+    ]);
+  });
+
+  it("keys months by year and month, so two Decembers stay apart", () => {
+    const now = new Date(2026, 11, 20, 10, 0);
+    const groups = groupByPeriod(
+      [at("a", new Date(2026, 11, 1, 9, 0)), at("b", new Date(2025, 11, 1, 9, 0))],
+      now,
+      "en-GB",
+    );
+    expect(groups.map((g) => [g.key, g.label])).toEqual([
+      ["2026-12", "December"],
+      ["2025-12", "December 2025"],
+    ]);
+  });
+});
+
+describe("row and rail times", () => {
+  const now = new Date(2026, 11, 3, 12, 0);
+
+  it("a row says the time today and yesterday, else a short day", () => {
+    expect(rowWhen(new Date(2026, 11, 3, 9, 5).toISOString(), now, "en-GB")).toBe("9:05");
+    expect(rowWhen(new Date(2026, 11, 2, 21, 0).toISOString(), now, "en-GB")).toBe("21:00");
+    expect(rowWhen(new Date(2026, 10, 30, 9, 0).toISOString(), now, "en-GB")).toBe("Mon 30 Nov");
+    expect(rowWhen(new Date(2025, 10, 30, 9, 0).toISOString(), now, "en-GB")).toBe(
+      "Sun, 30 Nov 2025",
+    );
+  });
+
+  it("a project's last activity counts calendar days", () => {
+    expect(lastActive(new Date(2026, 11, 3, 11, 50).toISOString(), now)).toBe("10 min ago");
+    expect(lastActive(new Date(2026, 11, 3, 9, 0).toISOString(), now)).toBe("3 h ago");
+    // 13 hours ago, but on yesterday's date.
+    expect(lastActive(new Date(2026, 11, 2, 23, 0).toISOString(), now)).toBe("Yesterday");
+    expect(lastActive(new Date(2026, 10, 29, 9, 0).toISOString(), now)).toBe("4 days ago");
   });
 });

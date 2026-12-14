@@ -229,6 +229,34 @@ describe("the Settings sheet", () => {
     }
   });
 
+  it("names each group's list by its heading, and the index is one Tab stop moved with the arrow keys", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    const index = await screen.findByRole("navigation", { name: "Settings sections" });
+    for (const list of within(index).getAllByRole("list")) {
+      const labelledBy = list.getAttribute("aria-labelledby") ?? "";
+      expect(labelledBy).not.toMatch(/\s/);
+      expect(document.getElementById(labelledBy)?.tagName).toBe("H3");
+    }
+    const entries = within(index).getAllByRole("button");
+    expect(entries.map((b) => b.tabIndex)).toEqual(entries.map((_, i) => (i === 0 ? 0 : -1)));
+    entries[0]?.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(entries[1]);
+    await user.keyboard("{End}");
+    expect(document.activeElement).toBe(entries.at(-1));
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(entries.at(-1));
+    await user.keyboard("{Home}");
+    expect(document.activeElement).toBe(entries[0]);
+    await user.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(entries[0]);
+    // Enter opens the page, and that entry becomes the one Tab stop.
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(entries[1]?.getAttribute("aria-current")).toBe("page");
+    expect(entries.map((b) => b.tabIndex)).toEqual(entries.map((_, i) => (i === 1 ? 0 : -1)));
+  });
+
   it("renders through the shell's Settings slot", async () => {
     renderSheet({}, true);
     expect(await screen.findByRole("heading", { name: "Graphics quality", level: 2 })).toBeTruthy();
@@ -480,6 +508,25 @@ describe("Backup", () => {
     await waitFor(() => expect(called("setBackupSettings").at(-1)?.params).toEqual({ keep: 3 }));
   });
 
+  it("sends the same number again after a save that failed", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    const backups = await section("Backup");
+    const keep = (await within(backups).findByLabelText("Backups to keep")) as HTMLInputElement;
+    await waitFor(() => expect(keep.value).toBe("7"));
+    host.handlers.setBackupSettings = () => {
+      throw new Error("The settings file is locked.");
+    };
+    await user.clear(keep);
+    await user.type(keep, "3");
+    await user.tab();
+    await waitFor(() => expect(called("setBackupSettings")).toHaveLength(1));
+    await within(backups).findByRole("alert");
+    keep.focus();
+    await user.tab();
+    await waitFor(() => expect(called("setBackupSettings")).toHaveLength(2));
+  });
+
   it("exports everything into a folder the person picks", async () => {
     kepler.pickFolder.mockResolvedValue(String.raw`D:\Export`);
     const user = userEvent.setup();
@@ -523,7 +570,7 @@ describe("Backup while a long call runs (fix round 1)", () => {
     // The dialog has done its asking: it closes, and the section says the restore is running.
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(within(backups).getByText(/Restoring/)).toBeTruthy();
-    expect((restoreButton() as HTMLButtonElement).disabled).toBe(true);
+    expect(restoreButton().getAttribute("aria-disabled")).toBe("true");
     await user.click(restoreButton());
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(called("restoreBackup")).toHaveLength(1);
@@ -533,7 +580,7 @@ describe("Backup while a long call runs (fix round 1)", () => {
     renderSheet();
     backups = await section("Backup");
     expect(await within(backups).findByText(/Restoring/)).toBeTruthy();
-    await waitFor(() => expect((restoreButton() as HTMLButtonElement).disabled).toBe(true));
+    await waitFor(() => expect(restoreButton().getAttribute("aria-disabled")).toBe("true"));
 
     // Long after 10 s the host answers: the safety backup is reported.
     await act(async () =>
@@ -542,7 +589,7 @@ describe("Backup while a long call runs (fix round 1)", () => {
     expect(
       await within(backups).findByText(/What you had before is kept as the newest backup/),
     ).toBeTruthy();
-    expect((restoreButton() as HTMLButtonElement).disabled).toBe(false);
+    expect(restoreButton().getAttribute("aria-disabled")).toBeNull();
     expect(called("restoreBackup")).toHaveLength(1);
   });
 
@@ -626,7 +673,7 @@ describe("Backup while a long call runs (fix round 1)", () => {
     const backups = await section("Backup");
     await user.click(await within(backups).findByRole("button", { name: "Back up now" }));
     const working = await within(backups).findByRole("button", { name: "Backing up…" });
-    expect((working as HTMLButtonElement).disabled).toBe(true);
+    expect(working.getAttribute("aria-disabled")).toBe("true");
     await user.click(working);
     expect(called("backupNow")).toHaveLength(1);
     await act(async () => answer.resolve({ path: `${BACKUPS}\\kepler-20261204-130000-000.db` }));

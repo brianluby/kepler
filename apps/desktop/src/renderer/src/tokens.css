@@ -1,6 +1,9 @@
 /*
  * Every color, shadow, radius, font and easing in the app. Space spec §10.
- * Contrast dark (Agreed 2026-12-05): a near-black void, solid 1px lines, small corners. One cool
+ * Contrast dark (Agreed 2026-12-05), layered (Agreed 2026-12-13, from the Sessions sheet, now
+ * app-wide): a near-black void; sheets a step up; sunken wells (rails, fields, tab tracks) and
+ * lifted panes and cards on them; edges 1.6px thick (--line-width); rounded-square corners
+ * (16/14/12/10/6). One cool
  * accent (2026-12-07), used sparingly: links, text selection and the caret, checked controls,
  * search matches, the active search result and the undo action. Primary buttons, the active dock
  * pill and focus rings stay white. State is still never colour alone: it keeps a second cue
@@ -14,22 +17,25 @@
 
   /* Surfaces: the void, then each floating surface a small step up */
   --void: #08090a; /* the scene background; the window behind the islands */
-  --sheet: #0f1012; /* the dock, sheets, the palette: every floating surface */
-  --panel: #0d0e10; /* the reading panel and the Settings window: a touch deeper */
-  --raised: #17181b; /* hover rows, inputs, quiet buttons */
-  --popover: #111214; /* small menus and the Activity popover */
+  --sheet: #111215; /* the dock, sheets, the palette: every floating surface */
+  --panel: #0e0f11; /* the reading panel and the Settings window: a touch deeper */
+  --raised: #1e1f23; /* hover rows, a chosen tab or chip, a key cap */
+  --popover: #16171a; /* small menus and the Activity popover */
 
   /* Text, brightest to quietest */
   --text: #f4f4f2; /* titles, active items, selection */
   --body: #e6e7e9; /* long memory and document text */
-  --text-secondary: #bcbdc1;
-  --tertiary: #9d9fa5; /* counts, metadata, small mono text */
-  --muted: #6e7076; /* icons, placeholders, large text only */
+  --text-secondary: #c6c7cb;
+  --tertiary: #a4a6ac; /* counts, metadata, small mono text */
+  --muted: #7d7f85; /* icons, placeholders: 4.5:1 on the wells */
 
-  /* Lines: solid, 1px */
-  --hairline: #2a2c31; /* borders, rings, dividers between controls */
-  --divider: #1e2024; /* quieter dividers inside a surface */
-  --line-strong: #3a3c42; /* a border under the pointer */
+  /* Lines: solid, --line-width thick (2026-12-13). 1.6px is two device pixels at Windows' 125%
+     scale, so borders and rings land on whole pixels there; at 100% a border snaps to 1px. Quiet
+     dividers inside a surface stay 1px. */
+  --line-width: 1.6px;
+  --hairline: #2d2f35; /* borders, rings, dividers between controls */
+  --divider: #1f2125; /* quieter dividers inside a surface, 1px */
+  --line-strong: #45474d; /* a border under the pointer */
 
   /* The accent: one cool hue, the sun's opposite, a little stronger than the planet ramps so it
      reads as the interface and not as a project. 9:1 on the void. Never a surface or a fill. */
@@ -92,15 +98,41 @@
 
   /* Elevation: a solid 1px line, a faint top light, a deep soft shadow */
   --elevation-island:
-    0 0 0 1px var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 0 0 var(--line-width) var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 24px 64px -16px rgba(0, 0, 0, 0.65);
   --elevation-popover:
-    0 0 0 1px var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 0 0 var(--line-width) var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 16px 40px rgba(0, 0, 0, 0.6);
   --elevation-window:
-    0 0 0 1px var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 0 0 var(--line-width) var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 32px 80px rgba(0, 0, 0, 0.65);
-  --ring-hairline: 0 0 0 1px var(--hairline);
+  --ring-hairline: 0 0 0 var(--line-width) var(--hairline);
+  /* The Ctrl+K palette: the popover's drop alone, no edge or top light (2026-12-13). */
+  --shadow-palette: 0 16px 40px rgba(0, 0, 0, 0.6);
+
+  /* Layered depth, app-wide (Agreed 2026-12-13, first on the Sessions sheet): a sunken well below
+     the sheet, lifted panes and cards above it, white edges at a low alpha (so they read on every
+     one of these surfaces) drawn --line-width thick, and soft shadows with a faint highlight along
+     the top edge. Rails, search fields, inputs, tab tracks: --well with --recess. Reading panes,
+     cards, setting groups: --lifted with an --edge-2 ring and --rim-top. */
+  --well: #0a0b0d; /* sunken: rails, fields, tab tracks, a run's steps */
+  --lifted: #17181b; /* raised: reading panes, cards, setting groups, popovers */
+  --tint-1: rgba(255, 255, 255, 0.035); /* a quiet button's fill */
+  --tint-2: rgba(255, 255, 255, 0.055); /* a rail row under the pointer */
+  --edge-1: rgba(255, 255, 255, 0.07);
+  --edge-2: rgba(255, 255, 255, 0.1);
+  --edge-3: rgba(255, 255, 255, 0.17); /* an edge under the pointer */
+  --shade: rgba(0, 0, 0, 0.55); /* the dark side of a small planet, a thumb's drop */
+  --no-project-dark: #2a2b2e; /* a planet swatch for no project, from dark to light */
+  --no-project-light: #b0b1b5;
+  --success-tint: rgba(130, 203, 146, 0.1); /* behind a run's check mark, always with the mark */
+  --failure-tint: rgba(242, 109, 109, 0.12); /* behind a failed step's cross, always with words */
+  --rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --recess:
+    inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 var(--line-width) rgba(255, 255, 255, 0.06);
+  --recess-on: inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 var(--line-width) var(--edge-3);
+  --lift-1: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 18px -6px rgba(0, 0, 0, 0.55);
+  --lift-3: 0 2px 6px rgba(0, 0, 0, 0.5), 0 30px 80px -20px rgba(0, 0, 0, 0.75);
 
   /* Project ramps: the grey planet texture mapped from dark to light. None in the amber band. */
   --ramp-slate-blue-dark: #2b3542;
@@ -134,13 +166,15 @@
   --ramp-glacier-mid: #5e9aa3;
   --ramp-glacier-light: #c3e2e6;
 
-  /* Corners are small and follow size */
-  --radius-window: 14px; /* the Settings window */
-  --radius-island: 12px; /* the dock and what unfolds from it, the palette, the reading panel */
-  --radius-card: 8px; /* cards, popovers */
-  --radius-row: 6px;
-  --radius-button: 6px;
-  --radius-small: 4px; /* key caps, tooltips, small buttons */
+  /* Corners: rounded squares that follow size, each step nested inside the one above it with
+     about 4px of padding (Agreed 2026-12-13, replacing 14/12/8/6/4) */
+  --radius-window: 18px; /* the Settings window */
+  --radius-island: 16px; /* the dock and what unfolds from it, the palette, the reading panel */
+  --radius-well: 14px; /* rails and reading panes inside a sheet */
+  --radius-card: 12px; /* cards, popovers, setting groups */
+  --radius-row: 10px;
+  --radius-button: 10px;
+  --radius-small: 6px; /* key caps, tooltips, small buttons */
   --radius-pill: 999px;
 
   /* Motion: one curve, three lengths (space spec §9). 160 for hovers, presses, menus and exits;

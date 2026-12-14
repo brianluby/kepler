@@ -1,13 +1,24 @@
-/* Sessions as a list and a preview (Agreed 2026-12-08). The list is narrow and dense and says what
-   each session was about; the preview reads the chosen one. Every line of the list, headings
-   included, is a fixed 56px so it can be windowed. Selection is a tint plus a ring; nothing
-   animates on selection, because the arrow keys move it all day. */
+/* The Sessions sheet (redesigned, Agreed 2026-12-13): a bar of agent chips, the search and
+   Archived; then three columns: a sunken projects rail, the list grouped by period, and a raised
+   reading pane (sessions/ReadingPane.module.css). This sheet alone uses the rounder corners
+   (12/10/8/6/4) and the layered depth of the --well, --lifted, --edge-*, --recess and --lift-*
+   tokens. Every line of the list has a fixed height by type (list-model.ts) so it can be windowed;
+   selection is a raised tint plus a full ring, and nothing animates on it, since the arrow keys
+   move it all day. */
 .browser {
   container-type: inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+.num {
+  color: var(--tertiary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* ---- The bar ---- */
@@ -17,78 +28,184 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 4px 20px 14px;
+  padding: 0 20px 14px;
 }
 
-.segments {
-  display: inline-flex;
-  min-inline-size: 0;
-  margin: 0;
-  border: 0;
-  padding: 2px;
-  border-radius: 8px;
-  box-shadow: var(--ring-hairline);
+.agentRow {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
-.segment {
+/* The chips wrap rather than scroll, so none is ever hidden behind an edge. */
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chip,
+.moreChip,
+.quiet {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 7px;
-  height: 28px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 13px;
+  white-space: nowrap;
   transition:
     background-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
 }
 
-.segment:hover {
-  color: var(--text);
-}
-
-.segment[aria-pressed="true"] {
-  background: var(--selected);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--selected-ring);
-}
-
-.segment:focus-visible {
-  outline: 2px solid var(--focus);
-}
-
-.segmentCount {
+.moreChip {
   color: var(--tertiary);
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
+  font-size: 12px;
 }
 
-.search {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  min-width: 180px;
-  max-width: 320px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 6px;
+.quiet {
+  background: var(--tint-1);
+  box-shadow: 0 0 0 var(--line-width) var(--edge-2);
+}
+
+.chip:hover,
+.moreChip:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.chip:active,
+.moreChip:active,
+.quiet:active {
+  transform: scale(var(--press-scale));
+}
+
+/* The chosen chip: raised, with the full ring and the top highlight. */
+.chip[aria-checked="true"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
+}
+
+.moreChip[aria-expanded="true"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
+}
+
+.quiet:hover {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 0 0 var(--line-width) var(--edge-3);
+}
+
+.quiet[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring);
+}
+
+/* "+N": connected agents with no sessions yet, below the chip */
+.idle {
+  position: relative;
+  flex: none;
+}
+
+.idlePanel {
+  position: absolute;
+  z-index: var(--layer-popover);
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 230px;
+  padding: 6px;
+  border-radius: var(--radius-card);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-3);
+}
+
+.idlePanel[hidden] {
+  display: none;
+}
+
+.idleNote {
+  margin: 4px 8px 6px;
   color: var(--tertiary);
-  box-shadow: var(--ring-hairline);
+  font-size: 11px;
+}
+
+.idleList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.idleList li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  color: var(--text-secondary);
+}
+
+/* The search: a sunken well */
+.search {
+  position: relative;
+  display: flex;
+  flex: 0 1 300px;
+  align-items: center;
+  gap: 6px;
+  min-width: 160px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0 6px 0 10px;
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
+  color: var(--tertiary);
+  cursor: text;
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.search:hover {
+  box-shadow:
+    var(--recess),
+    0 0 0 var(--line-width) var(--edge-2);
 }
 
 .search:focus-within {
   outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .search input {
   flex: 1;
   min-width: 0;
+  height: 100%;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -100,36 +217,236 @@
   color: var(--tertiary);
 }
 
-.count {
-  margin: 0 0 0 auto;
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.found {
   color: var(--tertiary);
-  font-size: 12.5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--edge-1);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.clear:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.key {
+  padding: 4px 6px;
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-1);
+  color: var(--tertiary);
+  font: 500 10.5px / 1 var(--font-mono);
+}
+
+.search:focus-within .key,
+.search:not([data-empty]) .key {
+  display: none;
+}
+
+/* ---- The body: rail | list | reading pane ---- */
+.body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 216px minmax(280px, 400px) minmax(0, 1fr);
+  min-height: 0;
+  padding: 0 10px 10px;
+}
+
+/* ---- The projects rail, sunken ---- */
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-right: 10px;
+  padding: 8px;
+  overflow: auto;
+  border-radius: var(--radius-well);
+  background: var(--well);
+  box-shadow: var(--recess);
+}
+
+.railList {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.railHeading {
+  margin: 14px 10px 6px;
+  color: var(--tertiary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.project {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.project:hover {
+  background: var(--tint-2);
+  color: var(--text);
+}
+
+.project[aria-checked="true"],
+.project[aria-checked="true"]:hover {
+  background: transparent;
+  color: var(--text);
+}
+
+/* The chosen project: a raised thumb under it, sliding from one to the next. */
+.railThumb {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-radius: var(--radius-row);
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
+  transform: translateY(var(--y, 0));
+}
+
+.railThumb[data-glide] {
+  transition:
+    transform calc(var(--dur) * var(--motion)) var(--ease),
+    height calc(var(--dur) * var(--motion)) var(--ease);
+}
+
+.projectText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.projectName {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectSub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--tertiary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.projectAgents {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.projectCount {
+  align-self: start;
+  padding-top: 2px;
+  color: var(--tertiary);
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
-.archived {
-  box-shadow: var(--ring-hairline);
+/* A small planet, lit from the sun's side, with a soft drop under it. */
+.swatch {
+  display: inline-grid;
+  justify-self: center;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 var(--line-width) var(--edge-1),
+    0 2px 4px var(--shade);
 }
 
-/* ---- The panes ---- */
-.panes {
+/* Every project: a ring around a dot. */
+.allSwatch {
   position: relative;
-  display: grid;
-  flex: 1;
-  grid-template-columns: var(--list-w, 460px) minmax(0, 1fr);
-  min-height: 0;
-  border-top: 1px solid var(--hairline);
+  justify-self: center;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--tertiary);
+  border-radius: 50%;
 }
 
+.allSwatch::after {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  content: "";
+}
+
+.railFoot {
+  display: flex;
+  gap: 8px;
+  margin: auto 0 0;
+  padding: 14px 10px 4px;
+  border-top: 1px solid var(--edge-1);
+  color: var(--tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.railFoot svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+}
+
+/* ---- The list ---- */
 .list {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-right: 1px solid var(--hairline);
+  margin-right: 10px;
 }
 
-/* The ring sits on the selected row (below); with no row selected the list itself shows it. */
+/* The ring sits on the selected line (below); with none selected the list itself shows it. */
 .list:focus-visible {
   outline: none;
 }
@@ -143,92 +460,156 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  padding: 0 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 10px;
   scrollbar-width: thin;
-  scrollbar-color: var(--muted) transparent;
 }
 
 .spacer {
   position: relative;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
-/* A day: the label sits at the foot of its 56px, so the space above it separates the days. */
-.dayHead {
+/* A group's heading and its rows line up on the same 12px inset. */
+.group,
+.row {
   position: absolute;
   right: 0;
   left: 0;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  height: 56px;
-  padding: 0 10px 10px;
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.dayCount {
-  color: var(--tertiary);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 400;
-}
-
-/* ---- Rows ---- */
-.row,
-.foldRow {
-  position: absolute;
-  right: 0;
-  left: 0;
-  display: grid;
-  height: 56px;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  border-radius: var(--radius-row);
+  padding: 0 12px;
+  border-radius: var(--radius-card);
   cursor: default;
+}
+
+.group {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.group:hover {
+  color: var(--text);
+}
+
+.group .num {
+  margin-left: auto;
+}
+
+.chevron {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  color: var(--tertiary);
+  /* Turned down when open. The turn is the state; under reduced motion it cuts. */
+  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
+}
+
+.group[aria-expanded="true"] .chevron,
+.row[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+.row {
+  display: grid;
+  height: 60px;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 4px 10px;
   transition: background-color var(--dur-fast) var(--ease);
 }
 
 .row[data-nested] {
-  padding-left: 30px;
+  padding-left: 28px;
 }
 
 @media (hover: hover) {
-  .row:hover,
-  .foldRow:hover {
+  .row:hover {
     background: var(--raised);
   }
 }
 
 .row[aria-selected="true"],
-.foldRow[aria-selected="true"] {
-  background: var(--selected);
-  box-shadow: inset 0 0 0 1px var(--selected-ring);
+.group[aria-selected="true"] {
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
 }
 
 .list:focus-visible .row[aria-selected="true"],
-.list:focus-visible .foldRow[aria-selected="true"] {
+.list:focus-visible .group[aria-selected="true"] {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
-.dot {
-  justify-self: center;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--no-project);
+.rowAgent {
+  display: grid;
+  place-items: center;
+  color: var(--tertiary);
 }
 
-.row > .dot {
-  align-self: start;
-  margin-top: 15px;
+.rowTitle {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-memory);
+  font-weight: var(--weight-memory-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowTitle[data-quiet] {
+  color: var(--text-secondary);
+}
+
+.rowMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rowLine {
+  display: flex;
+  grid-column: 2 / 4;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tertiary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.rowProject {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+}
+
+.gist {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--no-project);
 }
 
 /* About me is the sun: a ring, not a fill. */
@@ -237,36 +618,10 @@
   box-shadow: inset 0 0 0 1.5px var(--about-me);
 }
 
-.text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.title,
-.line,
-.foldTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.title,
-.foldTitle {
+.row mark {
+  border-radius: var(--radius-small);
+  background: var(--mark);
   color: var(--text);
-  font-family: var(--font-memory);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.foldTitle {
-  color: var(--text-secondary);
-}
-
-.line {
-  color: var(--text-secondary);
-  font-size: 12.5px;
 }
 
 /* A summary's state: quiet words after a small shape, never colour alone. */
@@ -275,7 +630,6 @@
   align-items: center;
   gap: 7px;
   color: var(--tertiary);
-  font-size: 12.5px;
 }
 
 .state::before {
@@ -283,7 +637,6 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--tertiary);
   content: "";
 }
@@ -304,203 +657,30 @@
   box-shadow: inset 0 0 0 1.5px var(--text);
 }
 
-.when {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.time,
-.length {
+.noMatch {
+  padding: 48px 24px;
   color: var(--tertiary);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-align: center;
 }
 
-.length {
-  color: var(--tertiary);
-}
-
-/* ---- A fold of short sessions ---- */
-.chevron {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 18px;
-  color: var(--tertiary);
-  /* The turn is the state; under reduced motion it cuts instead of gliding. */
-  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
-}
-
-.chevron svg {
-  width: 12px;
-  height: 12px;
-}
-
-.foldRow[data-open] .chevron {
-  transform: rotate(90deg);
-}
-
-/* The edge between list and preview: drag it, use the arrow keys, or double-click to reset. */
-.panes > .splitter[role="separator"] {
-  left: calc(var(--list-w, 460px) - 4px);
-}
-
-/* ---- The preview ---- */
-.preview {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 28px 36px 32px;
-}
-
-.preview > * {
-  max-width: 620px;
+.noMatch p {
   margin: 0;
 }
 
-.where,
-.kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.noMatch .noMatchTitle {
+  margin-bottom: 4px;
   color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.heading {
-  margin-top: -14px;
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 8px 24px;
-  padding: 14px 0;
-  border-top: 1px solid var(--hairline);
-  border-bottom: 1px solid var(--hairline);
-  font-size: 13px;
-}
-
-.facts > div {
-  display: contents;
-}
-
-.facts dt {
-  color: var(--tertiary);
-}
-
-.facts dd {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mono {
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-.subhead {
-  margin: 0 0 8px;
-  color: var(--text-secondary);
-  font-size: 12.5px;
   font-weight: 500;
 }
 
-.summary p {
-  margin: 0;
-  color: var(--text);
-  font-family: var(--font-memory);
-  font-size: 15px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.pending {
+/* ---- The reading pane's slot ---- */
+.paneSlot {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  box-shadow: var(--ring-hairline);
+  min-width: 0;
+  min-height: 0;
 }
 
-.quiet {
-  color: var(--text-secondary);
-  font-size: 13.5px;
-  line-height: 1.55;
-}
-
-.saved ul {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.saved li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--body);
-  font-family: var(--font-memory);
-  font-size: 14px;
-}
-
-/* A memory saved: a small moon, as in the space. */
-.saved li::before {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--tertiary);
-  content: "";
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 8px;
-}
-
-/* Too narrow for two panes: the list alone, and Enter opens the session page. */
-@container (max-width: 720px) {
-  .panes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .preview,
-  .panes > .splitter[role="separator"] {
-    display: none;
-  }
-
-  .list {
-    border-right: 0;
-  }
-}
-
-/* ---- Nothing to show ---- */
+/* ---- Nothing at all to show ---- */
 .empty {
   display: flex;
   flex: 1;
@@ -509,7 +689,6 @@
   justify-content: center;
   gap: 10px;
   padding: 48px 24px;
-  border-top: 1px solid var(--hairline);
   color: var(--text-secondary);
   text-align: center;
 }
@@ -520,24 +699,71 @@
 
 .emptyTitle {
   color: var(--text);
-  font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 600;
 }
 
-/* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
-   are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
-@media (forced-colors: active) {
-  .segments:not(:focus-visible),
-  .search:not(:focus-visible),
-  .archived:not(:focus-visible),
-  .pending:not(:focus-visible) {
-    outline: 1px solid ButtonText;
+/* ---- Narrow ---- */
+/* The rail folds to its planets; each keeps its name as its label and tooltip. */
+@container (max-width: 960px) {
+  .body {
+    grid-template-columns: 60px minmax(250px, 320px) minmax(0, 1fr);
   }
 
-  .segment[aria-pressed="true"]:not(:focus-visible),
-  .row[aria-selected="true"]:not(:focus-visible),
-  .foldRow[aria-selected="true"]:not(:focus-visible) {
+  .rail {
+    padding: 8px 6px;
+  }
+
+  .railHeading,
+  .railFoot,
+  .projectText,
+  .projectCount {
+    display: none;
+  }
+
+  .project {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 11px 0;
+  }
+
+  .search {
+    flex-basis: 220px;
+  }
+}
+
+/* Too narrow for the pane: the list alone, and Enter opens the session's page. */
+@container (max-width: 640px) {
+  .body {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+
+  .paneSlot {
+    display: none;
+  }
+
+  .list {
+    margin-right: 0;
+  }
+}
+
+/* Windows' contrast themes remove box-shadow, so the edges, wells and the chosen states drawn
+   with one are drawn again as outlines, in system colours. Focus rings stay the app's own. */
+@media (forced-colors: active) {
+  .rail,
+  .search:not(:focus-within),
+  .quiet:not(:focus-visible),
+  .idlePanel,
+  .key {
+    outline: 1px solid CanvasText;
+  }
+
+  .chip[aria-checked="true"]:not(:focus-visible),
+  .quiet[aria-pressed="true"]:not(:focus-visible),
+  .moreChip[aria-expanded="true"]:not(:focus-visible),
+  .railThumb,
+  .row[aria-selected="true"],
+  .group[aria-selected="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -546,11 +772,5 @@
   .dot[data-about] {
     box-sizing: border-box;
     border: 1.5px solid CanvasText;
-  }
-
-  .segment[aria-pressed="true"]:focus-visible {
-    /* selected and focused: a double line, so the choice shows through the focus */
-    outline: 4px double Highlight;
-    outline-offset: -4px;
   }
 }

@@ -161,8 +161,18 @@
   transform: scale(var(--press-scale));
 }
 
+.row:hover {
+  background: var(--tint-2);
+  color: var(--text);
+}
+
+/* The row the pointer is on, here or in the scene: raised, with an edge and a faint top light. */
 .row[data-hovered] {
   background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--edge-3),
+    var(--lift-1);
   color: var(--text);
 }
 
@@ -224,13 +234,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Under a long section: the rest of its rows on asking. A quiet text button. */
+/* Under a long section: the rest of its rows on asking. A quiet chip. */
 .more {
-  margin: 4px 0 0 10px;
-  padding: 4px 8px;
+  margin: 6px 0 0 10px;
+  padding: 5px 10px;
   border: 0;
   border-radius: var(--radius-button);
-  background: transparent;
+  background: var(--tint-1);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
   color: var(--text-secondary);
   font: inherit;
   font-size: 12px;
@@ -238,6 +251,9 @@
 
 .more:hover {
   background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-3);
   color: var(--text);
 }
 
@@ -251,5 +267,15 @@
 @media (forced-colors: active) {
   .list {
     outline: 1px solid CanvasText;
+  }
+
+  .row[data-hovered]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .more {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
   }
 }

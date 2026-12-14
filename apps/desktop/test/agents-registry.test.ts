@@ -56,8 +56,8 @@ describe("the agent table", () => {
       "antigravity",
       "zed",
     ]);
-    // Simple Icons has no Antigravity mark: it is drawn as a letter monogram.
-    expect(AGENT_INFO.antigravity.mark).toBeNull();
+    // Every agent has a mark now; Antigravity's comes from LobeHub Icons.
+    expect(AGENT_INFO.antigravity.mark).not.toBeNull();
     for (const client of CONNECT_CLIENTS) {
       expect(AGENT_INFO[client].name.length).toBeGreaterThan(0);
       expect(AGENT_INFO[client].homepage).toMatch(/^https:\/\//);
