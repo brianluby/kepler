@@ -2,6 +2,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -142,7 +143,9 @@ describe("scan", () => {
     expect(r.found).toHaveLength(1);
     const f = r.found[0];
     expect(f?.path).toBe(join(root, "linked", "SKILL.md"));
-    expect(f?.realPath.toLowerCase()).toBe(join(elsewhere, "linked", "SKILL.md").toLowerCase());
+    expect(f?.realPath.toLowerCase()).toBe(
+      realpathSync.native(join(elsewhere, "linked", "SKILL.md")).toLowerCase(),
+    );
     expect(f?.read?.name).toBe("linked");
   });
 
@@ -251,7 +254,7 @@ describe("sync", () => {
     const installs = installsForSkill(store.db, id);
     expect(installs.map((i) => i.agent)).toEqual(["claude-code", "shared"]);
     expect(installs[0]?.real_path.toLowerCase()).toBe(
-      join(shared, "caveman", "SKILL.md").toLowerCase(),
+      realpathSync.native(join(shared, "caveman", "SKILL.md")).toLowerCase(),
     );
     expect(listSkillVersions(store.db, id)).toHaveLength(1);
 

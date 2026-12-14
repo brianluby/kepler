@@ -280,20 +280,25 @@ describe("host: removal follow-up and linked sources", () => {
     store.close();
   });
 
-  it("finds the sources whose installs lie under a root", async () => {
+  it("matches linked source roots in either direction without matching partial paths", async (ctx) => {
     const sb = sandbox();
-    const store = freshStore();
     skill(sb.agentsSkills, "real", "R.");
+    mkdirSync(sb.env.KEPLER_CLAUDE_HOME, { recursive: true });
     try {
-      symlinkSync(join(sb.agentsSkills, "real"), join(sb.claudeSkills, "real"), "junction");
-    } catch {
-      return; // this machine doesn't allow links
+      symlinkSync(sb.agentsSkills, sb.claudeSkills, "junction");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+      return ctx.skip();
     }
-    await syncSkills(store, { env: sb.env });
-    expect(sourcesLinkedInto(store.db, sb.agentsSkills, "shared")).toEqual(["claude-code"]);
-    expect(sourcesLinkedInto(store.db, sb.claudeSkills, "claude-code")).toEqual(["shared"]);
-    expect(sourcesLinkedInto(store.db, join(sb.agentsSkills, "rea"), "x")).toEqual([]);
-    store.close();
+    const store = freshStore();
+    try {
+      await syncSkills(store, { env: sb.env });
+      expect(sourcesLinkedInto(store.db, sb.agentsSkills, "shared")).toEqual(["claude-code"]);
+      expect(sourcesLinkedInto(store.db, sb.claudeSkills, "claude-code")).toEqual(["shared"]);
+      expect(sourcesLinkedInto(store.db, join(sb.agentsSkills, "rea"), "x")).toEqual([]);
+    } finally {
+      store.close();
+    }
   });
 
   it("a change under ~/.agents also rescans claude-code, whose link no watcher sees", async () => {

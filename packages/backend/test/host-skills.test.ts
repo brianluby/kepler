@@ -75,6 +75,48 @@ describe("host skill library", () => {
     rmSync(sb.root, { recursive: true, force: true });
   });
 
+  it("serves both versions to the Skills tab after a manual Codex rescan", async () => {
+    const sb = sandbox();
+    const dir = join(sb.env.KEPLER_CODEX_HOME, "skills");
+    const store = openStore({ dataDir: freshDataDir() });
+    // Keep scheduled scans out of the manual rescan path.
+    const host = createHost(store, { skills: { env: sb.env, scanDelayMs: 60_000 } });
+    try {
+      skill(dir, "release-check", "First revision.");
+      const scan = (id: number) => host.handle({ id, method: "resyncSkills", params: {} });
+      expect(await scan(1)).toMatchObject({ ok: true, result: { created: 1 } });
+      skill(dir, "release-check", "Second revision.");
+      expect(await scan(2)).toMatchObject({ ok: true, result: { textChanged: 1 } });
+      expect(await scan(3)).toMatchObject({ ok: true, result: { textChanged: 0 } });
+
+      const result = await host.handle({
+        id: 4,
+        method: "getSkill",
+        params: { skill: "release-check", include_version_bodies: true },
+      });
+      expect(result).toMatchObject({
+        ok: true,
+        result: {
+          versions: expect.arrayContaining([
+            expect.objectContaining({
+              current: false,
+              body: expect.stringContaining("First revision."),
+            }),
+            expect.objectContaining({
+              current: true,
+              body: expect.stringContaining("Second revision."),
+            }),
+          ]),
+        },
+      });
+      expect(result).toHaveProperty("result.versions.length", 2);
+    } finally {
+      host.close();
+      store.close();
+      rmSync(sb.root, { recursive: true, force: true });
+    }
+  });
+
   it("is off unless asked for", async () => {
     const sb = sandbox();
     skill(sb.skills, "quiet", "Q.");

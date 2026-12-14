@@ -68,6 +68,9 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ### Fixed
 
+- **Linked skills stay in sync.** When two agents share a skill through a folder link, editing
+  the file now refreshes both copies in Skills even when the watched folder itself is a link.
+
 - **Settings works better from the keyboard and with a screen reader.** A button, box or list
   that saves no longer throws the keyboard focus away while it works. The list of pages on the
   left is now a single Tab stop that you move through with the arrow keys. "Your data" is read
