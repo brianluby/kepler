@@ -1,9 +1,9 @@
 # Kepler: core functionalities
 
-Date: 2026-12-02
-Status: draft; the user's answers of 2026-12-02 are folded in
+Updated 2026-12-14
+Status: feature inventory and implementation notes
 
-This is the full list of what Kepler does and every control it has. It covers what Claude does through the memory server and hooks, and what the user does in the desktop app. It says **what** each feature does and **who** uses it. It doesn't say how it's built (that's the [architecture](../architecture/README.md) discussion) or exactly how it looks (that's the space spec, Agreed 2026-12-04).
+This guide covers the desktop controls, MCP tools and background jobs. See the [architecture](../architecture/README.md) for implementation details and the [galaxy design](../specs/2026-12-14-knowledge-galaxy-design.md) for the space view.
 
 ## The main rule: Claude can do what the user can do *(Agreed)*
 
@@ -18,7 +18,7 @@ Kept out of Claude's reach, on purpose *(Proposed)*:
 ## How to read this
 
 **Status** on every row:
-- **Agreed:** the user said it, or it's in the agreed space spec.
+- **Agreed:** the user said it, or it's in the agreed galaxy design.
 - **Proposed:** Claude's call, in the spec or here. The user can overrule it.
 - **Builder:** left to whoever builds it.
 - **, done** after a label means the item is built (milestone 1, milestone 2 for the rows of §2 and §3, milestone 3 for the app). In the tables with no Status column, **done** goes in the M column. What milestone 3 left open is in its follow-ups.
@@ -31,10 +31,10 @@ Kept out of Claude's reach, on purpose *(Proposed)*:
 | 1 | Core + memory server, with every tool in §1. Usable from Claude with no window. |
 | 2 | Claude Code hooks + background summarizing. Delivers Monday→Tuesday. |
 | 3 | Desktop app shell: tokens, dock, Ctrl+K, reading panel with history, List, Sessions, Projects and Settings sheets, first run, installer, a minimal space. |
-| 4 | The space: layout, planets, moons, links, labels, focus and zoom. |
+| 4 | Galaxy, topic organization, links, focus and zoom. |
 | 5 | Project documents in the app: folder tree, editor, re-index on outside edits. |
 
-Until milestone 4 the app opens with the List sheet showing over a minimal space. The assistant panel is later work (§12).
+Kepler opens on the galaxy. If WebGL is unavailable, it opens Memories.
 
 ---
 
@@ -53,13 +53,17 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 | `memory_list(project?, general?, kinds?, pinned?, source?, archived?, changed_since?, changed_before?, ids?, sort?, offset?, limit?, include_body?)` | Lists memories page by page without a query (newest change first, created or title), with a total and the next offset. Snippets by default, full bodies on request (50 a page), or several memories by id. Session summaries are left out unless asked for. Answers "list all my memories". | Proposed 2026-12-08, done |
 | `memory_stats()` | Counts what Kepler holds: memories by kind and source, pinned, archived and general; sessions by client, unsummarized and unfiled; each project's memories, sessions and documents. | Proposed 2026-12-08, done |
 | `memory_get(id)` | One memory in full: body, kind, project, pinned, source, links, the session it came from. | Proposed, done |
-| `memory_save(title, body, kind, project?, pinned?, links?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. | Proposed, done |
+| `memory_save(title, body, kind, project?, pinned?, links?, topic?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. | Proposed, done |
 | `memory_update(id, title?, body?, kind?, project?, pinned?, reason?)` | Edits a memory, including pinning it and moving it to another project. The old version goes into its history. | Proposed, done |
 | `memory_update_many(ids, project?, pinned?, kind?, archived?, reason?)` | The app's bulk actions: one change to up to 200 memories in one transaction, a history version for each. A wrong id changes nothing; a session summary moves only with its session. | Proposed 2026-12-08, done |
 | `memory_merge(keep, other, body?, reason?)` | Merges a duplicate into `keep` (with an optional combined text). `other` is archived with a `supersedes` link. Both histories stay. | Agreed, done |
 | `memory_forget(id, reason?)` / `memory_restore(id)` | Archives a memory, or brings an archived one back. | Proposed, done |
 | `memory_history(id)` | Every version: who changed it, when, why. | Agreed, done |
 | `memory_restore_version(id, version)` | Makes an old version current. This is a new version itself, so nothing is lost. | Proposed, done |
+
+### Topics
+
+Use `topic_list` to inspect assignments and request suggestions. Use `topic_edit` to create, rename, split or merge topics, move memories or undo a change. Omit the project for About me. Pass a topic name to `memory_save` to file a new memory immediately.
 
 ### 1.2 Links
 
@@ -74,7 +78,7 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 |---|---|---|
 | `project_list(include_archived?)` / `project_get(project)` | All projects, or one project's overview: description, color, linked folders, pinned memories, document folder tree. | Proposed, done |
 | `project_create(name, description?, color?)` | Creates a project. Without a color it gets the next free one. From milestone 3, `color` is one of the eight ramps and `surface?` (texture override) is accepted too. | Proposed, done (ramps: milestone 3) |
-| `project_update(project, name?, description?, color?, surface?)` | Renames, re-describes, re-colors a project, or overrides its planet's texture (`surface`, M3). | Proposed, done (`surface` is stored; the texture set comes with milestone 4) |
+| `project_update(project, name?, description?, color?, surface?)` | Updates the project metadata and appearance settings. | Built |
 | `project_archive(project)` / `project_restore(project)` | Hides a project and its memories from the space and briefings, or brings it back. Its folders stop matching while archived. | Agreed, done |
 | `project_link_path(project, path)` | Links a folder on disk to a project. If the folder is linked to another project, the link **moves**; a folder never belongs to two projects. Earlier unfiled sessions from that folder get filed under this project. | Proposed, done |
 | `project_unlink_path(project, path)` | Unlinks a folder. | Proposed, done |
@@ -121,7 +125,7 @@ Kepler keeps a library of the skills installed in the user's coding agents (Clau
 | `skill_search(query, category?, include_removed?, include_archived?, limit?)` | Keyword search plus search by meaning once the model is installed. Answers "which of my skills fits X". Returns summaries, not text. | Proposed, done (back end) |
 | `skill_set_category(skill, category? / clear?)` | Sets a skill's category (the user's choice then wins over the automatic sort), or with `clear` hands it back to the automatic sort. | Proposed, done (back end) |
 
-App-only (not MCP tools): **Rescan now** (the same sync that runs every 5 minutes), **Sort all again** (queues the sort for every installed skill; a chosen category stays), **Archive / Restore** a skill, and **Delete forever** of a skill no agent has any more (refused for any other). `skillStats` (counts by category and by agent) is for the app's overview. The app's Skills section is not built yet; these are available to it through the host. `kepler skills sync` and `kepler skills list` do the sync and a listing from the command line.
+App-only (not MCP tools): **Rescan now** (the same sync that runs every 5 minutes), **Sort all again** (queues the sort for every installed skill; a chosen category stays), **Archive / Restore** a skill, and **Delete forever** of a skill no agent has any more (refused for any other). `skillStats` (counts by category and by agent) is for the app's overview. The Skills sheet uses the same library through the host. `kepler skills sync` and `kepler skills list` do the sync and a listing from the command line.
 
 ---
 
@@ -175,7 +179,7 @@ Runs without the app open, as a separate worker process started by the hooks, MC
 | Extract memories | Pulls new facts, preferences and decisions out of the session as separate memories, checks for duplicates, and links them to the session (`derived_from`). It only adds: a replaced memory gets a `supersedes` link, and one that only disagrees gets a `conflicts_with` link, never an update or archive. | Agreed 2026-12-03, done | 2 |
 | Embed | Gives a memory or document chunk its meaning-vector when the model is ready. | Proposed, done | 1 |
 | Re-index documents | Re-reads Markdown files changed outside the app: a new file becomes a document, an edit becomes a version by "outside editor". Runs in the app's back end when the folder watcher reports a change, once at start, and before the Documents view lists a project (not a queued job). | Proposed, done | 5 |
-| The space's layout | No job: orbits and kind rings are computed from the live data each time the scene is read (the `layout` job was removed 2026-12-05). | Agreed 2026-12-05, done | 4 |
+| Galaxy layout | The renderer computes positions from projects, topics, active memories and explicit links. | Built |
 | Daily backup | Copies the database, keeping the last N. | Proposed, done | 3 |
 | Embed skill | Embeds a skill's text with the local model and sorts it into a category. Waits until the model is installed. | Proposed 2026-12-14, done | 5 |
 | Review skill | For the skills the model is unsure about: a short headless Haiku run (no tools) picks the category and writes a one-line summary. At most 30 a day; off with `skills.haikuReview: false`. | Proposed 2026-12-14, done | 5 |
@@ -205,28 +209,27 @@ Runs without the app open, as a separate worker process started by the hooks, MC
 
 ## 5. The app: always present
 
-The look and behaviour are in the space spec *(Agreed 2026-12-04)*. This section lists the controls.
+See the [galaxy design](../specs/2026-12-14-knowledge-galaxy-design.md) for motion and navigation.
 
 ### 5.1 Window and layout
 
 | What | Status | M |
 |---|---|---|
-| The space fills the window edge to edge. Over it float the dock (bottom centre, a rail of icons), a top bar (the name, the status chip, and a search field that opens Ctrl+K) and the reading panel (right) when a memory is selected. No permanent sidebar. | Agreed (rail 2026-12-05); top bar Proposed; done | 3–4 |
-| List, Sessions and Projects unfold from the dock as one surface with it (width and height glide); Settings opens as its own floating window. The space behind is dimmed and still. Esc, the dock or a click on the dimmed space closes them and the camera is where it was. | Agreed 2026-12-05, done | 4 |
-| Until milestone 4 the space is minimal (void, sun, rings), and the app opens with the List sheet showing. | Proposed, done | 3 |
-| Changes made by Claude while the app is open show up without a reload: new moons fade in, lists and counts update. | Proposed, lists and counts done (moons: milestone 4) | 3–4 |
-| A still world: only the camera moves (spring-damped glides, no overshoot), plus a short opening once per launch and one ripple when a memory arrives. Reduced motion turns glides into cuts and the rest off. | Agreed, camera and opening done (the ripple: milestone 4) | 3–4 |
+| The galaxy fills the window. The left rail opens sheets, the top bar opens search and the reader opens on the right. | Built | 4 |
+| A project or About me opens the organizer with Topics and All memories. | Built | 4 |
+| Project stars and their satellites orbit while the galaxy is active. Drag to turn around the focus and zoom to change the pivot. | Built | 4 |
 
 ### 5.2 Dock and status *(Agreed: minimal chrome)*
 
 | Control | What it does | Status | M |
 |---|---|---|---|
-| The rail | Icons; the active item is a white pill with its label (and count) unfolding beside the icon, the others show theirs in a tooltip. Names for screen readers stay "List, 128 memories". | Agreed 2026-12-05, done | 4 |
+| The rail | Switch views and see counts. | Built | 4 |
 | **Space** | Closes any sheet. Pressed again in the space: glides back to the whole system. | Agreed, done | 3 |
 | **List** (with count) | Opens the List sheet (§6.6). | Agreed, done | 3 |
 | **Sessions** (with count) | Opens the Sessions sheet. | Agreed, done | 3 |
 | **Projects** (with count) | Opens the Projects sheet. | Agreed, done | 3 |
-| **New memory** | Opens the reading panel on an empty memory (§6.5). | Agreed, done | 3 |
+| **Skills** | Browse the library, inspect sources and compare versions (§1.7). | Built | 4 |
+| **New memory** | Opens the new memory page (§6.5). | Built | 3 |
 | **Settings** | Opens the Settings window. | Agreed, done | 3–4 |
 | Status chip | In the top bar, only when there's something to say: "4 sessions waiting for Claude to be ready", "Summarizing 2 sessions", "1 job failed", "Claude Code isn't connected". Click: opens Activity. | Proposed (place), done | 3–4 |
 | Activity popover | A small menu under the chip: one row per kind of work with its count (running, waiting, waiting for Claude, failed, paused, a connection to fix) and its action in place (Retry, Resume, Connect, Reconnect), plus Settings → Background work. Esc or a click elsewhere closes it. | Agreed 2026-12-05 (a menu of its own); rows Proposed; done | 4 |
@@ -235,8 +238,7 @@ The look and behaviour are in the space spec *(Agreed 2026-12-04)*. This section
 
 | What | Status | M |
 |---|---|---|
-| ~~**Settings → Appearance:** System (default), Light, Dark.~~ Removed 2026-12-04: the app is dark only. | Agreed (removed) | 3 |
-| Every color is a token (space spec §10.2: contrast dark, monochrome), including the scene: the void, rings, sun, ramps, links and labels. Nothing is hard-coded. | Agreed 2026-12-05 (values revised from 2026-12-04) | 4 |
+| Interface and scene colors use tokens. | Agreed | 4 |
 | Type is **Geist** and **Geist Mono**, bundled with the app, in place of Inter. | Agreed 2026-12-05 | 4 |
 
 ### 5.4 Keyboard *(Proposed unless marked)*
@@ -247,44 +249,29 @@ The look and behaviour are in the space spec *(Agreed 2026-12-04)*. This section
 | `Ctrl+N` | New memory | 3, done |
 | `Ctrl+,` | Settings | 3, done |
 | `E` | Edit the memory in the reading panel | 3, done |
-| `Esc` | Closes, in order: the palette, the reading panel, a sheet, the focused planet, the search lighting *(Agreed: steps back out)* | 3–4 (palette, panel and sheet done) |
+| Esc | Closes the active overlay or steps back one level in the galaxy. | 4 |
 | `Home` | Glides back to the whole system | 4 |
-| `[` / `]` | Previous / next planet | 4 |
 | `Ctrl+Z` | Undo the last change made in the app (§11.2) | 3, done |
 
 ---
 
 ## 6. Memories
 
-### 6.1 The space *(Agreed 2026-12-04)*
+### 6.1 The galaxy
 
-| Interaction | What it does | Status | M |
-|---|---|---|---|
-| Sun | About me (general memory), at the centre, and the scene's only light. Click: focuses it. | Agreed, sun done | 3 (sun), 4 (focus) |
-| Planets | One per project, **one orbit each, oldest innermost**; a new project adds an outer orbit, an archived one closes its gap. Size in **six tiers** by memory count (session summaries not counted); the sun is always the biggest. Realistic texture, recolored with the project's ramp. Name always shown. | Agreed 2026-12-05, done | 4 |
-| Moons | One per active memory that isn't a session summary, around its planet (general ones around the sun), **in rings by kind**: Pinned, Decisions, Facts, Preferences, Events, Notes. Pinned ones slightly larger. | Agreed 2026-12-05, done | 4 |
-| Distance rings | One faint ring per orbit, for orientation. No stars. | Agreed, done | 4 |
-| Zoom | Continuous; moons fade in as you get closer. Moon titles never appear by zooming. Far out, the sun and planets are drawn larger by one shared factor (the overview boost). | Agreed 2026-12-05, done | 4 |
-| Click a planet or the sun | Glides to it, dims the others, and opens the **planet view**: a list of its memories by kind, then Sessions; a row opens the reading panel in the list's place. Esc back to the list, then out. | Agreed 2026-12-05, done | 4 |
-| Hover a planet or the sun | A card: name, description, memory and session counts, last active. | Agreed 2026-12-05, done | 4 |
-| Hover a moon | Lights it (and its row in the planet view), shows a card with its title, kind and date, draws its links: explicit links solid, similar-in-meaning dotted. | Agreed (links, card), done | 4 |
-| Click a moon | Selects it, glides close, opens the reading panel. | Agreed | 4 |
-| Right-click a moon | Small menu: Open, Edit, Pin/Unpin, Link to…, Archive. | Proposed | 4 |
-| Click empty space | Closes the reading panel and clears the selection. | Proposed | 4 |
-| Drag, right-drag, scroll | Pan on the plane, rotate within limits, zoom. | Proposed, camera done | 3 (camera), 4 |
-| A new memory arrives | Its moon fades in at its place with one ripple; nothing else moves. | Agreed | 4 |
-| Archived memories and projects | Not shown. | Proposed | 4 |
-| Sessions | Not in the space (Sessions sheet). | Agreed | — |
-| Smooth at a few thousand memories, with auto quality tiers. | | Agreed, tiers done | 3–4 |
+The central cloud represents About me. Select a project star to browse its topics as planets. Assigned memories appear as moons. The asteroid belt holds loose memories. Dust streams show explicit links. Session summaries stay in Sessions.
+
+Drag horizontally to rotate. Scroll or pinch to zoom. Select a moon to read or edit its memory. The organizer keeps the list available when a moon passes behind its planet.
+
+Use **Topics** to create, rename, split or merge groups and move memories. **Find similar** suggests groups of at least three loose memories with local search vectors. Review the selection before filing. Undo is available for recent edits in the current session, subject to [history limits](../specs/2026-12-14-knowledge-galaxy-design.md#implementation).
 
 ### 6.2 Ctrl+K palette *(Agreed)*
 
 | Control | What it does | Status | M |
 |---|---|---|---|
 | Search field ("Search everything") | Hybrid search across everything, results grouped: Memories, Projects, Sessions, Documents, Commands, Settings. | Agreed, done | 3 |
-| Scene lighting | While typing, matching moons and planets light up white; the rest dims. | Agreed | 4 |
-| Enter on a memory | Glides to it (from M4) and opens the reading panel. | Agreed, opening the panel done | 3–4 |
-| Enter on a project | Focuses its planet (M4); until then opens its project page. | Agreed, project page done | 3–4 |
+| Enter on a memory | Opens the reading panel. | Agreed, opening the panel done | 3–4 |
+| Enter on a project | Opens the selected project. | Built | 4 |
 | Enter on a session or a setting | Opens that sheet at that place. | Agreed, done | 3 |
 | Commands | New memory, Open Settings sections, Connect to Claude, Show archived… | Agreed (commands), list Proposed, done | 3 |
 | Arrow keys, Enter, Esc | Move, choose, close. | Proposed, done | 3 |
@@ -295,12 +282,12 @@ Slides in on the right. It is the memory detail screen; it widens for History. T
 
 | Control | What it does | Status | M |
 |---|---|---|---|
-| Header: project and who saved it when ("Saved by Claude Code, Dec 2") | Click the project: focuses its planet (M4) or opens its page. | Agreed, click Proposed, done | 3 |
+| Header | Shows the project, author and save date. | Built | 3 |
 | Title and body | Shown in full; long bodies scroll. | Agreed, done | 3 |
 | **Edit** (or click the text, or `E`) | Edits in place. **Save** records a new version, with an optional "why". | Agreed, done | 3 |
 | Kind, project, pinned | Change them here. Each change is a version. Pinned memories go into every briefing. | Proposed, done | 3 |
 | From session | Link to the session it came from. | Proposed, done | 3 |
-| **Links** list | Each linked memory with its link kind. Click to open; × removes the link. Hover lights it in the space (M4). | Proposed, done (hover: milestone 4) | 3–4 |
+| **Links** list | Each linked memory with its link kind. Click to open; × removes the link. | Built | 3–4 |
 | **Add link** | Pick a memory by search and a link kind. | Proposed, done | 3 |
 | "Replaced by" / "Replaces" notice | Shown when a `supersedes` link exists. | Proposed, "Replaced by" done (the "Replaces" notice is in the follow-ups) | 3 |
 | **History** | Expands in the panel: every version, who changed it (you, Claude Code, Claude Desktop, the summarizer), when, and the reason. | Agreed, done | 3 |
@@ -323,7 +310,7 @@ Opens the reading panel in edit mode.
 |---|---|---|
 | Title, body | Write the memory. | 3, done |
 | Kind | Fact, preference, decision, event or note. Default: note. | 3, done |
-| Project | About me (general) or a project. Default: the focused planet, otherwise About me. | 3, done (the focused planet: milestone 4) |
+| Project | Choose About me or a project. | Built | 3 |
 | Pin | Off by default. | 3, done |
 | **Save** | Saves it with source "you". Checks for near-duplicates first and offers to update the existing one instead. | 3, done |
 | **Cancel** | Discards it. | 3, done |
@@ -332,7 +319,7 @@ Opens the reading panel in edit mode.
 
 | Control | What it does | Status | M |
 |---|---|---|---|
-| Rows | Title, first line of the body, project, kind, source, last changed. Click: opens the reading panel (and, from M4, moves the camera behind it). | Agreed, details Proposed, done | 3 |
+| Rows | Title, first line of the body, project, kind, source, last changed. Click: opens the reading panel. | Agreed, details Proposed, done | 3 |
 | Sort | Last changed (default), created, title, relevance (while searching). | Proposed, done | 3 |
 | Filters | Project, kind, source (Claude Code, Claude Desktop, summarizer, you), pinned only. | Proposed, done | 3 |
 | **Archived** filter | Only archived memories, each with Restore and Delete forever. | Proposed, done | 3 |
@@ -346,7 +333,7 @@ Opens the reading panel in edit mode.
 
 | Control | What it does | Status | M |
 |---|---|---|---|
-| One tile per project, plus About me | Name, ramp, description, counts (memories, documents, sessions), last activity, and its planet rendered small. Not identical cards: tile size or content varies with how much is in the project. | Proposed, done (the planet is a small lit swatch until milestone 4; with similar counts the tiles can still form an identical grid: follow-ups) | 3 |
+| Project list | Select About me or a project to see its details. | Built | 3 |
 | **New project** | Name, description, ramp (surface automatic). | Proposed, done | 3 |
 | **Show archived** | Archived projects, each with Restore. | Agreed, done | 3 |
 
@@ -355,11 +342,10 @@ Opens the reading panel in edit mode.
 | Control | What it does | Status | M |
 |---|---|---|---|
 | Name, description | Click to edit. | Proposed, done | 3 |
-| Ramp | Pick one of the eight project ramps (space spec §10.3). | Agreed (ramps), picker Proposed, done | 3 |
-| Surface | The planet's texture: Automatic (default, from the project id) or one picked from the set. | Agreed, Automatic done (the set: milestone 4) | 3 |
+| Ramp | Choose a project color. | Built | 3 |
 | Briefing scope | Which projects a session in this project is briefed on (milestone 2 follow-up). | Proposed, done | 3 |
 | **Linked folders** | The folders on disk linked to the project, each with **Open in Explorer** and **Unlink**. **Link a folder…** opens a folder picker. | Proposed, done | 3 |
-| **Show in space** | Closes the sheet and glides to the planet. | Agreed | 4 |
+| **Show in space** | Focuses the project star. | Built | 4 |
 | Pinned memories | What goes into the briefing for this project. Unpin from here. | Proposed, done | 3 |
 | Recent sessions | The last few sessions in the project. | Proposed, done | 3 |
 | **Documents** | The most recently changed documents, and **Open documents**: the folder tree and editor, §7.5. | Proposed, done | 5 |
@@ -413,7 +399,7 @@ Real Markdown files in the project's folder. Claude reads and writes them with t
 | Section | Controls | Status | M |
 |---|---|---|---|
 | ~~**Appearance**~~ | Removed 2026-12-04: dark only. | Agreed (removed) | 3 |
-| **Graphics quality** | Auto (default), High, Balanced, Low (space spec §11). Shows the tier Auto picked. | Agreed, done | 3 |
+| **Graphics quality** | Auto (default), High, Balanced, Low. Shows the tier Auto picked. | Agreed, done | 3 |
 | **Summary model** | `haiku` by default; changing it writes `summarizer.model` in `config.json`. Summaries run on the Claude subscription; there is no key to enter. | Proposed, done | 3 |
 | **Claude** (Connect to Claude) | One section for every Claude app: a row each for Claude Code and Claude Desktop with its status (connected, not connected, needs reconnecting, not found on this PC) and its own **Disconnect**. One click on **Connect to Claude** connects every app found that needs it: Kepler's plugin in Claude Code, Kepler's server in Claude Desktop's config (wherever that install reads it); each file is backed up. **Review the changes** shows the exact diff first. When Claude Code can't be found: **Locate claude.exe…** and **Check again**. Afterwards it says to start a new Claude Code session and to restart Claude Desktop. | Agreed 2026-12-05, done | 3 |
 | **Instructions for Claude Desktop** | The paragraph to paste into Claude's personal preferences, with **Copy**. | Proposed, done | 3 |
@@ -454,7 +440,7 @@ Real Markdown files in the project's folder. Claude reads and writes them with t
 
 | State | What the user sees | Status |
 |---|---|---|
-| Empty store | The space shows the sun alone with one line of guidance and the New memory button. Lists say what will appear there. | Proposed |
+| Empty store | The galaxy starts with About me. Use New memory to add a memory. |
 | Claude not ready (not signed in, not found, usage limit) | Sessions show "waiting for Claude"; the status chip counts them. Everything else works. | Proposed, done |
 | Claude not connected | Settings shows it; the status chip says so. | Proposed, done |
 | Jobs pending or failed | Status chip and Settings → Background work. | Proposed, done |
@@ -475,7 +461,7 @@ Shown the first time the app opens. Each step can be skipped and done later in S
 | 3. Search by meaning | The Search model section: **Download model**, or Skip and do it later in Settings. |
 | 4. Connect to Claude | As in Settings: one click for every Claude app, with Review the changes beside it; Claude Desktop's preferences paragraph to copy once it is connected. |
 | 5. Import history | "Found 214 sessions. Summarize the 38 from the last 30 days, one at a time in the background?" **Summarize** or **Not now**. The raw copies are kept either way. Skipped if `kepler import` already ran. |
-| 6. Done | Opens the space (with the List sheet until milestone 4). |
+| 6. Done | Opens the galaxy. |
 
 No tray icon and no start-with-Windows: background work runs without the app. *(Agreed)*
 
@@ -508,7 +494,7 @@ A check that nothing is missing. "Claude" means Claude Code or Claude Desktop th
 ### 11.3 Accessibility
 
 - Every control is reachable by keyboard, with a visible focus ring in both modes. *(Proposed: spec §7.4)*
-- The space can't be fully used by keyboard, so the List sheet is the equivalent: everything the space does, List can do. Labels are real DOM text. *(Agreed: List kept as the fallback)*
+- Memories provides a keyboard route to individual records. The organizer lists topics and memories independently of their visibility in the scene.
 - When WebGL isn't available, the app opens on the List sheet and says why in Settings. *(Proposed, done)*
 - Reduced motion is respected everywhere. *(Agreed)*
 

@@ -1,7 +1,7 @@
 # Skill library
 
 Date: 2026-12-14
-Status: back end built (storage, scan, sync, watchers, sorting, MCP tools, app-only operations). The app's section is not built yet.
+Status: Built. The Skills sheet, command line and MCP tools share the local library.
 
 Kepler keeps a library of the skills (folders with a `SKILL.md`) installed in the user's coding agents, sorts each by what it does, keeps every text it has had, and lets Claude search it ("which of my skills fits X"). Labels, as in the other specs: **Agreed** (the user said it), **Proposed** (Claude's call, overrulable), **Built** (how it is done).
 

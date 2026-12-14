@@ -13,9 +13,7 @@
 
 [**Download**](https://github.com/ngotrunghieu7579-netizen/kepler/releases) · [Website](https://kepler-website.vercel.app/) · [Feature list](docs/app/core%20functionalities.md) · [Architecture](docs/architecture/README.md)
 
-<br>
-
-<img src="docs/images/space.png" alt="Kepler's space view: a sun labelled About me, orbited by four planets, one for each project, each with its memories as small moons" width="900">
+<img src="docs/images/galaxy.png" alt="The personal cloud and three project stars, with recent memories on the left" width="900">
 
 </div>
 
@@ -40,41 +38,27 @@ Kepler is a desktop app plus an MCP server (MCP is the standard way for Claude t
 
 ## What you get
 
-<p align="center">
-  <img src="docs/images/space-tour.webp" alt="A short recording: the space view, a glide to the Harbor planet and its list of memories, a memory opened, then back out" width="760">
-</p>
-
 ### Your memory as a galaxy
 
 In the [new space view](docs/specs/2026-12-14-knowledge-galaxy-design.md), the cloud in the centre holds your personal memories. Each project is a star. Planets group memories by topic, and each memory is a moon. Loose memories stay in the asteroid belt until you or an agent file them.
 
 Drag horizontally to rotate around the current focus. Scroll or pinch to zoom. Click a star to organize its topics or open a moon to read the memory. Press Esc to step back.
 
-The screenshots and recording on this page show the previous space view.
+Open **Topics** to group memories or **All memories** to browse the whole project. With the local search model installed, **Find similar** suggests groups for you to review. Nothing moves until you file it.
 
-<p align="center">
-  <img src="docs/images/planet.png" alt="The Harbor planet opened, with its decisions and facts listed in a panel on the right" width="820">
-</p>
+<img src="docs/images/topics.png" alt="The Rendering topic with two memories and their links to other topics" width="820">
+
+### Skills
+
+Open **Skills** to search installed skills by name or purpose, see which agents have them, and compare versions. Kepler keeps its own history and leaves the original files alone. [How the library works](docs/specs/2026-12-14-skill-library-design.md)
 
 ### Search and list, from the keyboard
 
-**Ctrl+K** searches everything at once: memories, projects, sessions and documents. It works by keyword and by meaning, with a small model that runs on your computer. The **List** shows every memory with filters by project and kind, and is the keyboard route for everything the space does.
-
-<p align="center">
-  <img src="docs/images/search.png" alt="Ctrl+K search for 'invoice' with matching memories, a session and a document" width="820">
-</p>
-
-<p align="center">
-  <img src="docs/images/list.png" alt="The list view: places and kinds on the left, memories in the middle, the open memory on the right" width="820">
-</p>
+**Ctrl+K** searches everything at once: memories, projects, sessions and documents. It works by keyword and by meaning, with a small model that runs on your computer. The **List** shows every memory with filters by project and kind, and provides a keyboard route to the reader.
 
 ### Full history
 
 Every change to a memory or a document keeps the version before it. Compare two versions or restore an old one. Archiving is how you remove something; only the app can delete forever.
-
-<p align="center">
-  <img src="docs/images/history.png" alt="The reading panel's history for one memory: three versions, saved by Claude Code and Claude Desktop, each with Compare and Restore" width="820">
-</p>
 
 ### Claude uses it by itself
 
@@ -86,10 +70,6 @@ Every change to a memory or a document keeps the version before it. Compare two 
 
 **Connect to Claude** sets up Claude Code and Claude Desktop; Codex has its own **Connect Codex** button. Before anything changes, **See what changes** shows exactly what Kepler will write into their config files. Every file is backed up first, and you can disconnect from Settings at any time.
 
-<p align="center">
-  <img src="docs/images/connect.png" alt="The first-run step Connect to Claude, listing Claude Code, Claude Desktop and Codex with a Connect to Claude button and a See what changes link" width="720">
-</p>
-
 ## Quick start
 
 1. **Download** `Kepler-Setup-<version>.exe` from [Releases](https://github.com/ngotrunghieu7579-netizen/kepler/releases) and run it. On a Mac, see [the Mac notes](#status) below.
@@ -98,18 +78,15 @@ Every change to a memory or a document keeps the version before it. Compare two 
 
 ## Privacy
 
-<img align="right" src="docs/images/leaves.png" alt="Settings, What leaves this PC: summaries, the search model download and update checks" width="420">
+Kepler stores your library in `~/Kepler` (`%USERPROFILE%\Kepler` on Windows). Summaries are written by `claude -p` on your own Claude subscription. Kepler has no API key.
 
-Everything stays on your computer, in `~/Kepler` (`%USERPROFILE%\Kepler` on Windows). Summaries are written by `claude -p` on your own Claude subscription. Kepler has no API key and sends none of your data anywhere else.
+These features can use the network.
 
-Three things go out, a fourth only if you turn it on, and **Settings → What leaves this PC** lists them in the app:
-
+- skill text for uncertain categories when Haiku review is enabled (see [skill review settings](docs/specs/2026-12-14-skill-library-design.md))
 - the session transcript, to Claude, when a summary is written;
 - the search model, downloaded once from Hugging Face when you choose **Download model**;
 - update checks: the installed app asks this repo's GitHub Releases for a new version at start and every 4 hours, and downloads it. That request carries nothing from your memory;
 - the usage count, **off unless you turn it on** (**Settings → Updates → Share an anonymous daily usage count**): once a day, the app version and "windows" or "mac", sent to the Kepler website so active installs can be counted. No ID, nothing about you or your memory.
-
-<br clear="right">
 
 ## Status
 

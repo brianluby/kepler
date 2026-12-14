@@ -10,6 +10,13 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ### New
 
+- **Organize memories by topic.** Open a project or About me to create, rename, split or merge
+  topics. Move memories individually or in groups and undo recent edits. With the local search
+  model installed, **Find similar** suggests groups for review. Existing memories start unassigned
+  and keep their text and history.
+- **Agents can file memories too.** MCP clients can inspect topics with `topic_list`, organize
+  them with `topic_edit` and pass a topic name to `memory_save`.
+
 - **Kepler keeps a library of the skills installed in your coding agents, sorted by what they do,
   and Claude can search it.** Kepler now finds the skills in Claude Code, Codex, the shared agents
   folder, your projects' folders and your Claude plugins, keeps a copy of each with every version it
@@ -28,6 +35,11 @@ those headings into coloured tags. A tag with no section here makes no release.
   narrow or press Ctrl+B, and both pane edges remember where you left them.
 
 ### Changed
+
+- **The space view is now a galaxy.** Personal memories sit in the central cloud. Projects are
+  stars, topics are planets and filed memories are moons. Look in the asteroid belt for loose
+  memories. Dust streams show saved links. Drag to rotate, scroll or pinch to zoom, and press
+  Esc to step back. **All memories** still shows the whole project in one list.
 
 - **A new Sessions sheet: every agent, every project, and the transcript beside the list.** A row
   of chips filters by agent, each with its logo and a count, and covers every connected agent, not

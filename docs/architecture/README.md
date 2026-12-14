@@ -325,17 +325,10 @@ Details and decisions are in the [skill library design](../specs/2026-12-14-skil
 - **Security:** context isolation and sandbox on, no Node in the renderer, a strict content security policy. The preload exposes only the port handshake and a few shell actions.
 - **Renderer stack:** React 19 + TypeScript, built by electron-vite. TanStack Query for data, refreshed by live-update events. Navigation is simple app state, not a router library.
 - **Styling:** CSS custom properties for every token, one value each (dark only since 2026-12-04). CSS Modules for components. No hard-coded colors from the first commit.
-- **Fonts:** Inter (OFL) is bundled from `@fontsource-variable/inter` with its optical-size axis and italics. *(2026-12-04: the `kepler-font://` protocol, the Anthropic fonts and the Newsreader fallback were removed.)*
-- **The space** (space spec §13) *(Proposed 2026-12-04)*:
-  - three.js through `@react-three/fiber` 9 (the React 19 release) and `@react-three/drei`; camera by drei `CameraControls`.
-  - Moons as instanced meshes; planets with a small ramp shader on a lit material; the sun is the only key light.
-  - Labels are a DOM overlay positioned from the scene, so they stay sharp and readable by screen readers.
-  - On-demand frames (`frameloop="demand"`): an idle window draws nothing.
-  - Quality tiers (High, Balanced, Low) chosen by measured frame time, with a manual override.
-  - Textures are plain WebP files (grey surfaces at 2K and 1K, plus previews) made by a script in the repo from the downloaded sources, shipped with the app (Solar System Scope is CC BY 4.0: credited in Settings → About).
-  - The back end computes the scene from the live data on every read (`ops-app-only/space.ts`, `space/orbits.ts`): one orbit per project, six size tiers, moons in rings by kind. Nothing is stored; the renderer only reads positions. *(2026-12-05: replaces the UMAP `layout` job, removed with migration 0007.)*
-  - The scene, camera and quality tiers land in milestone 3 (a minimal space under the shell); planets, moons and layout in milestone 4.
-  - The CSP stays strict: WebGL and blob textures only, no WebAssembly compilation, no workers, no remote sources. (KTX2 was dropped for this reason: three's Basis transcoder generates code at run time.)
+- **Fonts** are bundled with the app (Geist and Geist Mono).
+- **[Knowledge galaxy](../specs/2026-12-14-knowledge-galaxy-design.md)** uses the live scene data from `ops-app-only/space.ts`. Migration 0009 persists topics, orbit slots, membership and undo history. The desktop and MCP server share `ops/topics.ts`.
+  - The renderer computes motion in `space/galaxy/dynamics.ts` and camera focus in `camera.ts`. The central cloud holds personal memories. Project stars host topic planets, assigned moons and a belt of loose memories.
+  - DOM controls expose names and navigation. The organizer lists memories even when their moons are hidden. If WebGL fails, the Memories list remains available.
 
 ## 9. Testing — Settled
 
