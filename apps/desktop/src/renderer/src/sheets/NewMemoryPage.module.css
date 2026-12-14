@@ -1,6 +1,8 @@
 /* A new memory's page (2026-12-11): the writing on the left, the choices about it on the right,
-   Save at the foot. Picked choices use the accent tint and a full ring (never colour alone), as the
-   project page's kind strip and chips do. Opens without an entrance: it is a frequent, often
+   Save at the foot. Layered as the Sessions sheet is (2026-12-13): the title, the mode track, the
+   kind list and the tick are sunken wells; the composing area and the preview are a lifted card;
+   the project chips and links are quiet buttons. A picked choice is a raised fill with a full
+   ring (never colour alone). Opens without an entrance: it is a frequent, often
    keyboard-started action, so it is there at once. Only presses answer, with a small scale. */
 
 .page {
@@ -35,10 +37,11 @@
 
 .title {
   width: 100%;
-  padding: 4px 0 12px;
+  padding: 12px 16px;
   border: 0;
-  border-bottom: 1px solid var(--divider);
-  background: transparent;
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 26px;
@@ -51,10 +54,13 @@
   color: var(--tertiary);
 }
 
+.title:hover {
+  box-shadow: var(--recess-on);
+}
+
 .title:focus-visible {
-  border-bottom-color: var(--text-secondary);
   outline: 2px solid var(--focus);
-  outline-offset: 4px;
+  outline-offset: 2px;
 }
 
 .bodyHead {
@@ -69,18 +75,18 @@
   gap: 2px;
   min-width: 0;
   margin: 0;
-  padding: 3px;
+  padding: 4px;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--panel);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-button);
+  background: var(--well);
+  box-shadow: var(--recess);
 }
 
 .mode {
   height: 28px;
   padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-row);
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
@@ -93,7 +99,10 @@
 
 .mode[aria-pressed="true"] {
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--selected-ring);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
   color: var(--text);
   font-weight: 500;
 }
@@ -108,9 +117,12 @@
   flex: 1;
   min-height: 320px;
   padding: 16px 18px;
-  border-radius: var(--radius-card);
-  background: var(--panel);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-well);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
 }
 
 .body {
@@ -169,7 +181,11 @@
 .kinds {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius-well);
+  background: var(--well);
+  box-shadow: var(--recess);
 }
 
 .kind {
@@ -178,11 +194,10 @@
   gap: 2px;
   align-items: flex-start;
   width: 100%;
-  padding: 10px 14px;
+  padding: 10px 12px;
   border: 0;
-  border-radius: var(--radius-button);
-  background: var(--panel);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-row);
+  background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
   text-align: left;
@@ -207,8 +222,11 @@
 }
 
 .kind[aria-pressed="true"] {
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
 }
 
 .kind[aria-pressed="true"] .kindHelp {
@@ -225,21 +243,28 @@
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  height: 32px;
+  min-height: 32px;
   padding: 0 12px 0 9px;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-button);
+  background: var(--tint-1);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 13px;
-  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    transform calc(var(--dur-fast) * var(--motion)) var(--ease);
 }
 
 .project[aria-pressed="true"] {
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
   color: var(--text);
 }
 
@@ -258,8 +283,9 @@
   width: 18px;
   height: 18px;
   margin: 2px 0 0;
-  border-radius: 5px;
-  box-shadow: inset 0 0 0 1.5px var(--muted);
+  border-radius: var(--radius-small);
+  background: var(--well);
+  box-shadow: var(--recess-on);
   cursor: pointer;
 }
 
@@ -296,8 +322,10 @@
   min-height: 38px;
   padding: 4px 4px 4px 12px;
   border-radius: var(--radius-button);
-  background: var(--panel);
-  box-shadow: var(--ring-hairline);
+  background: var(--tint-1);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
 }
 
 .linkKind {
@@ -326,6 +354,7 @@
   border-radius: var(--radius-button);
   background: transparent;
   color: var(--text-secondary);
+  transition: background-color var(--dur-fast) var(--ease);
 }
 
 .unlink svg {
@@ -337,16 +366,20 @@
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  height: 34px;
+  min-height: 32px;
   padding: 0 12px 0 10px;
   border: 0;
   border-radius: var(--radius-button);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--divider);
+  background: var(--tint-1);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 13px;
-  transition: transform calc(var(--dur-fast) * var(--motion)) var(--ease);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    transform calc(var(--dur-fast) * var(--motion)) var(--ease);
 }
 
 .addLink svg {
@@ -430,8 +463,15 @@
     color: var(--text);
   }
 
-  .kind:not([aria-pressed="true"]):hover {
+  .project:not([aria-pressed="true"]):hover,
+  .addLink:hover {
     background: var(--raised);
+  }
+
+  .kind:not([aria-pressed="true"]):hover,
+  .mode:not([aria-pressed="true"]):hover,
+  .unlink:hover {
+    background: var(--tint-2);
   }
 }
 
@@ -460,12 +500,13 @@
 @media (forced-colors: active) {
   .modes,
   .preview,
+  .kinds,
   .link {
     outline: 1px solid ButtonText;
   }
 
+  .title:not(:focus-visible),
   .body:not(:focus-visible),
-  .kind:not(:focus-visible),
   .project:not(:focus-visible),
   .addLink:not(:focus-visible),
   .tick:not(:focus-visible) {

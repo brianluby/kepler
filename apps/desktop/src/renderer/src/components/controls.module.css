@@ -1,13 +1,13 @@
 /* The app's small controls, shared by the reading panel, sheets, dialogs and the toast. Buttons
-   are 6px-radius with a solid 1px line; the one primary button per place is a white fill with dark
-   text. */
+   are rounded squares (--radius-button); a secondary one has a faint fill and a --line-width edge;
+   the one primary button per place is a white fill with dark text. Fields are sunken wells. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 30px;
-  padding: 5px 11px;
+  min-height: 32px;
+  padding: 5px 12px;
   border: 0;
   border-radius: var(--radius-button);
   background: transparent;
@@ -33,6 +33,14 @@
   cursor: default;
 }
 
+/* Busy (aria-disabled keeps the button focusable): it looks and acts disabled, and hover is no light. */
+.button[aria-disabled="true"],
+.button[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+
 /* Every button answers a press: it gives a little under the pointer. */
 .button:active:not(:disabled) {
   transform: scale(var(--press-scale));
@@ -43,27 +51,44 @@
 .button[aria-expanded="true"] {
   background: var(--selected);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--selected-ring);
+  box-shadow: inset 0 0 0 var(--line-width) var(--selected-ring);
 }
 
 /* A button with only an icon: square, the same height as the others. */
 .icon {
   composes: button;
-  width: 30px;
+  width: 32px;
   padding: 0;
 }
 
 /* Visible as a button among buttons, not a link. */
 .secondary {
   composes: button;
-  background: transparent;
+  background: var(--tint-1);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--hairline);
+  box-shadow:
+    inset 0 0 0 var(--line-width) var(--edge-2),
+    var(--rim-top);
 }
 
 .secondary:hover {
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  box-shadow:
+    inset 0 0 0 var(--line-width) var(--edge-3),
+    var(--rim-top);
+}
+
+/* Disabled or busy: the resting fill and edge stay under the pointer, the words go quiet. */
+.secondary:disabled,
+.secondary:disabled:hover,
+.secondary[aria-disabled="true"],
+.secondary[aria-disabled="true"]:hover {
+  background: var(--tint-1);
+  color: var(--muted);
+  box-shadow:
+    inset 0 0 0 var(--line-width) var(--edge-2),
+    var(--rim-top);
+  cursor: default;
 }
 
 .primary {
@@ -78,7 +103,9 @@
   color: var(--on-primary);
 }
 
-.primary:disabled {
+.primary:disabled,
+.primary[aria-disabled="true"],
+.primary[aria-disabled="true"]:hover {
   background: var(--raised);
   color: var(--muted);
 }
@@ -93,11 +120,11 @@
 /* A text field in the app's voice (sans). Memory text fields set the memory type (larger, brighter). */
 .field {
   width: 100%;
-  padding: 7px 10px;
+  padding: 7px 11px;
   border: 0;
   border-radius: var(--radius-button);
-  background: var(--void);
-  box-shadow: inset 0 0 0 1px var(--hairline);
+  background: var(--well);
+  box-shadow: var(--recess);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -105,7 +132,7 @@
 }
 
 .field:hover {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  box-shadow: var(--recess-on);
 }
 
 .field::placeholder {
@@ -123,6 +150,15 @@
   min-width: 0;
   padding: 4px 8px;
   cursor: pointer;
+}
+
+/* Disabled or busy (aria-disabled): quiet words, no hover change, no pointer. */
+.select:disabled,
+.select[aria-disabled="true"],
+.select[aria-disabled="true"]:hover {
+  color: var(--muted);
+  box-shadow: var(--recess);
+  cursor: default;
 }
 
 /* Says why something failed. Text colour: the words carry it. */

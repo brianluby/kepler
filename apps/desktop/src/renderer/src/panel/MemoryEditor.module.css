@@ -1,5 +1,5 @@
 /* Edit in place: the fields keep the memory type and sizes, so editing looks like the text
-   it changes. A quiet raised ground says "this is a field now". */
+   it changes. A sunken well says "this is a field now". */
 .editor {
   display: flex;
   flex-direction: column;
@@ -8,15 +8,16 @@
 
 .title,
 .body {
-  padding: 6px 8px;
-  margin: 0 -8px;
+  padding: 8px 10px;
+  margin: 0 -10px;
   border: 0;
-  border-radius: var(--radius-button);
-  background: var(--raised);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
   color: var(--text);
   caret-color: var(--text);
-  width: calc(100% + 16px);
+  width: calc(100% + 20px);
+  transition: box-shadow var(--dur-fast) var(--ease);
 }
 
 .title {
@@ -37,6 +38,11 @@
   max-height: 60vh;
 }
 
+.title:hover,
+.body:hover {
+  box-shadow: var(--recess-on);
+}
+
 .title::placeholder,
 .body::placeholder {
   color: var(--tertiary);
@@ -51,7 +57,7 @@
 /* Bleeds like the fields above, so the three text starts line up. */
 .why {
   display: block;
-  margin: 0 -8px;
+  margin: 0 -10px;
 }
 
 .fields {
@@ -83,9 +89,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-button);
-  background: var(--raised);
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
   color: var(--text);
 }
 
@@ -99,10 +106,13 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px;
-  border-radius: var(--radius-button);
-  background: var(--raised);
-  box-shadow: 0 0 0 1px var(--selected-ring);
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--selected-ring),
+    var(--lift-1);
 }
 
 .conflictTitle {
@@ -119,8 +129,10 @@
 
 .compare {
   margin-top: 6px;
-  padding-top: 10px;
-  box-shadow: 0 -1px 0 var(--hairline);
+  padding: 12px 14px;
+  border-radius: var(--radius-button);
+  background: var(--well);
+  box-shadow: var(--recess);
   user-select: text;
 }
 
@@ -151,7 +163,9 @@
    are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
 @media (forced-colors: active) {
   .title:not(:focus-visible),
-  .body:not(:focus-visible) {
+  .body:not(:focus-visible),
+  .notice,
+  .compare {
     outline: 1px solid ButtonText;
   }
 

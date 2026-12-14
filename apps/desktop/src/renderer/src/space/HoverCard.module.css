@@ -10,10 +10,12 @@
   width: max-content;
   max-width: 260px;
   padding: 10px 12px;
-  border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
-  background: var(--popover);
-  box-shadow: var(--elevation-popover);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-3);
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 12px;
@@ -65,6 +67,10 @@
   grid-template-columns: auto auto;
   gap: 2px 16px;
   margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-row);
+  background: var(--well);
+  box-shadow: var(--recess);
 }
 
 .facts > div {

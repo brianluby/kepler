@@ -12,9 +12,9 @@
   min-height: 160px;
   padding: 14px 16px;
   border: 0;
-  border-radius: var(--radius-button);
-  background: var(--raised);
-  box-shadow: var(--ring-hairline);
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
   color: var(--text);
   caret-color: var(--text);
   font-family: var(--font-mono);
@@ -23,6 +23,10 @@
   resize: none;
   scrollbar-width: thin;
   tab-size: 2;
+}
+
+.text:hover {
+  box-shadow: var(--recess-on);
 }
 
 .text:focus-visible {
@@ -51,9 +55,11 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: var(--radius-button);
+  border-radius: var(--radius-card);
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--selected-ring);
+  box-shadow:
+    var(--rim-top),
+    inset 0 0 0 var(--line-width) var(--selected-ring);
 }
 
 .conflictText {

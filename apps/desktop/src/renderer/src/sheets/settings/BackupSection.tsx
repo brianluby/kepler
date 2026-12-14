@@ -39,22 +39,29 @@ function KeepField({
 }: {
   keep: number;
   saving: boolean;
-  onSave(keep: number): void;
+  /** `settled(true)` runs once the host has kept it, `settled(false)` when it failed. */
+  onSave(keep: number, settled: (ok: boolean) => void): void;
 }) {
   const id = useId();
   const [text, setText] = useState(String(keep));
   // The value last sent: Enter then leaving the field is one save, not two (G-25).
   const sent = useRef(keep);
+  const inFlight = useRef<number | null>(null);
   useEffect(() => {
     sent.current = keep;
+    inFlight.current = null;
     setText(String(keep));
   }, [keep]);
   const save = () => {
     const n = Number(text);
     if (!Number.isInteger(n) || n < 1 || n > 1000) setText(String(keep));
-    else if (n !== sent.current) {
-      sent.current = n;
-      onSave(n);
+    else if (n !== sent.current && n !== inFlight.current) {
+      // Remembered as sent only once saved: after a failure the same number can be sent again.
+      inFlight.current = n;
+      onSave(n, (ok) => {
+        inFlight.current = null;
+        if (ok) sent.current = n;
+      });
     }
   };
   return (
@@ -142,8 +149,14 @@ export function BackupSection() {
   const dailyId = useId();
   const list = backups.data ?? [];
 
-  const save = (change: { daily?: boolean; keep?: number }) =>
-    setSettings.mutate(change, { onSuccess: () => refresh("backupSettings", "backups") });
+  const save = (change: { daily?: boolean; keep?: number }, settled?: (ok: boolean) => void) =>
+    setSettings.mutate(change, {
+      onSuccess: () => {
+        settled?.(true);
+        refresh("backupSettings", "backups");
+      },
+      onError: () => settled?.(false),
+    });
 
   const exportEverything = async () => {
     setPickError(null);
@@ -177,14 +190,16 @@ export function BackupSection() {
                 type="checkbox"
                 className={styles.check}
                 checked={settings.data.daily}
-                disabled={setSettings.isPending}
-                onChange={(event) => save({ daily: event.target.checked })}
+                aria-disabled={setSettings.isPending || undefined}
+                onChange={(event) => {
+                  if (!setSettings.isPending) save({ daily: event.target.checked });
+                }}
               />
             </SettingRow>
             <KeepField
               keep={settings.data.keep}
               saving={setSettings.isPending}
-              onSave={(keep) => save({ keep })}
+              onSave={(keep, settled) => save({ keep }, settled)}
             />
           </>
         )}
@@ -204,8 +219,10 @@ export function BackupSection() {
           <button
             type="button"
             className={controls.secondary}
-            disabled={backupNow.isPending}
-            onClick={() => backupNow.mutate({})}
+            aria-disabled={backupNow.isPending || undefined}
+            onClick={() => {
+              if (!backupNow.isPending) backupNow.mutate({});
+            }}
           >
             {backupNow.isPending ? "Backing up…" : "Back up now"}
           </button>
@@ -231,8 +248,10 @@ export function BackupSection() {
                 type="button"
                 className={controls.secondary}
                 aria-label={`Restore the backup from ${formatWhen(b.time)}`}
-                disabled={restore.running}
-                onClick={() => setRestoring(b)}
+                aria-disabled={restore.running || undefined}
+                onClick={() => {
+                  if (!restore.running) setRestoring(b);
+                }}
               >
                 Restore…
               </button>
@@ -280,8 +299,10 @@ export function BackupSection() {
           <button
             type="button"
             className={controls.secondary}
-            disabled={exportAll.isPending}
-            onClick={exportEverything}
+            aria-disabled={exportAll.isPending || undefined}
+            onClick={() => {
+              if (!exportAll.isPending) void exportEverything();
+            }}
           >
             {exportAll.isPending ? "Exporting…" : "Export everything…"}
           </button>

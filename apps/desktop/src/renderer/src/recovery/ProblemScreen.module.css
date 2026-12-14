@@ -82,9 +82,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 10px 8px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-row);
+  padding: 10px 12px 10px 14px;
+  border-radius: var(--radius-card);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2),
+    var(--lift-1);
 }
 
 .when {
@@ -92,4 +96,10 @@
   font-stretch: var(--mono-stretch);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .item {
+    outline: 1px solid CanvasText;
+  }
 }

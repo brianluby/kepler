@@ -1,7 +1,5 @@
 .links {
-  margin-top: 18px;
-  padding-top: 12px;
-  box-shadow: 0 -1px 0 var(--hairline);
+  margin-top: 22px;
 }
 
 .head {
@@ -9,7 +7,23 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 8px;
+}
+
+/* Add link: a quiet chip. */
+.head > button {
+  background: var(--tint-1);
+  color: var(--text);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-2);
+}
+
+.head > button:hover {
+  background: var(--raised);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-3);
 }
 
 .heading {
@@ -24,10 +38,17 @@
   color: var(--text-secondary);
 }
 
+/* The links are rows in one lifted group. */
 .list {
-  margin: 0 -8px;
-  padding: 0;
+  margin: 0;
+  padding: 4px;
   list-style: none;
+  border-radius: var(--radius-card);
+  background: var(--lifted);
+  box-shadow:
+    var(--rim-top),
+    0 0 0 var(--line-width) var(--edge-1),
+    var(--lift-1);
 }
 
 /* Kind on the left in sans, the linked memory's title in the memory type. */
@@ -36,13 +57,13 @@
   grid-template-columns: 84px 1fr auto;
   align-items: center;
   gap: 8px;
-  padding: 2px 4px 2px 8px;
+  padding: 2px 4px 2px 10px;
   border-radius: var(--radius-row);
 }
 
 .link:hover,
 .link:focus-within {
-  background: var(--raised);
+  background: var(--tint-2);
 }
 
 .kind {
@@ -79,9 +100,10 @@ button.title:hover {
 
 .notice {
   margin: 0 0 14px;
-  padding: 9px 12px;
-  border-radius: var(--radius-button);
-  background: var(--raised);
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: var(--recess);
   color: var(--text-secondary);
   font-size: 12.5px;
   line-height: 1.45;
@@ -103,4 +125,14 @@ button.title:hover {
 .inlineLink:hover {
   color: var(--accent-strong);
   text-decoration-color: var(--accent-strong);
+}
+
+/* Windows' contrast themes remove box-shadow, so the edges and the selected states drawn with one
+   are drawn again as outlines, in system colours. Focus rings stay the app's own outline. */
+@media (forced-colors: active) {
+  .list,
+  .notice,
+  .head > button {
+    outline: 1px solid ButtonText;
+  }
 }
