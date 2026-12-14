@@ -75,6 +75,7 @@ import type {
   SkillStats,
   SkillVersionInfo,
 } from "../ops/skills.js";
+import type { EditTopicInput, listTopics, TopicResult } from "../ops/topics.js";
 import type {
   BackupInfo,
   BackupSettingsInput,
@@ -419,6 +420,8 @@ export interface HostApi {
    * six size tiers, moons in rings by kind around their body. Reads only.
    */
   spaceScene(params: NoParams): SpaceScene;
+  listTopics(params: Parameters<typeof listTopics>[2]): ReturnType<typeof listTopics>;
+  editTopic(params: EditTopicInput): TopicResult;
   /** What the scene can light around a memory: explicit links both ways, and up to 6 similar in meaning. Reads only. */
   memoryNeighbours(params: MemoryIdInput): MemoryNeighbours;
 

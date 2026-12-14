@@ -286,9 +286,9 @@ describe("the welcome", () => {
     const list = step.getByRole("list", { name: "How the space works" });
     const beats = within(list).getAllByRole("button");
     expect(beats.map((b) => b.textContent)).toEqual([
-      "The sun is youAbout me holds what every AI app should know about you.",
-      "Each planet is a projectOne orbit per project, oldest closest to the sun.",
-      "Moons are memoriesFacts, decisions and notes your apps save, with their full history.",
+      "You’re at the centreAbout me holds what every AI app should know about you.",
+      "Each star is a projectPlanets group a project’s memories by topic. Drag to rotate and scroll to zoom.",
+      "Moons are memoriesOpen a moon to read its history. Loose memories travel in the asteroid belt.",
     ]);
     expect(beats[0]?.getAttribute("aria-current")).toBe("step");
     await user.click(beats[2] as HTMLElement);

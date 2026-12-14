@@ -15,6 +15,57 @@
   color-scheme: dark;
 
   /* Surfaces: the void, then each floating surface a small step up */
+  /* Knowledge galaxy. Stellar light, reflected terrain and the personal cloud. */
+  --galaxy-void: #090b0e;
+  --galaxy-fine: #e2ded6;
+  --galaxy-pearl: #c9cdd2;
+  --galaxy-ember: #ccaa7e;
+  --galaxy-stone: #aaa59c;
+  --galaxy-frost: #e2e2dc;
+  --galaxy-star-blue-light: #e1e9f0;
+  --galaxy-star-blue-rim: #a9bccb;
+  --galaxy-star-blue-dust: #8a9daf;
+  --galaxy-star-ivory-light: #f5e9d1;
+  --galaxy-star-ivory-rim: #d7b691;
+  --galaxy-star-ivory-dust: #b59d83;
+  --galaxy-star-copper-light: #f2d8c0;
+  --galaxy-star-copper-rim: #ca9674;
+  --galaxy-star-copper-dust: #ad8972;
+  --galaxy-star-cloud-light: #f4e4c6;
+  --galaxy-star-cloud-rim: #d1b68e;
+  --galaxy-star-silver-light: #ebebe5;
+  --galaxy-star-silver-rim: #b9bdb8;
+  --galaxy-star-silver-dust: #9b9f9e;
+  --galaxy-star-peach-light: #efdcc8;
+  --galaxy-star-peach-rim: #d4ac8f;
+  --galaxy-star-peach-dust: #ba9985;
+  --galaxy-star-white-light: #ebedf0;
+  --galaxy-star-white-rim: #c4ccd2;
+  --galaxy-star-white-dust: #99a3ad;
+  --galaxy-star-sand-light: #f1ead9;
+  --galaxy-star-sand-rim: #c8b99d;
+  --galaxy-star-sand-dust: #ae9f88;
+  --galaxy-surface-ocean-dark: #1b2a31;
+  --galaxy-surface-ocean-mid: #5a7176;
+  --galaxy-surface-ocean-light: #a49b82;
+  --galaxy-surface-sand-dark: #352c28;
+  --galaxy-surface-sand-mid: #9d8169;
+  --galaxy-surface-sand-light: #d1bda0;
+  --galaxy-surface-clay-dark: #302725;
+  --galaxy-surface-clay-mid: #946d58;
+  --galaxy-surface-clay-light: #bfa48d;
+  --galaxy-surface-slate-dark: #222c35;
+  --galaxy-surface-slate-mid: #6f828d;
+  --galaxy-surface-slate-light: #b7c3c7;
+  --galaxy-surface-ochre-dark: #2f2a24;
+  --galaxy-surface-ochre-mid: #857361;
+  --galaxy-surface-ochre-light: #b3a58f;
+  --galaxy-surface-ash-dark: #292c2b;
+  --galaxy-surface-ash-mid: #747973;
+  --galaxy-surface-ash-light: #b8b8a7;
+  --galaxy-moon-dark: #222326;
+  --galaxy-moon-mid: #747372;
+
   --void: #08090a; /* the scene background; the window behind the islands */
   --sheet: #111215; /* sheets, the palette: every floating surface */
   --panel: #0e0f11; /* the reading panel and the Settings window: a touch deeper */

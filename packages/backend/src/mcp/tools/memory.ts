@@ -80,7 +80,7 @@ export const memoryTools: ToolDef[] = [
     name: "memory_save",
     title: "Save a memory",
     description:
-      "Save one thing worth remembering across sessions and clients: a fact about the user, a preference, a decision and why, or the outcome of a task. One idea per memory. Search first; if a near-duplicate exists the result says so, and you can pass force to save anyway.",
+      "Save one thing worth remembering across sessions and clients: a fact about the user, a preference, a decision and why, or the outcome of a task. One idea per memory. Use topic for its short subject name, reusing one from topic_list when appropriate. Leave loose notes unassigned. Search first; if a near-duplicate exists the result says so, and you can pass force to save anyway.",
     input: saveMemoryInput,
     op: saveMemory,
     writes: true,

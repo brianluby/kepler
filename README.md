@@ -44,9 +44,13 @@ Kepler is a desktop app plus an MCP server (MCP is the standard way for Claude t
   <img src="docs/images/space-tour.webp" alt="A short recording: the space view, a glide to the Harbor planet and its list of memories, a memory opened, then back out" width="760">
 </p>
 
-### Your memory, as a small solar system
+### Your memory as a galaxy
 
-The sun is what Kepler knows about you. Each planet is a project, and each moon is a memory. Open a planet to see its memories grouped by kind: decisions, facts, events, notes.
+In the [new space view](docs/specs/2026-12-14-knowledge-galaxy-design.md), the cloud in the centre holds your personal memories. Each project is a star. Planets group memories by topic, and each memory is a moon. Loose memories stay in the asteroid belt until you or an agent file them.
+
+Drag horizontally to rotate around the current focus. Scroll or pinch to zoom. Click a star to organize its topics or open a moon to read the memory. Press Esc to step back.
+
+The screenshots and recording on this page show the previous space view.
 
 <p align="center">
   <img src="docs/images/planet.png" alt="The Harbor planet opened, with its decisions and facts listed in a panel on the right" width="820">

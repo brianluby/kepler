@@ -79,7 +79,11 @@ test("search, edit with history, every sheet, dark mode, quit: no console errors
   await open("Sessions", "Sessions");
   await expect(page.getByText("Planning the Hanoi food list")).toBeVisible();
   await open("Projects", "Projects");
-  await expect(page.getByText("Hanoi trip").first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Projects" })
+      .getByRole("button", { name: "Hanoi trip", exact: true }),
+  ).toBeVisible();
   await open("List", "Memories");
   await open("Settings", "Settings");
 

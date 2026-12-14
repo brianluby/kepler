@@ -183,30 +183,47 @@ function List({
           <ClearIcon />
         </button>
       </header>
-      <div className={styles.scroll} onPointerLeave={() => hoverStore.set(null)}>
-        {memories.isPending ? null : groups.length === 0 ? (
-          <p className={styles.empty}>
-            {projectId === null
-              ? "Nothing about you yet. Claude adds what it learns as you work."
-              : "No memories in this project yet. Claude adds them as you work on it."}
-          </p>
-        ) : (
-          groups.map((g) => (
-            <section
-              key={g.key}
-              className={styles.section}
-              aria-labelledby={`planet-list-${g.key}`}
-            >
-              <h3 id={`planet-list-${g.key}`} className={styles.sectionTitle}>
-                <span>{g.title}</span>
-                <span className={styles.count}>{g.rows.length}</span>
-              </h3>
-              <Rows rows={g.rows} onOpen={onOpen} />
-            </section>
-          ))
-        )}
-      </div>
+      <MemoryGroups
+        groups={groups}
+        pending={memories.isPending}
+        projectId={projectId}
+        onOpen={onOpen}
+      />
     </aside>
+  );
+}
+
+export function MemoryGroups({
+  groups,
+  pending,
+  projectId,
+  onOpen,
+}: {
+  groups: ReturnType<typeof groupRows>;
+  pending: boolean;
+  projectId: string | null;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <div className={styles.scroll} onPointerLeave={() => hoverStore.set(null)}>
+      {pending ? null : groups.length === 0 ? (
+        <p className={styles.empty}>
+          {projectId === null
+            ? "Nothing about you yet. Claude adds what it learns as you work."
+            : "No memories in this project yet. Claude adds them as you work on it."}
+        </p>
+      ) : (
+        groups.map((g) => (
+          <section key={g.key} className={styles.section} aria-labelledby={`planet-list-${g.key}`}>
+            <h3 id={`planet-list-${g.key}`} className={styles.sectionTitle}>
+              <span>{g.title}</span>
+              <span className={styles.count}>{g.rows.length}</span>
+            </h3>
+            <Rows rows={g.rows} onOpen={onOpen} />
+          </section>
+        ))
+      )}
+    </div>
   );
 }
 

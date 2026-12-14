@@ -6,6 +6,7 @@ import type { Db } from "../db/connection.js";
 import { oneLine } from "../db/fold.js";
 import { getMemory, listVersions, recentMemories, writeVersion } from "../db/memory-rows.js";
 import { type Store, writeTx } from "../db/open.js";
+import { fileNewMemory } from "../db/topics.js";
 import { embed, embedderAvailable } from "../embed/model.js";
 import { KeplerError } from "../errors.js";
 import { enqueue } from "../jobs/queue.js";
@@ -44,6 +45,15 @@ function assertNotSummaryKind(kind: MemoryKind | undefined): void {
 }
 
 export const saveMemoryInput = z.object({
+  topic: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .optional()
+    .describe(
+      "Existing or new short subject name within this project. Reuse an established topic where possible. Omit for a loose memory.",
+    ),
   title: z.string().trim().min(1).max(200).describe(TITLE_TEXT),
   body: z.string().trim().min(1).max(20_000).describe(BODY_TEXT),
   kind: z.enum(MEMORY_KINDS).default("note").describe(KIND_TEXT),
@@ -218,6 +228,7 @@ export async function saveMemory(
       reason: input.reason,
       sessionId: boundSessionId,
     });
+    if (input.topic) fileNewMemory(store.db, projectId, memory.id, input.topic, caller);
     if (boundSessionId) insertLink(store.db, caller, memory.id, boundSessionId, "derived_from");
     for (const link of input.links ?? []) {
       insertLink(store.db, caller, memory.id, link.to, link.kind);

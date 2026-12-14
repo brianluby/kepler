@@ -1,8 +1,10 @@
 // The space, as the app draws it (spec §4). App-only (the MCP server never imports this folder).
 // Computed from the live data on every call: one orbit per project, oldest closest to the sun,
 // planets sized in six tiers, moons in rings by kind. Nothing is stored and nothing waits for a job.
+
 import type { Db } from "../db/connection.js";
 import type { Store } from "../db/open.js";
+import { type Membership, type Topic, topicRows } from "../db/topics.js";
 import { KeplerError } from "../errors.js";
 import { nearestVectors } from "../search/vector.js";
 import { angleFromId } from "../space/hash.js";
@@ -67,6 +69,7 @@ export interface ProjectArc {
 }
 
 export interface SpaceScene {
+  galaxy?: { topics: Topic[]; members: Membership[]; links: [string, string][] };
   /** About me. Its moons are the general memories. */
   sun: {
     radius: 1;
@@ -261,8 +264,27 @@ function buildScene(store: Store): SpaceScene {
     },
     planets,
     moons,
+    galaxy: galaxyData(db, planets, moons),
     arcs: projectArcs(store),
     extent,
+  };
+}
+
+function galaxyData(db: Db, planets: ScenePlanet[], moons: SceneMoon[]) {
+  const active = new Set(moons.map((m) => m.id));
+  const projects = new Set(planets.map((p) => p.projectId));
+  const { topics, members } = topicRows(db);
+  const rows = db
+    .prepare(
+      "select distinct min(from_id,to_id) as a,max(from_id,to_id) as b from link where to_type='memory' and from_id<>to_id order by a,b",
+    )
+    .all() as { a: string; b: string }[];
+  return {
+    topics: topics.filter((t) => t.projectId === null || projects.has(t.projectId)),
+    members: members.filter((m) => active.has(m.memoryId)),
+    links: rows
+      .filter((l) => active.has(l.a) && active.has(l.b))
+      .map(({ a, b }): [string, string] => [a, b]),
   };
 }
 

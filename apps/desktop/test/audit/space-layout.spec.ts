@@ -32,7 +32,7 @@ test("the home legend stays in its column and scrolls, at every size", async () 
   const { page } = run;
   const space = page.getByRole("navigation", { name: "Space", exact: true });
   await expect(space).toBeAttached();
-  const legend = page.getByRole("navigation", { name: "In the space" });
+  const legend = page.getByRole("navigation", { name: "Galaxy" });
   await expect(legend.getByRole("button")).toHaveCount(31);
 
   for (const size of SIZES) {

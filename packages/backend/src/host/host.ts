@@ -70,6 +70,7 @@ import {
   updateSession,
 } from "../ops/sessions.js";
 import { getSkill, listSkills, searchSkills, setSkillCategory, skillStats } from "../ops/skills.js";
+import { editTopic, listTopics } from "../ops/topics.js";
 import {
   backupIfDue,
   backupNow,
@@ -502,6 +503,8 @@ const methods: MethodTable = {
 
   // The space
   spaceScene: ({ store }) => spaceScene(store),
+  listTopics: ({ store }, p) => listTopics(store, CALLER, p),
+  editTopic: ({ store }, p) => editTopic(store, CALLER, p),
   memoryNeighbours: ({ store }, p) => memoryNeighbours(store, p.id),
 
   // Skills

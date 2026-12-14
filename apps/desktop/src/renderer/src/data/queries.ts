@@ -96,6 +96,7 @@ const AFFECTED: Record<string, { byId: string[]; always: string[] }> = {
   project_path: { byId: ["project"], always: ["projects"] },
   document: { byId: [], always: ["project", "search", "docs", "doc", "docHistory"] },
   // Links between projects draw arcs in the space.
+  topic: { byId: [], always: ["spaceScene"] },
   link: { byId: [], always: ["memory", "spaceScene"] },
   // A skill's text, category or state, and where it is installed (agents, removal).
   skill: { byId: ["skill"], always: ["skills", "skillStats", "skillSearch"] },

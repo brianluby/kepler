@@ -15,14 +15,14 @@ export const TOUR: readonly TourStop[] = [
   {
     id: "sun",
     title: "About me",
-    text: "The sun holds what every AI app should know about you. After the tour, click it to read or edit.",
+    text: "The cloud at the centre holds your personal memories. Click it to read or organize them.",
   },
   {
     id: "planet",
     title: "A project and its memories",
-    text: "Each planet is a project. Its moons are the memories saved to it, in rings by kind.",
+    text: "A star is a project. Its planets are topics, and the moons are memories. Drag to rotate and scroll to zoom.",
     exampleText:
-      "Your projects appear as planets once an app saves to them. This example goes away when the tour ends.",
+      "Each new project adds a star to your galaxy. This example goes away when the tour ends.",
   },
   {
     id: "search",

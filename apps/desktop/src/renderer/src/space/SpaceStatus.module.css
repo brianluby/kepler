@@ -2,7 +2,7 @@
    to the bottom, not the middle, so it never crosses the sun (its size follows the window). */
 .line {
   position: absolute;
-  bottom: 32px;
+  bottom: 92px;
   left: 50%;
   display: flex;
   align-items: center;

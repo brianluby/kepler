@@ -13,7 +13,7 @@ export const CHECKLIST_ITEMS: readonly ChecklistItem[] = [
   { id: "session", text: "Start a session in an AI app" },
   { id: "memory", text: "Save your first memory" },
   { id: "search", text: "Search with Ctrl K" },
-  { id: "planet", text: "Open a planet" },
+  { id: "planet", text: "Open a project star" },
 ];
 
 export const CHECKLIST_COPY = {

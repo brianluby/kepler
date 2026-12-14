@@ -5,7 +5,9 @@
 import type { SpaceScene } from "@kepler/backend/protocol";
 import { useCallback, useEffect, useState } from "react";
 import { useAppState } from "../state/app-state";
+import { StarMark } from "./galaxy/Marks";
 import styles from "./HomeOverlay.module.css";
+import { hoverStore } from "./hover-store";
 import type { LabelRegistry } from "./label-registry";
 
 /** A memory counts as new for this long after it was saved. */
@@ -132,21 +134,23 @@ export function HomeOverlay({
       <div className={styles.side}>
         <nav ref={avoided} className={styles.legend} aria-labelledby="home-legend">
           <h2 id="home-legend" className={styles.heading}>
-            In the space
+            Galaxy
           </h2>
           <ul className={`${styles.rows} ${styles.scroll}`} data-scrolls="">
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <li key={r.id}>
                 <button
                   type="button"
                   className={styles.row}
+                  onPointerEnter={() => hoverStore.set(r.kind === "sun" ? "personal" : r.id)}
+                  onPointerLeave={() => hoverStore.set(null)}
                   onClick={() =>
                     dispatch(
                       r.kind === "sun" ? { type: "focusSun" } : { type: "focusProject", id: r.id },
                     )
                   }
                 >
-                  <span className={styles.swatch} style={swatchStyle(r.ramp)} aria-hidden="true" />
+                  <StarMark index={i === 0 ? 3 : i <= 3 ? i - 1 : i} />
                   <span className={styles.name}>{r.name}</span>
                   <span className={styles.figures}>
                     {r.newToday > 0 && (
@@ -155,9 +159,7 @@ export function HomeOverlay({
                         title={`${r.newToday} new today`}
                         role="img"
                         aria-label={`${r.newToday} new today`}
-                      >
-                        +{r.newToday}
-                      </span>
+                      ></span>
                     )}
                     <span className={styles.count}>{r.memories.toLocaleString()}</span>
                   </span>
@@ -166,7 +168,7 @@ export function HomeOverlay({
             ))}
           </ul>
           <p className={styles.total}>
-            <span>Memories</span>
+            <span>Total memories</span>
             <span className={styles.count}>{total.toLocaleString()}</span>
           </p>
         </nav>

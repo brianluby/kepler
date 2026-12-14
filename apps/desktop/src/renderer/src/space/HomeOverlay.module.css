@@ -32,11 +32,10 @@
   flex-direction: column;
   width: 240px;
   min-height: 0;
-  margin-block: auto;
+  margin-bottom: auto;
   padding: 10px 6px 12px;
   border-radius: var(--radius-well);
-  background: var(--well);
-  box-shadow: var(--recess);
+  background: color-mix(in srgb, var(--void) 78%, transparent);
 }
 
 .latest {
@@ -46,8 +45,7 @@
   margin-top: 16px;
   padding: 10px 6px 8px;
   border-radius: var(--radius-well);
-  background: var(--well);
-  box-shadow: var(--recess);
+  background: color-mix(in srgb, var(--void) 78%, transparent);
 }
 
 /* The legend's rows scroll on their own when they don't fit. A thin bar, the wheel and the
@@ -93,7 +91,7 @@
 }
 
 .row {
-  grid-template-columns: 12px minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   column-gap: 8px;
   align-items: center;
 }
@@ -114,12 +112,6 @@
 .save:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px; /* inside: the legend scrolls and would clip a ring outside */
-}
-
-.swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
 }
 
 .dot {
@@ -148,14 +140,42 @@
 .figures {
   display: inline-flex;
   gap: 8px;
-  align-items: baseline;
+  align-items: center;
 }
 
 .fresh {
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tertiary);
+}
+.legend .heading {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 14px;
+}
+.legend .row {
+  min-height: 39px;
+}
+.legend .name {
+  font-size: 14px;
+}
+.legend li:first-child {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--divider);
+}
+.latest .heading {
+  font-size: 14px;
+  color: var(--text);
+  font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .row:active,
+  .save:active {
+    transform: scale(var(--press-scale));
+  }
 }
 
 .total {
