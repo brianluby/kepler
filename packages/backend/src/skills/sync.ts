@@ -8,6 +8,7 @@
 //   scan at least 10 s after becomes `missing`. The start-up sync only makes candidates. A skill with
 //   no live install gets `removed_at`; it is cleared when one comes back. Nothing is ever deleted.
 // - An unchanged scan writes nothing at all: no transaction is opened unless something differs.
+import { realpathSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import type { Db } from "../db/connection.js";
 import { type Store, writeTx } from "../db/open.js";
@@ -133,7 +134,15 @@ const norm = (p: string): string => resolve(p).replaceAll("\\", "/").toLowerCase
  * a change here changes them too, and the file watcher can't see it from their side.
  */
 export function sourcesLinkedInto(db: Db, root: string, exceptId: string): string[] {
-  const prefix = `${norm(root).replace(/\/+$/, "")}/`;
+  // Scans store canonical files. A watched root may itself have a linked
+  // ancestor (for example /var on macOS) or disappear before the debounce ends.
+  let target = root;
+  try {
+    target = realpathSync.native(root);
+  } catch {
+    // Keep matching the original path for a deleted or inaccessible folder.
+  }
+  const prefix = `${norm(target).replace(/\/+$/, "")}/`;
   const rows = db
     .prepare("select distinct source, real_path from skill_install where source != ?")
     .all(exceptId) as { source: string; real_path: string }[];
