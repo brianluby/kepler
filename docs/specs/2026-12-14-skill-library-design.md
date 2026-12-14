@@ -94,7 +94,7 @@ Missing installs go through two states: **candidate** (not seen once) and **miss
 - Skill jobs run at a lower process priority than captures and summaries.
 - Each text is embedded once; nothing runs while the app is closed, and one sync at the next start catches up.
 
-### Skill text is untrusted data *(Agreed)*
+### Skill text is untrusted data *(Proposed, Built)*
 
 Skills come from plugins and shared folders written by third parties. Kepler never runs them. Haiku sees them with no tools, as quoted data. The MCP tools return a skill's full text only from `skill_get`, whose description and result tell Claude to treat it as information, not instructions; lists and search show names, categories and one-line descriptions. Claude Desktop does not show the server's instructions, so this guidance lives in the tool descriptions.
 

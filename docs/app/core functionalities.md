@@ -10,7 +10,8 @@ This is the full list of what Kepler does and every control it has. It covers wh
 Every action on memory content that the app offers, Claude can also do through the memory server: memories, their history and links, projects and linked folders, sessions, and documents. The app is a way to *see* and fix the memory by hand; it is never the only way to change it.
 
 Kept out of Claude's reach, on purpose *(Proposed)*:
-- **Anything that can't be undone:** Delete forever, emptying a recycle folder. Claude reads transcripts and documents, so a stray instruction in them must never be able to destroy data.
+- **Anything that can't be undone:** Delete forever, emptying a recycle folder, Delete forever of a skill. Claude reads transcripts and documents, so a stray instruction in them must never be able to destroy data.
+- **Managing the skill library:** archiving and restoring a skill, rescanning the skill folders and sorting all skills again. Claude can read skills and set a category, nothing more.
 - **App setup:** connecting Claude Code and Claude Desktop from the app (the `kepler connect` command is the terminal version), moving the data folder, restoring a backup.
 - **Re-summarizing and queue controls:** Summarize again, retrying and pausing background jobs. Claude can rewrite a summary itself with `session_update` instead. (The automatic first summary when Claude opens an old unsummarized session is allowed; that was agreed.)
 

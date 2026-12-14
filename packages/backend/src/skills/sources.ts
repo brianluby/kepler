@@ -119,15 +119,15 @@ export function projectSkillSources(db: Db): SkillSource[] {
   ]);
 }
 
-// ---- Claude plugins (rules 2, 3 and 4 of "Which plugins count" in docs/specs/2026-12-14-skill-library-design.md) ----
+// ---- Claude plugins ("Which plugins count" in docs/specs/2026-12-14-skill-library-design.md) ----
 //
-// A. Desktop plugins: `<Claude-Data>\claude_*\plugin-list\<acct>\<org>\plugins.json`, entries with
+// 2. Desktop plugins: `<Claude-Data>\claude_*\plugin-list\<acct>\<org>\plugins.json`, entries with
 //    enabled === true and an existing installPath. Skills: `<installPath>\skills\*\SKILL.md`, or
 //    (no skills folder) `<installPath>\*\SKILL.md`. Namespace = the plugin.json name; the converted
 //    "My Uploads" skills are un-namespaced, as the session lists them.
-// B. Anthropic-managed skills: `local-agent-mode-sessions\skills-plugin\<org>\<acct>\manifest.json`
+// 3. Anthropic-managed skills: `local-agent-mode-sessions\skills-plugin\<org>\<acct>\manifest.json`
 //    skills[] with enabled === true, namespace `anthropic-skills`.
-// C. Claude Code's own plugins: `~/.claude/plugins/installed_plugins.json` keys (user scope), minus
+// 4. Claude Code's own plugins: `~/.claude/plugins/installed_plugins.json` keys (user scope), minus
 //    `enabledPlugins[key] === false` in settings.json / settings.local.json.
 // Never read: synced (a mirror of A; skipping it is deliberate, so a plugin is never counted twice
 // and no generation rule is needed), marketplaces, .trash, cache copies nothing points at.
