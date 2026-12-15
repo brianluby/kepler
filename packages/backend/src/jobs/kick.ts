@@ -1,4 +1,5 @@
 // Starts the detached background worker after a write, when there is something it can run.
+import { paused as detectorPaused } from "../contradictions/settings.js";
 import type { Store } from "../db/open.js";
 import { embedderAvailable } from "../embed/model.js";
 import { startDetachedWorker } from "../hook/session-end.js";
@@ -21,10 +22,13 @@ export function kickWorkerIfRunnable(
   // Data a newer Kepler made is read-only here: a worker would exit at once (G-40).
   if (store.readOnly) return false;
   const now = new Date();
-  const except: JobKind[] = embedderAvailable(store.dataDir) ? [] : ["embed_memory", "embed_doc"];
+  const except: JobKind[] = embedderAvailable(store.dataDir)
+    ? []
+    : ["embed_memory", "embed_doc", "check_conflicts"];
   if (summariesPaused(store.db) || claudeNotReadyUntil(store.db, now)) {
     except.push("summarize_session");
   }
+  if (detectorPaused(store)) except.push("check_conflicts");
   except.push(...blockedSkillKinds(store, now));
   if (!hasRunnableJobs(store.db, except, now) || workerAlive(store.db, now)) return false; // a live worker picks up new jobs itself
   startDetachedWorker(keplerScript, env);

@@ -1,11 +1,19 @@
 // Memory operations. The MCP server and the app's back-end host both call these,
 // so Claude and the user can always do the same things (blueprint §2.1).
+
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "../db/connection.js";
 import { oneLine } from "../db/fold.js";
 import { getMemory, listVersions, recentMemories, writeVersion } from "../db/memory-rows.js";
 import { type Store, writeTx } from "../db/open.js";
+import {
+  instruction,
+  protectDispute,
+  reviewHistory,
+  reviewWarnings,
+  withWarnings,
+} from "../db/reviews.js";
 import { placeMemory, type TopicPlacement, unassigned } from "../db/topics.js";
 import { embed, embedderAvailable } from "../embed/model.js";
 import { KeplerError } from "../errors.js";
@@ -94,14 +102,14 @@ export type SaveResult =
   | { status: "duplicate"; existing: Memory; hint: string };
 
 const SIMILAR_HINT =
-  "A memory with nearly the same meaning already exists. Use memory_update to change it, or save again with force: true if it is different.";
+  "A memory with nearly the same meaning already exists. If the claims differ, preserve both with force: true and ask the user before changing either with memory_update.";
 
 const DUPLICATE_HINT =
-  "A memory with this title already exists. Use memory_update to change it, or save again with force: true if it is different.";
+  "A memory with this title already exists. If the claims differ, preserve both with force: true and ask the user before changing either with memory_update.";
 
 /** Summarizer mode has neither memory_update nor force, so it gets advice it can follow. */
 const BOUND_HINT =
-  "Already saved. Don't save it again. Link to it with memory_link (related) if useful, or skip it.";
+  "Compare the claims. Skip a true duplicate or use memory_link for context. Save a different claim with a distinct title.";
 
 /** Title as compared for duplicates: NFKC, lower case, no punctuation or symbols, one space. */
 function normalizeTitle(title: string): string {
@@ -276,7 +284,16 @@ export function getMemoryDetail(store: Store, _caller: Caller, raw: MemoryIdInpu
         | { id: string; title: string }
         | undefined) ?? null)
     : null;
-  return { memory, project, session, links: listLinks(store.db, memory.id) };
+  const reviews = reviewWarnings(store.db, [id]);
+  const history = reviewHistory(store.db, id);
+  return {
+    memory,
+    project,
+    session,
+    links: listLinks(store.db, memory.id),
+    ...(reviews.length ? { reviews, instruction } : {}),
+    ...(history.length ? { reviewHistory: history } : {}),
+  };
 }
 
 export const updateMemoryInput = idInput.extend({
@@ -325,8 +342,10 @@ export function applyMemoryUpdate(
   id: string,
   changes: MemoryChanges,
   reason: string | null,
+  reviewed = false,
 ): Memory {
   const current = requireMemory(db, id);
+
   const next = {
     title: changes.title ?? current.title,
     body: changes.body ?? current.body,
@@ -343,6 +362,16 @@ export function applyMemoryUpdate(
     next.pinned !== current.pinned ||
     next.archived !== current.archived;
   if (!changed) return current;
+  if (
+    !reviewed &&
+    (changes.archived === true ||
+      (caller !== "user" &&
+        (textChanged || next.projectId !== current.projectId || next.kind !== current.kind)))
+  )
+    protectDispute(db, id);
+  // An old embedding must never be used for a new claim if re-embedding backs off.
+  if (textChanged)
+    db.prepare("delete from memory_vec where rowid=(select rowid from memory where id=?)").run(id);
 
   db.prepare(
     `update memory set title = :title, body = :body, kind = :kind, scope = :scope,
@@ -764,7 +793,13 @@ export function browseMemories(
     };
   });
   const end = input.offset + memories.length;
-  return { total, offset: input.offset, nextOffset: end < total ? end : null, memories };
+  return {
+    total,
+    offset: input.offset,
+    nextOffset: end < total ? end : null,
+    memories,
+    ...withWarnings(store.db, memories),
+  };
 }
 
 export const updateMemoriesInput = z.object({

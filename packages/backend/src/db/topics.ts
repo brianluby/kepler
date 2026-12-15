@@ -343,5 +343,8 @@ export function placePending(
   if (!row) return null;
   const topics = scopeTopics(db, row.projectId);
   if (!topics.length) return unassigned("no_topics");
-  return fileByMeaning(db, row.projectId, memoryId, vector, mark.actor, topics);
+  // Only filing rolls back on failure. Keep the vector and consume the one-time mark.
+  return db.transaction(() =>
+    fileByMeaning(db, row.projectId, memoryId, vector, mark.actor, topics),
+  )();
 }

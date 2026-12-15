@@ -2,6 +2,10 @@
 
 ## 2026-12-15
 
+**Agreed.** [Local contradiction detection](specs/2026-12-15-local-contradictions-design.md) checks existing and changed individual memories in the background. Session summaries supply context only. The user decides in chat or in Kepler. A colored top-bar widget opens review over the current page. Settings holds the detector controls.
+
+**Builder.** Offer the two [evaluated q8 models](evaluation/local-contradictions.md) on demand. Detection starts off. Amber flags a possible conflict and coral marks one the user has confirmed. Both states include words and an icon.
+
 **Agreed.** [Topic governance](app/core%20functionalities.md#topics) (issue #28). The back end decides where a saved memory goes, the same way for every agent and the summarizer, with or without a topic hint: an existing topic by name or old name, or by clear meaning with the local model, otherwise the asteroid belt. Saving never creates a topic for an agent. A rename or merge keeps the old name as an alias. Saves without a vector (the app's own, or before the model is installed) are judged once when embedded. Agents name topics (new or rename) only with the user's permission, a toggle in Settings → Agents (`topics.agentsMayCreate`, off by default), and never a second name for an existing subject.
 
 **Builder.** Meaning-based filing uses the mean similarity of a topic's three closest embedded members (or closest tenth, for large topics), at least 0.425 and 0.06 ahead of the runner-up, and topics with at least three embedded members. These are initial values chosen on a 125-case labelled set (no wrong filing, 26% filed; still none wrong with topics twice as large), not a held-out accuracy; one 20–25-member topic per project also filed nothing wrongly. Re-measure them as real data grows.

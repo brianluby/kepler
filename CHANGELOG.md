@@ -8,6 +8,19 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+### New
+
+- **Check memories for conflicts on your device.** In Settings → Conflict detection, choose a
+  smaller English model or a multilingual model for English and Vietnamese. Kepler checks existing
+  memories, then new and edited ones in the background. Checks span all topics and the asteroid
+  belt within a project. General memory stays separate.
+- **Review both sides from the top bar.** Compare the original text, sources, dates and available
+  session context. Amber highlights important possible conflicts and red marks confirmed ones.
+  Confirm a conflict, dismiss a false alarm, leave it open or decide how to resolve it. Kepler
+  records your decision and reason. Neither claim wins automatically.
+- **Resolve conflicts in chat.** Agents receive warnings on relevant reads and briefings and are
+  asked to show you both claims. The new `memory_review` tool applies your decision after you choose.
+
 ### Changed
 
 - **Agents keep topics tidy instead of multiplying them.** When Claude Code, Codex, Claude Desktop
@@ -23,6 +36,13 @@ those headings into coloured tags. A tag with no section here makes no release.
   `topic_edit new` and `rename` need the user's permission, `new` needs the ids of the memories that
   start the topic, and both are refused for a name a topic has or had. `topic_list` shows each
   topic's old names as `aliases`.
+
+### Fixed
+
+- If automatic filing fails, the memory stays in the asteroid belt. Editing it later no longer
+  retries the failed assignment. The memory remains searchable and eligible for conflict checks.
+- Linking a folder through an agent cannot move disputed memories out of review. Archiving a
+  project hides its alerts while keeping those memories protected from agent edits.
 
 ## 0.1.0-beta.3 (2026-12-14)
 

@@ -1,11 +1,15 @@
 // `kepler worker --drain`: takes the worker lease, then runs queued jobs until none is runnable.
+
 import { randomUUID } from "node:crypto";
 import os from "node:os";
 import { captureHandler } from "../capture/capture.js";
 import { sweepIfDue } from "../capture/sweep.js";
+import { checkConflicts } from "../contradictions/handler.js";
+import { paused as detectorPaused } from "../contradictions/settings.js";
 import { NewerSchemaError, openStore, type Store, writeTx } from "../db/open.js";
 import { resolveDataDir } from "../db/paths.js";
 import { embedHandlers, requeueIfModelChanged } from "../embed/handlers.js";
+import { embedderAvailable } from "../embed/model.js";
 import { appendLog } from "../logs.js";
 import { backupIfDue } from "../ops-app-only/backup.js";
 import { skillHandlers } from "../skills/handlers.js";
@@ -167,6 +171,8 @@ export async function drain(options: DrainOptions): Promise<DrainResult> {
       const paused = summariesPaused(store.db);
       // Skill jobs that can't run (no model, review off, Claude not ready, today's cap) stay queued.
       const blocked = new Set<JobKind>(blockedSkillKinds(store, now()));
+      if (detectorPaused(store) || !embedderAvailable(store.dataDir))
+        blocked.add("check_conflicts");
       const kinds = (Object.keys(handlers) as JobKind[]).filter(
         (k) =>
           handlers[k] &&
@@ -370,6 +376,7 @@ export async function runWorkerCli(options: { keplerScript: string }): Promise<D
       store,
       handlers: {
         ...embedHandlers,
+        check_conflicts: atLowPriority(checkConflicts),
         capture_session: captureHandler(),
         summarize_session: summarizeHandler({ keplerScript: options.keplerScript }),
         // The same process runs captures and summaries: only skill jobs run at a lower priority.

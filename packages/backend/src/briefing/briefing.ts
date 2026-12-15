@@ -13,6 +13,7 @@ import { conflictPairs } from "../db/conflicts.js";
 import { oneLine } from "../db/fold.js";
 import type { Store } from "../db/open.js";
 import { getProjectRow } from "../db/project-rows.js";
+import { instruction, possiblePairs, reviewWarnings } from "../db/reviews.js";
 import { liveReplacers, type Replacer } from "../db/supersedes.js";
 import type { Memory } from "../types.js";
 import { SAVE_GUIDANCE } from "./guidance.js";
@@ -29,7 +30,7 @@ const CONFLICT_LIMIT = 3;
 const CONFLICT_MORE_LINE =
   "- … more memories disagree: memory_search shows them with conflictsWith";
 const CONFLICT_NOTE =
-  "These memories disagree. Do not pick one yourself: tell the user, and ask the user which is right. Then link the right one to the other with memory_link kind supersedes (or memory_unlink kind conflicts_with if they do not conflict):";
+  "These memories disagree. Do not pick one yourself: tell the user, and ask the user which is right. For tracked reviews use memory_review after the user's decision. Otherwise link the right one to the other with memory_link kind supersedes (or memory_unlink kind conflicts_with if they do not conflict):";
 const DOC_LIMIT = 30;
 const SESSION_LIMIT = 5;
 const SUMMARY_LINES = 3;
@@ -105,11 +106,13 @@ const safeLines = (text: string): string[] =>
  * is the user's word) but names its replacement, so Claude reads the newer one.
  */
 const memoryItem =
-  (replacers: Map<string, Replacer[]>) =>
+  (replacers: Map<string, Replacer[]>, disputed: Set<string>) =>
   (m: Memory): string[] => {
     const newest = replacers.get(m.id)?.[0];
     const replaced = newest ? `, replaced by ${nameText(newest.title, 80)} id ${newest.id}` : "";
-    return [`- ${nameText(m.title)} (id ${m.id}${replaced}): ${clip(firstLine(m.body), MAX_LINE)}`];
+    return [
+      `- ${nameText(m.title)} (id ${m.id}${replaced}${disputed.has(m.id) ? ", disputed — read memory_get and tell the user before relying on this" : ""}): ${clip(firstLine(m.body), MAX_LINE)}`,
+    ];
   };
 
 function renderSection(s: Section): string[] {
@@ -200,12 +203,18 @@ export function buildBriefing(
     ? briefedWithPinned(db, activeProject.id, PROJECT_PINNED_LIMIT)
     : [];
   // Decisions skip superseded memories already; only pinned ones can be shown while replaced.
-  const item = memoryItem(
-    liveReplacers(
-      db,
-      [...aboutPinned, ...projectPinned, ...briefedWith.flatMap((b) => b.pinned)].map((m) => m.id),
-    ),
+  const pinnedIds = [...aboutPinned, ...projectPinned, ...briefedWith.flatMap((b) => b.pinned)].map(
+    (m) => m.id,
   );
+  const decisions = activeProject
+    ? projectDecisions(db, activeProject.id, DECISION_LIMIT + PROJECT_PINNED_LIMIT)
+        .filter((m) => !pinnedIds.includes(m.id))
+        .slice(0, DECISION_LIMIT)
+    : [];
+  const disputed = new Set(
+    reviewWarnings(db, [...pinnedIds, ...decisions.map((m) => m.id)]).flatMap((r) => [r.a, r.b]),
+  );
+  const item = memoryItem(liveReplacers(db, pinnedIds), disputed);
 
   const about: Block = { items: aboutPinned.map(item), trimmed: false };
 
@@ -236,10 +245,6 @@ export function buildBriefing(
 
   if (activeProject) {
     const pinned = projectPinned;
-    const pinnedIds = new Set(pinned.map((m) => m.id));
-    const decisions = projectDecisions(db, activeProject.id, DECISION_LIMIT + PROJECT_PINNED_LIMIT)
-      .filter((m) => !pinnedIds.has(m.id))
-      .slice(0, DECISION_LIMIT);
     sections.push({
       heading: `Project: ${nameText(activeProject.name)}${guessed ? " (probably; not linked yet)" : ""}`,
       always: true,
@@ -283,6 +288,24 @@ export function buildBriefing(
     ],
   });
 
+  const suggestions = possiblePairs(
+    db,
+    activeProject?.id ?? null,
+    Math.max(1, CONFLICT_LIMIT - conflicts.pairs.length),
+  );
+  if (suggestions.length)
+    sections.push({
+      heading: "Possible contradictions",
+      blocks: [
+        {
+          heading: instruction,
+          items: suggestions.map((p) => [
+            `- ${nameText(p.first)} (${p.a}) and ${nameText(p.second)} (${p.b}), possible review ${p.id}`,
+          ]),
+          trimmed: false,
+        },
+      ],
+    });
   const sessions = recentSummarizedSessions(db, activeProject?.id ?? null, SESSION_LIMIT, folder);
   sections.push({
     heading: "Recent sessions",

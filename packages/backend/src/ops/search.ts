@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { liveConflicts } from "../db/conflicts.js";
 import type { Store } from "../db/open.js";
+import { instruction, reviewWarnings } from "../db/reviews.js";
 import { liveReplacers } from "../db/supersedes.js";
 import {
   type ChunkCandidate,
@@ -141,9 +142,20 @@ export async function searchMemory(
   // Memories that disagree with a hit are named on it, matched by the query or not, so the
   // agent sees both claims and not only whichever ranked higher.
   const conflicts = liveConflicts(store.db, shown);
+  const pending = reviewWarnings(store.db, shown);
+  const disputed = new Set(pending.flatMap((r) => [r.a, r.b]));
+  const notified = new Set<string>();
   for (const h of top) {
     if (h.type === "document") continue;
     const memoryId = memoryIdOf.get(h.id) ?? h.id;
+    if (disputed.has(memoryId)) Object.assign(h, { disputed: true });
+    const reviews = pending
+      .slice(0, 3)
+      .filter((p) => (p.a === memoryId || p.b === memoryId) && !notified.has(p.id));
+    if (reviews.length) {
+      Object.assign(h, { reviews, ...(!notified.size ? { instruction } : {}) });
+      for (const p of reviews) notified.add(p.id);
+    }
     const newest = replacers.get(memoryId)?.[0];
     if (newest) h.replacedBy = newest;
     const others = conflicts.get(memoryId);

@@ -1,3 +1,4 @@
+import { selectedModel } from "../../db/reviews.js";
 import { embedderAvailable } from "../../embed/model.js";
 import { getBriefing, getBriefingInput } from "../../ops/briefing.js";
 import { keplerStats, keplerStatsInput } from "../../ops/counts.js";
@@ -89,19 +90,30 @@ export const memoryTools: ToolDef[] = [
         ? notes(
             embedderAvailable(store.dataDir) ? undefined : TITLE_ONLY,
             archivedProjectNote(store, result.memory.projectId),
+            selectedModel(store.db) === "off"
+              ? undefined
+              : "Conflict checks run later. Check memory_get before relying on a disputed claim.",
           )
-        : undefined,
+        : selectedModel(store.db) === "off"
+          ? undefined
+          : "Similar wording can still disagree. Compare both claims before editing. If distinct, preserve both with force.",
   }),
   defineTool({
     name: "memory_update",
     title: "Update a memory",
     description:
-      "Change a memory's title, body, kind or project when it is out of date or wrong. Prefer this to saving a duplicate; the earlier version stays in its history.",
+      "Change a memory's title, body, kind or project when it is out of date or wrong. Preserve conflicting claims until the user decides. Earlier versions stay in history.",
     input: updateMemoryInput,
     op: updateMemory,
     writes: true,
     note: (store, _input, result) =>
-      notes(archivedMemoriesNote(store, [result.id]), archivedProjectNote(store, result.projectId)),
+      notes(
+        archivedMemoriesNote(store, [result.id]),
+        archivedProjectNote(store, result.projectId),
+        selectedModel(store.db) === "off"
+          ? undefined
+          : "Conflict checks run in the background. Check memory_get for later warnings.",
+      ),
   }),
   defineTool({
     name: "memory_update_many",
@@ -156,6 +168,12 @@ export const memoryTools: ToolDef[] = [
     op: restoreMemoryVersion,
     writes: true,
     note: (store, _input, result) =>
-      notes(archivedMemoriesNote(store, [result.id]), archivedProjectNote(store, result.projectId)),
+      notes(
+        archivedMemoriesNote(store, [result.id]),
+        archivedProjectNote(store, result.projectId),
+        selectedModel(store.db) === "off"
+          ? undefined
+          : "Conflict checks run in the background. Check memory_get for later warnings.",
+      ),
   }),
 ];

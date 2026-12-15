@@ -116,7 +116,7 @@ describe("memory projects, history and duplicates", () => {
     const r = await saveMemory(s, "user", { title: "Prefers  PNPM!", body: "x" });
     expect(r).toMatchObject({ status: "duplicate", existing: { id: a.id } });
     expect((r as { hint: string }).hint).toBe(
-      "A memory with this title already exists. Use memory_update to change it, or save again with force: true if it is different.",
+      "A memory with this title already exists. If the claims differ, preserve both with force: true and ask the user before changing either with memory_update.",
     );
     expect(
       (await saveMemory(s, "user", { title: "Prefers  PNPM!", body: "x", force: true })).status,

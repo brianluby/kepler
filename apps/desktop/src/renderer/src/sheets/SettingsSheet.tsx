@@ -18,6 +18,7 @@ import { AboutSection } from "./settings/AboutSection";
 import { AgentsSection } from "./settings/AgentsSection";
 import { BackgroundWorkSection } from "./settings/BackgroundWorkSection";
 import { BackupSection } from "./settings/BackupSection";
+import { ConflictSection } from "./settings/ConflictSection";
 import { DataFolderSection } from "./settings/DataFolderSection";
 import { DesktopInstructionsSection } from "./settings/DesktopInstructionsSection";
 import { GraphicsSection } from "./settings/GraphicsSection";
@@ -38,6 +39,7 @@ const PAGES: Record<string, () => ReactNode> = {
   summaries: () => <SummariesSection />,
   "background-work": () => <BackgroundWorkSection />,
   "search-model": () => <SearchModelSection />,
+  conflicts: () => <ConflictSection />,
   agents: () => <AgentsSection />,
   "desktop-instructions": () => <DesktopInstructionsSection />,
   "ignored-folders": () => <IgnoredFoldersSection />,

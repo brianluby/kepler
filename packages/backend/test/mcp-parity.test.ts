@@ -11,6 +11,8 @@ const NOT_TOOLS = new Set([
   "listSessionRows", // the app's Sessions timeline: every session
   "listSessions", // session_list wraps it with a total (mcp/tools/sessions.ts); the host calls it
   "countSessions", // session_list's total
+  "reviewCounts", // desktop widget, MCP reads warnings alongside claims
+  "reviewPage", // desktop comparison, memory_get provides both sides by id
   "countAll", // the app's dock counts
   "resolveProject", // shared helper
   "saveMemoryRow", // shared helper

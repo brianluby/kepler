@@ -42,7 +42,7 @@ export function summarizerTools(sessionId: string): ToolDef[] {
       name: "memory_save",
       title: "Save a memory",
       description:
-        "Save one lasting fact about the user, a preference, or a decision with its reason. One idea per call. Do not save passing details, task steps or things only true for this chat. Search first. If the result says duplicate, the memory already exists: do not save it again. Kinds: fact, preference, decision, event, note. A decision belongs to the session's project unless you pass project.",
+        "Save one lasting fact about the user, a preference, or a decision with its reason. One idea per call. Do not save passing details, task steps or things only true for this chat. Search first. On a duplicate, compare the claims. Skip identical content. Preserve a conflicting claim under a distinct title and never decide which wins. Kinds: fact, preference, decision, event, note. A decision belongs to the session's project unless you pass project.",
       input: boundSaveInput,
       op: guarded((store, caller, input) =>
         // Whatever arrives, the summarizer never pins and never forces past a duplicate.
@@ -59,7 +59,7 @@ export function summarizerTools(sessionId: string): ToolDef[] {
       name: "memory_link",
       title: "Link two memories",
       description:
-        "Link memory from to memory to. Use kind supersedes when the new memory from replaces the older memory to; the old one is kept. Use conflicts_with when a new memory disagrees with an existing one and the transcript does not say which is right; do not use supersedes then. Use related for two memories on the same topic. Never use it to change a memory.",
+        "Link memory from to memory to. Never decide that a claim replaces another. If supersedes is refused, leave both claims intact. Use conflicts_with when a new memory disagrees with an existing one and the transcript does not say which is right; do not use supersedes then. Use related for two memories on the same topic. Never use it to change a memory.",
       input: linkInput,
       op: guarded(linkMemories),
       writes: true,

@@ -8,6 +8,7 @@ import { oneLine } from "../db/fold.js";
 import { getMemory, rowToMemory } from "../db/memory-rows.js";
 import { type Store, writeTx } from "../db/open.js";
 import { getProjectRow } from "../db/project-rows.js";
+import { withWarnings } from "../db/reviews.js";
 import { resolveInsideDataDir } from "../db/safe-ids.js";
 import { getSessionRow, rowToSession, type SessionRow } from "../db/session-rows.js";
 import { KeplerError } from "../errors.js";
@@ -329,10 +330,12 @@ function sessionDetail(db: Db, session: Session, transcript: SessionTranscript):
     .all({ id: session.id, summaryId: session.summaryMemoryId }) as Parameters<
     typeof rowToMemory
   >[0][];
+  const memories = rows.map(rowToMemory);
   return {
     session,
     summary: session.summaryMemoryId ? (getMemory(db, session.summaryMemoryId) ?? null) : null,
-    memories: rows.map(rowToMemory),
+    memories,
+    ...withWarnings(db, memories),
     transcript,
   };
 }

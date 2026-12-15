@@ -52,7 +52,7 @@ describe("callerFor", () => {
 });
 
 describe("MCP server", () => {
-  it("lists exactly the 47 tools", async () => {
+  it("lists exactly the 48 tools", async () => {
     const client = await connect(openStore({ dataDir: freshDataDir() }), "claude-code");
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
@@ -65,6 +65,7 @@ describe("MCP server", () => {
         "memory_save",
         "memory_update",
         "memory_update_many",
+        "memory_review",
         "memory_merge",
         "memory_forget",
         "memory_restore",

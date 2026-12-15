@@ -11,6 +11,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readConfig } from "../src/config.js";
+import { compareMemory } from "../src/contradictions/handler.js";
+import { configureDetector } from "../src/contradictions/settings.js";
 import { openStore, type Store } from "../src/db/open.js";
 import { topicRows } from "../src/db/topics.js";
 import { embedHandlers } from "../src/embed/handlers.js";
@@ -25,6 +27,7 @@ import {
   updateMemory,
 } from "../src/ops/memory.js";
 import { createProject } from "../src/ops/projects.js";
+import { reviewConflict, reviewCounts, reviewPage } from "../src/ops/reviews.js";
 import { searchMemory } from "../src/ops/search.js";
 import { saveSessionSummary } from "../src/ops/sessions.js";
 import { editTopic, listTopics } from "../src/ops/topics.js";
@@ -593,7 +596,7 @@ describe("edge cases the review asked about", () => {
     });
   });
 
-  it("migrates a version 9 database with topics to 10 and keeps them", async () => {
+  it("migrates a version 9 database with topics to 11 and keeps them", async () => {
     const dataDir = freshDataDir();
     let store = openStore({ dataDir });
     const before = await (async () => {
@@ -606,12 +609,148 @@ describe("edge cases the review asked about", () => {
     store.close();
     store = openStore({ dataDir });
     try {
-      expect(store.db.pragma("user_version", { simple: true })).toBe(10);
+      expect(store.db.pragma("user_version", { simple: true })).toBe(11);
       expect(listTopics(store, "user", {})).toEqual(before);
       const r = await save(store, "codex", "After the upgrade #auth");
       expect(r.topic).toMatchObject({ status: "assigned", by: "meaning" });
     } finally {
       store.close();
+    }
+  });
+});
+
+// Integration checks for topic governance and conflict review running together.
+describe("topic placement and local conflict review", () => {
+  it("checks deferred desktop placements against another topic and the belt without inventing topics", async () => {
+    const store = freshStore();
+    const project = createProject(store, "user", { name: "Combined" }).id;
+    const auth = await userTopic(store, "Authentication", "auth", 3, project);
+    const storage = await userTopic(store, "Storage", "db", 3, project);
+    editTopic(store, "user", { action: "rename", project, id: storage, name: "Persistence" });
+    configureDetector(store, "multi");
+    const first = await save(store, "codex", "Login requires a PIN #auth", {
+      topic: "Storage",
+      project,
+    });
+    expect(first.topic).toMatchObject({ status: "assigned", by: "alias", topicId: storage });
+    const deferred = await saveMemory(
+      store,
+      "user",
+      {
+        title: "Local sign in",
+        body: "Login never requires a PIN #auth",
+        project,
+        kind: "decision",
+      },
+      { vectorCheck: false },
+    );
+    expect(deferred).toMatchObject({ status: "saved", topic: { reason: "pending" } });
+    const second = saved(deferred);
+    const belt = await save(store, "codex", "Another sign in option #auth #db", {
+      project,
+      topic: "Unknown",
+    });
+    expect(memberOf(store, belt.memory.id)).toBeNull();
+    await drain({ store, handlers: embedHandlers });
+    expect(memberOf(store, second.id)).toBe(auth);
+    expect(memberOf(store, first.memory.id)).toBe(storage);
+    expect(topicCount(store)).toBe(2);
+    expect(store.db.prepare("select count(*) from topic_pending").pluck().get()).toBe(0);
+    const compared = new Set<string>();
+    await drain({
+      store,
+      handlers: {
+        check_conflicts: async (s, p) => {
+          await compareMemory(s, (p as { memoryId: string }).memoryId, "multi", async (a, b) => {
+            const content = `${a} ${b}`;
+            if (content.includes("never requires") && content.includes("Another sign"))
+              compared.add("belt");
+            if (content.includes("never requires") && content.includes("Login requires")) {
+              compared.add("topics");
+              return [0.99, 0.99];
+            }
+            return [0.01, 0.01];
+          });
+          return "done";
+        },
+      },
+    });
+    expect(compared).toEqual(new Set(["topics", "belt"]));
+    expect(reviewCounts(store).total).toBe(1);
+    const row = reviewPage(store, { offset: 0 })?.row;
+    if (!row) throw Error("Expected cross-topic review");
+    reviewConflict(store, "user", {
+      id: row.id,
+      expected: "possible",
+      action: "context",
+      reason: "Two environments",
+    });
+    expect(memberOf(store, first.memory.id)).toBe(storage);
+    expect(memberOf(store, second.id)).toBe(auth);
+    expect(memberOf(store, belt.memory.id)).toBeNull();
+  });
+  it("leaves detection working when deferred topic placement fails", async () => {
+    const store = freshStore();
+    await userTopic(store, "Authentication", "auth");
+    configureDetector(store, "multi");
+    const candidate = saved(
+      await saveMemory(
+        store,
+        "user",
+        { title: "Sign in", body: "Sign in #auth" },
+        { vectorCheck: false },
+      ),
+    );
+    store.db.exec(
+      "create trigger failed_filing before insert on topic_member begin select raise(abort,'simulated placement error'); end;",
+    );
+    await drain({ store, handlers: embedHandlers });
+    expect(memberOf(store, candidate.id)).toBeNull();
+    expect(
+      store.db
+        .prepare(
+          "select count(*) from job where kind='check_conflicts' and status='queued' and json_extract(payload,'$.memoryId')=?",
+        )
+        .pluck()
+        .get(candidate.id),
+    ).toBe(1);
+    let compared = 0;
+    await compareMemory(store, candidate.id, "multi", async () => {
+      compared++;
+      return [0.05, 0.05];
+    });
+    expect(compared).toBe(3);
+    // A later edit must not silently retry a failed assignment.
+    store.db.exec("drop trigger failed_filing");
+    updateMemory(store, "user", { id: candidate.id, body: "Updated sign in #auth" });
+    await drain({ store, handlers: embedHandlers });
+    expect(memberOf(store, candidate.id)).toBeNull();
+    expect(store.db.prepare("select count(*) from topic_pending").pluck().get()).toBe(0);
+  });
+  it("keeps pending placement and the new scope consistent across a project move", async () => {
+    const store = freshStore();
+    const original = createProject(store, "user", { name: "Old" }).id;
+    const current = createProject(store, "user", { name: "New" }).id;
+    await userTopic(store, "Authentication", "auth", 3, original);
+    await userTopic(store, "Other auth", "auth", 3, current);
+    configureDetector(store, "multi");
+    const pending = saved(
+      await saveMemory(
+        store,
+        "user",
+        { title: "Move before embedding", body: "Requires login #auth", project: original },
+        { vectorCheck: false },
+      ),
+    );
+    updateMemory(store, "user", { id: pending.id, project: current });
+    await drain({ store, handlers: embedHandlers });
+    expect(memberOf(store, pending.id)).toBeNull();
+    await compareMemory(store, pending.id, "multi", async () => [0.99, 0.99]);
+    expect(reviewCounts(store).total).toBe(3);
+    for (let offset = 0; offset < 3; offset++) {
+      const review = reviewPage(store, { offset });
+      expect(review?.first.memory.projectId).toBe(current);
+      expect(review?.second.memory.projectId).toBe(current);
     }
   });
 });

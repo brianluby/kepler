@@ -248,6 +248,20 @@ describe("host API: every screen's calls", () => {
   // One valid call per method, run in this order. Adding a HostApi method without a row here
   // is a type error, and the test below fails if the table and the host's method list differ.
   const calls: Record<HostMethod, (f: Fixture) => unknown> = {
+    detectorStatus: () => ({}),
+    reviewCounts: () => ({}),
+    reviewPage: () => ({ offset: 0 }),
+    reviewConflict: ({ store, a, b }) => {
+      const [left, right] = [a.id, b.id].sort();
+      store.db
+        .prepare(
+          "insert into conflict_review values('test',?,?,1,1,'multi',1,1,1,'confirmed','2026')",
+        )
+        .run(left, right);
+      return { id: "test", expected: "confirmed", action: "dismiss", reason: "different contexts" };
+    },
+    cancelDetector: () => ({}),
+    selectDetector: () => ({ model: "off" }),
     listMemories: () => ({}),
     listMemoryRows: () => ({}),
     countAll: () => ({}),

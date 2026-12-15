@@ -2,10 +2,12 @@
 // history table: a link is cheap to recreate, and merge keeps the trail with `supersedes`.
 // `conflicts_with` is symmetric and joins two memories only: it is stored once, with the smaller
 // id as `from_id`, so the primary key can't hold both A→B and B→A.
+
 import { z } from "zod";
 import type { Db } from "../db/connection.js";
 import { getMemory } from "../db/memory-rows.js";
 import { type Store, writeTx } from "../db/open.js";
+import { protectDispute, selectedModel } from "../db/reviews.js";
 import { KeplerError } from "../errors.js";
 import type { Caller, LinkKind, LinkView, Memory } from "../types.js";
 import { applyMemoryUpdate } from "./memory.js";
@@ -33,9 +35,24 @@ function targetOf(db: Db, id: string): { type: LinkTarget; title: string } | und
  * Adds a link. Runs inside the caller's transaction. `from` must be a memory (archived or not);
  * `to` may be a memory, session or document. A repeated link changes nothing.
  */
-export function insertLink(db: Db, caller: Caller, from: string, to: string, kind: LinkKind): void {
+export function insertLink(
+  db: Db,
+  caller: Caller,
+  from: string,
+  to: string,
+  kind: LinkKind,
+  reviewed = false,
+): void {
   if (from === to) throw new KeplerError("invalid", "A memory cannot link to itself.");
   if (!getMemory(db, from)) throw new KeplerError("invalid", `No memory with id ${from}.`);
+  if (!reviewed && kind === "supersedes") {
+    protectDispute(db, to);
+    if (caller === "summarizer" && selectedModel(db) !== "off")
+      throw new KeplerError(
+        "invalid",
+        "The background summarizer cannot replace a claim. Preserve both memories without a supersedes link.",
+      );
+  }
   const target = targetOf(db, to);
   if (!target) throw new KeplerError("invalid", `Nothing to link to with id ${to}.`);
   if (kind === "conflicts_with") {
@@ -46,6 +63,16 @@ export function insertLink(db: Db, caller: Caller, from: string, to: string, kin
       );
     }
     if (from > to) [from, to] = [to, from];
+    if (
+      !reviewed &&
+      db
+        .prepare("select 1 from conflict_review where a=? and b=? and state='possible'")
+        .get(from, to)
+    )
+      throw new KeplerError(
+        "invalid",
+        "This pair is already under review. Use memory_review to confirm it after the user decides.",
+      );
   }
   db.prepare(
     `insert or ignore into link (from_id, to_id, to_type, kind, created_by, created_at)
@@ -135,6 +162,16 @@ export function unlinkMemories(
   return writeTx(store, () => {
     // A conflict is stored once, in id order: remove it whichever end the caller names first.
     const [lo, hi] = from < to ? [from, to] : [to, from];
+    if (
+      (!kind || kind === "conflicts_with") &&
+      store.db
+        .prepare("select 1 from conflict_review where a=? and b=? and state='confirmed'")
+        .get(lo, hi)
+    )
+      throw new KeplerError(
+        "invalid",
+        "Use memory_review to record why this confirmed conflict should be closed.",
+      );
     const conflict = () =>
       store.db
         .prepare("delete from link where kind = 'conflicts_with' and from_id = ? and to_id = ?")
@@ -176,6 +213,7 @@ interface LinkOrigin {
  * longer exists (a session or document deleted since) is dropped instead of failing the merge.
  */
 function repointLink(db: Db, from: string, to: string, original: LinkOrigin): void {
+  if (original.kind === "supersedes") protectDispute(db, to);
   const target = targetOf(db, to);
   if (!target || !getMemory(db, from)) return;
   // A conflict keeps its id order, or a repeat of the same pair would be stored a second time.
@@ -209,11 +247,20 @@ export type MergeMemoriesInput = z.input<typeof mergeInput>;
  * Folds `other` into `keep`: optionally rewrites keep's body, moves other's links onto keep,
  * records keep —supersedes→ other, and archives other. Both histories stay.
  */
-export function mergeMemories(store: Store, caller: Caller, raw: MergeMemoriesInput): Memory {
+export function mergeMemories(
+  store: Store,
+  caller: Caller,
+  raw: MergeMemoriesInput,
+  reviewed = false,
+): Memory {
   const { keep, other, body, reason } = mergeInput.parse(raw);
   if (keep === other) throw new KeplerError("invalid", "Cannot merge a memory into itself.");
   return writeTx(store, () => {
     const db = store.db;
+    if (!reviewed) {
+      protectDispute(db, keep);
+      protectDispute(db, other);
+    }
     const keepMemory = getMemory(db, keep);
     if (!keepMemory) throw new KeplerError("not_found", `No memory with id ${keep}.`);
     const otherMemory = getMemory(db, other);
@@ -230,9 +277,16 @@ export function mergeMemories(store: Store, caller: Caller, raw: MergeMemoriesIn
       throw new KeplerError("invalid", "Cannot merge into an archived memory.");
 
     if (body !== undefined) {
-      applyMemoryUpdate(db, caller, keep, { body }, reason ?? `merged ${other}`);
+      applyMemoryUpdate(db, caller, keep, { body }, reason ?? `merged ${other}`, reviewed);
     }
 
+    // Do not transfer a confirmed dispute to a different claim during a reviewed merge.
+    if (reviewed)
+      db.prepare(`delete from link where kind='conflicts_with' and (from_id=? or to_id=?)
+      and exists(select 1 from conflict_review r where r.a=from_id and r.b=to_id and r.state='confirmed')`).run(
+        other,
+        other,
+      );
     const outgoing = db
       .prepare("select to_id, kind, created_by, created_at from link where from_id = ?")
       .all(other) as unknown as (LinkOrigin & { to_id: string })[];
@@ -246,9 +300,9 @@ export function mergeMemories(store: Store, caller: Caller, raw: MergeMemoriesIn
     for (const l of incoming) {
       if (l.from_id !== keep) repointLink(db, l.from_id, keep, l);
     }
-    insertLink(db, caller, keep, other, "supersedes");
+    insertLink(db, caller, keep, other, "supersedes", reviewed);
 
-    applyMemoryUpdate(db, caller, other, { archived: true }, `merged into ${keep}`);
+    applyMemoryUpdate(db, caller, other, { archived: true }, `merged into ${keep}`, reviewed);
     return getMemory(db, keep) as Memory;
   });
 }

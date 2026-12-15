@@ -1,6 +1,6 @@
 # Kepler: core functionalities
 
-Updated 2026-12-14
+Updated 2026-12-15
 Status: feature inventory and implementation notes
 
 This guide covers the desktop controls, MCP tools and background jobs. See the [architecture](../architecture/README.md) for implementation details and the [galaxy design](../specs/2026-12-14-knowledge-galaxy-design.md) for the space view.
@@ -56,6 +56,7 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 | `memory_save(title, body, kind, project?, pinned?, links?, topic?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. `topic` is only a hint: the result's `topic` says where the memory was filed or why it stayed in the asteroid belt (see Topics). | Proposed, done |
 | `memory_update(id, title?, body?, kind?, project?, pinned?, reason?)` | Edits a memory, including pinning it and moving it to another project. The old version goes into its history. | Proposed, done |
 | `memory_update_many(ids, project?, pinned?, kind?, archived?, reason?)` | The app's bulk actions: one change to up to 200 memories in one transaction, a history version for each. A wrong id changes nothing; a session summary moves only with its session. | Proposed 2026-12-08, done |
+| `memory_review(id, expected, action, reason, keep?, body?)` | Apply the user's explicit decision to a [tracked conflict](conflicting-memories.md). Obtain the review ID and state with `memory_get`. Both revisions and the reason stay in history. | Agreed, done |
 | `memory_merge(keep, other, body?, reason?)` | Merges a duplicate into `keep` (with an optional combined text). `other` is archived with a `supersedes` link. Both histories stay. | Agreed, done |
 | `memory_forget(id, reason?)` / `memory_restore(id)` | Archives a memory, or brings an archived one back. | Proposed, done |
 | `memory_history(id)` | Every version: who changed it, when, why. | Agreed, done |
@@ -185,7 +186,7 @@ Runs without the app open, as a separate worker process started by the hooks, MC
 |---|---|---|---|
 | Capture session | Copies a Claude Code transcript (again whenever it has grown) and updates the session row. | Proposed, done | 2 |
 | Summarize session | Writes one session summary by running headless `claude -p` on the user's subscription (`haiku` by default, `summarizer.model` in `config.json`). Backlog sessions are paced at least 2 minutes apart. | Agreed 2026-12-03, done | 2 |
-| Extract memories | Pulls new facts, preferences and decisions out of the session as separate memories, checks for duplicates, and links them to the session (`derived_from`). It only adds: a replaced memory gets a `supersedes` link, and one that only disagrees gets a `conflicts_with` link, never an update or archive. | Agreed 2026-12-03, done | 2 |
+| Extract memories | Pulls new facts, preferences and decisions out of the session as separate memories, checks for duplicates, and links them to the session (`derived_from`). With local detection enabled the summarizer cannot supersede claims. It can add memories and explicit conflict links. | Agreed 2026-12-03, done | 2 |
 | Embed | Gives a memory or document chunk its meaning-vector when the model is ready. | Proposed, done | 1 |
 | Re-index documents | Re-reads Markdown files changed outside the app: a new file becomes a document, an edit becomes a version by "outside editor". Runs in the app's back end when the folder watcher reports a change, once at start, and before the Documents view lists a project (not a queued job). | Proposed, done | 5 |
 | Galaxy layout | The renderer computes positions from projects, topics, active memories and explicit links. | Built |

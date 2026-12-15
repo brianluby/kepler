@@ -10,6 +10,8 @@ import type {
   ConnectFailureInfo,
 } from "../connect/errors.js";
 import type { ConnectionState } from "../connect/status.js";
+import type { detectorStatus } from "../contradictions/settings.js";
+import type { ModelChoice } from "../db/reviews.js";
 import type { ModelHealth } from "../embed/model.js";
 import type {
   SessionDetailView,
@@ -54,6 +56,7 @@ import type {
   ProjectSummary,
   UpdateProjectInput,
 } from "../ops/projects.js";
+import type { ReviewInput, reviewConflict, reviewCounts, reviewPage } from "../ops/reviews.js";
 import type { SearchMemoryInput } from "../ops/search.js";
 import type {
   GetSessionInput,
@@ -266,6 +269,12 @@ export interface HostApi {
   linkMemories(params: LinkMemoriesInput): LinkView;
   unlinkMemories(params: UnlinkMemoriesInput): { removed: number };
   mergeMemories(params: MergeMemoriesInput): Memory;
+  reviewCounts(params: NoParams): ReturnType<typeof reviewCounts>;
+  reviewPage(params: { offset: number }): ReturnType<typeof reviewPage>;
+  reviewConflict(params: ReviewInput): ReturnType<typeof reviewConflict>;
+  detectorStatus(params: NoParams): ReturnType<typeof detectorStatus>;
+  selectDetector(params: { model: ModelChoice }): Promise<void>;
+  cancelDetector(params: NoParams): void;
   /** Archived memories only. */
   deleteMemoryForever(params: DeleteMemoryForeverInput): { id: string };
 
