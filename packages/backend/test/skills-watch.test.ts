@@ -48,11 +48,14 @@ describe("skill watcher", () => {
       },
     });
     try {
-      // macOS can deliver creation events for both fresh roots after watch() starts.
-      // Establish a quiet baseline with a real change in each before testing ignored paths.
-      writeFileSync(join(a, "ready.md"), "a");
-      writeFileSync(join(b, "ready.md"), "b");
-      await until(() => seen.includes("a") && seen.includes("b"));
+      // macOS may deliver the root creation late or miss writes made while the
+      // watcher starts. Probe only during setup and leave time for the debounce.
+      const ready = () => seen.includes("a") && seen.includes("b");
+      for (let i = 0; i < 10 && !ready(); i++) {
+        if (!seen.includes("a")) writeFileSync(join(a, "ready.md"), String(i));
+        if (!seen.includes("b")) writeFileSync(join(b, "ready.md"), String(i));
+        await until(ready, 400);
+      }
       expect(seen).toEqual(expect.arrayContaining(["a", "b"]));
       await wait(400);
       seen.length = 0;
