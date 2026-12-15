@@ -52,7 +52,7 @@ describe("callerFor", () => {
 });
 
 describe("MCP server", () => {
-  it("lists exactly the 48 tools", async () => {
+  it("lists exactly the 60 tools", async () => {
     const client = await connect(openStore({ dataDir: freshDataDir() }), "claude-code");
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
@@ -105,6 +105,18 @@ describe("MCP server", () => {
         "skill_get",
         "skill_search",
         "skill_set_category",
+        "handoff_create",
+        "handoff_list",
+        "handoff_get",
+        "handoff_claim",
+        "handoff_update",
+        "handoff_release",
+        "handoff_complete",
+        "handoff_archive",
+        "handoff_history",
+        "handoff_attachment_add",
+        "handoff_attachment_get",
+        "handoff_attachment_remove",
       ].sort(),
     );
   });

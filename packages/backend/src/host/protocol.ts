@@ -1,3 +1,12 @@
+import type { HandoffRequest, HandoffResults } from "../ops-app-only/handoffs.js";
+
+export type {
+  Detail as HandoffDetail,
+  Summary as HandoffSummary,
+  Work as HandoffWork,
+} from "../handoffs/schema.js";
+export type { HandoffInputs, HandoffRequest, HandoffResults } from "../ops-app-only/handoffs.js";
+
 // The messages between the renderer and the app's back-end host, over a MessagePort.
 // Type-only: the renderer imports this file for types and never loads back-end code.
 
@@ -252,6 +261,7 @@ export type NoParams = Record<string, never>;
  * the user. To add one: a line here and a row in the method table in host.ts.
  */
 export interface HostApi {
+  handoff(params: HandoffRequest): Promise<HandoffResults[keyof HandoffResults]>;
   // Memories
   listMemories(params: ListMemoriesInput): Memory[];
   /** Every memory for the List sheet (up to 50,000), newest change first, with a snippet and no body. Active ones, or with `archived: true` archived ones only. */
