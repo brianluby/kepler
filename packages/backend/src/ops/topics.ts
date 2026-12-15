@@ -8,6 +8,7 @@ import {
   claimTopicName,
   findTopic,
   insertTopic,
+  MAX_SECONDARY,
   matchTopicName,
   setAliases,
   storedVector,
@@ -33,9 +34,9 @@ export const listTopicsInput = scope.extend({
 });
 export const editTopicInput = scope.extend({
   action: z
-    .enum(["new", "rename", "move", "merge", "undo"])
+    .enum(["new", "rename", "move", "merge", "undo", "add_secondary", "remove_secondary"])
     .describe(
-      "new creates a topic or splits off memories. move without destination releases to the asteroid belt.",
+      "new creates a topic or splits off memories. move without destination releases to the asteroid belt. add_secondary lists memories in another topic too, without moving them; remove_secondary undoes that.",
     ),
   id: ref
     .nullable()
@@ -44,7 +45,10 @@ export const editTopicInput = scope.extend({
       "Source topic id for rename or merge. For moves, optional expected source, null for the belt.",
     ),
   name: ref.max(80).optional().describe("New or replacement topic name"),
-  destination: ref.nullable().optional().describe("Target topic id for move or merge"),
+  destination: ref
+    .nullable()
+    .optional()
+    .describe("Target topic id for move or merge, or the secondary topic for add_secondary"),
   ids: z.array(ref).max(10000).optional().describe("Memory ids to move or split off"),
   undoId: ref.optional().describe("Token from a previous edit, required for undo"),
 });
@@ -115,10 +119,18 @@ export function listTopics(store: Store, _caller: Caller, raw: z.input<typeof li
         "select m.id,m.title,t.topic_id as topicId from memory m left join topic_member t on t.memory_id=m.id where m.project_id is ? and m.archived=0 and m.kind!='session_summary' order by m.created_at,m.id",
       )
       .all(projectId) as { id: string; title: string; topicId: string | null }[];
+    // Secondary topics (issue #29), in the order the topics are laid out.
+    const also = new Map<string, string[]>();
+    for (const r of store.db
+      .prepare(
+        "select r.memory_id as memoryId,r.topic_id as topicId from topic_ref r join topic t on t.id=r.topic_id where t.project_id is ? order by t.slot",
+      )
+      .all(projectId) as { memoryId: string; topicId: string }[])
+      also.set(r.memoryId, [...(also.get(r.memoryId) ?? []), r.topicId]);
     return {
       projectId,
       topics,
-      memories,
+      memories: memories.map((m) => ({ ...m, also: also.get(m.id) ?? [] })),
       suggestions: input.suggest ? discover(store, projectId) : [],
     };
   })();
@@ -253,6 +265,37 @@ export function editTopic(store: Store, caller: Caller, raw: EditTopicInput): To
       db.prepare("delete from topic where id=?").run(source.id);
       const destination = local(topicId);
       setAliases(db, destination, [...destination.aliases, source.name, ...source.aliases]);
+    } else if (input.action === "add_secondary" || input.action === "remove_secondary") {
+      // Secondary topics (issue #29): navigation only, so any caller may add one to an existing
+      // topic, like a move. The memory keeps its home; the 0012 triggers keep the rest.
+      if (input.id !== undefined)
+        return invalid("Leave out id: pass the secondary topic as destination.");
+      const ids = new Set(input.ids ?? []);
+      if (!ids.size) return invalid("Choose memories to list in another topic.");
+      topicId = local(input.destination).id;
+      const homes = new Map(before.members.map((m) => [m.memoryId, m.topicId]));
+      const listed = new Set(
+        before.refs.filter((r) => r.topicId === topicId).map((r) => r.memoryId),
+      );
+      const count = (id: string) => before.refs.filter((r) => r.memoryId === id).length;
+      const remove = db.prepare("delete from topic_ref where memory_id=? and topic_id=?");
+      for (const id of ids) {
+        if (!eligible(id)) return invalid("Only active memories in this project can be assigned.");
+        if (input.action === "remove_secondary") {
+          remove.run(id, topicId);
+          continue;
+        }
+        const home = homes.get(id);
+        if (!home)
+          return invalid(
+            "File the memory under a topic first; a secondary topic needs a home topic.",
+          );
+        if (home === topicId) return invalid("That is already its home topic.");
+        if (listed.has(id)) continue;
+        if (count(id) >= MAX_SECONDARY)
+          return invalid(`A memory can be in at most ${MAX_SECONDARY} secondary topics.`);
+        addRef(db, id, topicId, caller);
+      }
     } else {
       const ids = new Set(input.ids ?? []);
       if (input.action === "move" && !ids.size) return invalid("Choose memories to move.");
