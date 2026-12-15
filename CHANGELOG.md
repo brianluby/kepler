@@ -15,8 +15,9 @@ those headings into coloured tags. A tag with no section here makes no release.
   old name) matches, or whose memories it clearly resembles. If no topic fits clearly, the memory
   waits in the asteroid belt, still fully searchable. Saving no longer creates topics, so agents
   can't end up with Auth, Login and Authentication side by side. Renamed and merged topics remember
-  their old names. Agents can create topics only if you allow it in `config.json`
-  (`"topics": { "agentsMayCreate": true }`).
+  their old names. Memories you write in the app are filed the same way once Kepler has read them.
+  Agents can create or rename topics only if you turn on **Settings → Agents → Let agents name
+  topics**.
 
 ## 0.1.0-beta.3 (2026-12-14)
 

@@ -222,6 +222,13 @@ export function writeBackupConfig(dataDir: string, change: Partial<BackupConfig>
   return next;
 }
 
+/** Changes the topic settings in <dataDir>/config.json (see updateConfigFile). */
+export function writeTopicsConfig(dataDir: string, change: Partial<TopicsConfig>): TopicsConfig {
+  const next: TopicsConfig = { ...readConfig(dataDir).topics, ...change };
+  updateConfigFile(dataDir, (existing) => ({ ...existing, topics: next }));
+  return next;
+}
+
 /** Sets `summarizer.model` in <dataDir>/config.json and keeps the summarizer's other keys (see updateConfigFile). */
 export function writeSummarizerModel(dataDir: string, model: string): void {
   updateConfigFile(dataDir, (existing) => ({

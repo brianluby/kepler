@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { openStore, type Store } from "../src/db/open.js";
 import { linkMemories } from "../src/ops/links.js";
@@ -122,6 +124,11 @@ it("rejects stale changes, mixed scopes and invalid edits atomically", async () 
   expect(() => editTopic(store, "user", { action: "move", ids: [a], id: null })).toThrow();
   expect(list()).toEqual(original);
   const change = editTopic(store, "user", { action: "rename", id, name: "Supplies" });
+  // Another client's later edit: an agent rename, which needs the user's permission.
+  writeFileSync(
+    join(store.dataDir, "config.json"),
+    JSON.stringify({ topics: { agentsMayCreate: true } }),
+  );
   const undo = { action: "undo" as const, undoId: change.undoId ?? "" };
   expect(() => editTopic(store, "codex", undo)).toThrow();
   editTopic(store, "codex", { action: "rename", id, name: "Inventory" });

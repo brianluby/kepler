@@ -65,13 +65,14 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 
 Use `topic_list` to inspect assignments, aliases and suggestions. Use `topic_edit` to rename or merge topics, move memories or undo a change. Omit the project for About me.
 
-**Topic governance** (issue #28). Every agent and the session summarizer follow one back-end rule when a memory is saved, so agents can't split a subject into synonymous topics:
+**Topic governance** (issue #28). Every save goes through one back-end rule, so agents can't split a subject into synonymous topics:
 
-1. A `topic` hint that names an existing topic in the memory's own scope, or one of its old names (aliases), files the memory there. Case, spaces and separators don't matter (`Front-end` = `front end`).
-2. Otherwise, when the local search model is installed, the memory is compared with the embedded memories of each topic in its scope. It is filed only when one topic is clearly closest: score at least 0.425, at least 0.06 ahead of the runner-up, and at least three embedded members. These are initial values measured on a small labelled set (`packages/backend/scripts/topic-routing.ts`), not a proven accuracy.
-3. Anything else stays loose in the asteroid belt, fully searchable, with a reason: `no_topics`, `no_model`, `no_match`, `ambiguous` or `too_few_members`.
+1. A `topic` hint that names an existing topic in the memory's own scope, or one of its old names (aliases), files the memory there. Case, spaces, hyphens and underscores don't matter (`Front-end` = `front end`); anything else does (`Release 1.2` is not `Release 12`). Only the user (the app) can create a topic by naming it when saving.
+2. Otherwise the memory's vector is compared with the embedded memories of each topic in its scope. A topic's score is the mean similarity of its 3 closest members, or of its closest tenth when that is more. The memory is filed only when one topic scores at least 0.425, is at least 0.06 ahead of the runner-up, and has at least 3 embedded members. These are initial values measured on a small labelled set (`packages/backend/scripts/topic-routing.ts`), not a proven accuracy.
+3. A memory saved without a vector (every save in the app, which never loads the model, and any save before the model is installed) is marked and judged by the same rule once, when it is embedded, unless it was placed by hand or moved to another project first.
+4. Anything else stays loose in the asteroid belt, fully searchable, with a reason: `no_topics`, `pending`, `no_match`, `ambiguous`, `too_few_members` or `failed`. A placement error never loses the memory.
 
-Saving never creates a topic for an agent. The user can still name a new topic when saving in the app. Agents need the user's permission to create topics with `topic_edit new`: `"topics": { "agentsMayCreate": true }` in `config.json`, off by default. Even then they must pass the memories that start the topic, and the call is refused for a name an existing topic already has (or had) and for loose memories that clearly belong to an existing topic. A rename or merge keeps the old name as an alias (migration 0010), and undo restores aliases. Find similar and `topic_list(suggest)` are unchanged.
+Saving never creates a topic for an agent. Agents may name topics (`topic_edit new` and `rename`) only when the user allows it in **Settings → Agents → Let agents name topics** (stored as `topics.agentsMayCreate` in `config.json`, off by default; no agent tool can change it). Even then an agent must pass the memories that start a new topic, and the call is refused for a name an existing topic has or had, and when any of those memories clearly belongs to another existing topic. A rename or merge keeps the old name as an alias (migration 0010), and undo restores aliases. Find similar and `topic_list(suggest)` are unchanged.
 
 ### 1.2 Links
 

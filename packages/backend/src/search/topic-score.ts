@@ -3,13 +3,15 @@
 // (scripts/topic-routing.ts) measures exactly the code the back end runs.
 
 /**
- * A topic's score is the mean similarity of its closest members, at most this many. One stray
- * member can't carry a large topic, and a broad topic isn't diluted the way a centroid would be.
- * A topic with fewer embedded members than this can't receive a memory by meaning (its score
- * rests on one or two memories and runs high), but it still competes as the runner-up, so a
- * memory that resembles it is never pushed into a larger neighbour.
+ * A topic's score is the mean similarity of its closest members: this many, or its closest tenth
+ * when that is more (EVIDENCE_SHARE). One stray member can't carry a topic, a broad topic isn't
+ * diluted the way a centroid would be, and a large topic doesn't win just because more members
+ * means a closer best few. A topic with fewer embedded members than this can't receive a memory
+ * by meaning (its score rests on one or two memories and runs high), but it still competes as the
+ * runner-up, so a memory that resembles it is never pushed into a larger neighbour.
  */
 export const TOPIC_EVIDENCE = 3;
+export const EVIDENCE_SHARE = 0.1;
 
 /**
  * Initial values, not a proven accuracy. Measured 2026-12-15 with the shipped model
@@ -18,7 +20,10 @@ export const TOPIC_EVIDENCE = 3;
  * straddle two). Whole memories score low with this model: right topics 0.22 to 0.57 (median 0.39),
  * no topic at most 0.27, and the top-scoring topic is right only 58 times in 69. At 0.425 and 0.06
  * nothing was filed wrongly and 18 of 69 (26%) were filed; the rest stay in the asteroid belt. With
- * topics twice as large (two merged per project) still nothing was filed wrongly (21 of 70).
+ * topics twice as large (two merged per project) still nothing was filed wrongly (21 of 70), nor
+ * with one topic of 20 to 25 members per project, where the margin never applies (31 of 74; the
+ * best unrelated score rose from 0.27 to 0.30). Larger topics weren't measured: EVIDENCE_SHARE
+ * keeps their score from drifting up with size.
  * Looser fails: 0.375 with a 0.03 margin files two wrongly, and so does a 0.02 margin. On an
  * earlier sample set 0.375 failed even with this margin. Re-run the script before changing them.
  */
@@ -55,6 +60,7 @@ export function scoreTopics(
   vector: ArrayLike<number>,
   members: readonly { topicId: string; vector: ArrayLike<number> }[],
   evidence = TOPIC_EVIDENCE,
+  share = EVIDENCE_SHARE,
 ): TopicScore[] {
   const sims = new Map<string, number[]>();
   for (const m of members) {
@@ -64,7 +70,9 @@ export function scoreTopics(
   }
   return [...sims]
     .map(([topicId, list]) => {
-      const best = list.sort((a, b) => b - a).slice(0, evidence);
+      const best = list
+        .sort((a, b) => b - a)
+        .slice(0, Math.max(evidence, Math.ceil(list.length * share)));
       return {
         topicId,
         score: best.reduce((s, x) => s + x, 0) / best.length,
@@ -85,8 +93,9 @@ export function decide(
   evidence = TOPIC_EVIDENCE,
 ): Placement {
   const [best, next] = scores;
-  if (!best || best.score < assign)
-    return { topicId: null, reason: "no_match", score: best?.score ?? null };
+  // No topic has an embedded member yet: nothing to judge by.
+  if (!best) return { topicId: null, reason: "too_few_members", score: null };
+  if (best.score < assign) return { topicId: null, reason: "no_match", score: best.score };
   if (next && best.score - next.score < margin)
     return { topicId: null, reason: "ambiguous", score: best.score };
   if (best.evidence < evidence)

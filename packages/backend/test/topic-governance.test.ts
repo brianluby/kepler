@@ -4,21 +4,31 @@
 //
 // The embedder here places texts at chosen angles, so these tests check the decision logic,
 // not the calibrated thresholds (those are measured by scripts/topic-routing.ts).
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readConfig } from "../src/config.js";
 import { openStore, type Store } from "../src/db/open.js";
+import { topicRows } from "../src/db/topics.js";
 import { embedHandlers } from "../src/embed/handlers.js";
 import { setEmbedderForTests } from "../src/embed/model.js";
 import { drain } from "../src/jobs/worker.js";
 import { summarizerTools } from "../src/mcp/tools/summarizer.js";
-import { forgetMemory, type SaveResult, saveMemory } from "../src/ops/memory.js";
+import {
+  forgetMemory,
+  restoreMemory,
+  type SaveResult,
+  saveMemory,
+  updateMemory,
+} from "../src/ops/memory.js";
 import { createProject } from "../src/ops/projects.js";
 import { searchMemory } from "../src/ops/search.js";
 import { saveSessionSummary } from "../src/ops/sessions.js";
 import { editTopic, listTopics } from "../src/ops/topics.js";
+import { setTopicSettings, topicSettings } from "../src/ops-app-only/topic-settings.js";
 import type { Caller } from "../src/types.js";
 import { KEPLER_JS } from "./cli.js";
 import { freshDataDir, freshStore, saved } from "./helpers.js";
@@ -154,22 +164,32 @@ describe("saving never creates a topic for an agent", () => {
     expect(listTopics(store, "user", {}).topics[0]?.aliases).toEqual(["Front-end", "Styling"]);
   });
 
-  it("matches only by name when the search model isn't there, and still saves", async () => {
+  it("matches only by name when the search model isn't there, still saves, and looks again once embedded", async () => {
     const store = freshStore();
     const id = await userTopic(store, "Authentication", "auth");
     setEmbedderForTests(null);
     const named = await save(store, "codex", "Login #auth", { topic: "authentication" });
     expect(named.topic).toMatchObject({ status: "assigned", topicId: id, by: "name" });
     const synonym = await save(store, "codex", "Login again #auth", { topic: "Login" });
-    expect(synonym.topic).toMatchObject({ status: "unassigned", reason: "no_model" });
+    expect(synonym.topic).toMatchObject({ status: "unassigned", reason: "pending" });
     const loose = await save(store, "codex", "No hint #auth");
-    expect(loose.topic).toMatchObject({ status: "unassigned", reason: "no_model" });
+    expect(loose.topic).toMatchObject({ status: "unassigned", reason: "pending" });
     const elsewhere = createProject(store, "user", { name: "Empty" }).id;
     const empty = await save(store, "codex", "x", { topic: "Anything", project: elsewhere });
-    expect(empty.topic).toMatchObject({ status: "unassigned", reason: "no_topics" });
+    expect(empty.topic).toMatchObject({ status: "unassigned", reason: "pending" });
     expect(topicCount(store)).toBe(1);
     const total = store.db.prepare("select count(*) as n from memory").get() as { n: number };
     expect(total.n).toBe(7);
+    // The model arrives: each loose memory gets its one look, and only clear fits are filed.
+    setEmbedderForTests(angledEmbedder);
+    await drain({ store, handlers: embedHandlers });
+    expect(memberOf(store, synonym.memory.id)).toBe(id);
+    expect(memberOf(store, loose.memory.id)).toBe(id);
+    expect(memberOf(store, empty.memory.id)).toBeNull();
+    const pending = store.db.prepare("select count(*) as n from topic_pending").get() as {
+      n: number;
+    };
+    expect(pending.n).toBe(0);
   });
 
   it("never files across projects or between a project and general memory", async () => {
@@ -263,7 +283,7 @@ describe("topic_edit can't be used to get around the rule", () => {
     const store = freshStore();
     const id = saved(await save(store, "codex", "Loose #garden")).id;
     expect(() => editTopic(store, "codex", { action: "new", name: "Garden", ids: [id] })).toThrow(
-      /Only the user creates topics/,
+      /Only the user names topics/,
     );
     expect(topicCount(store)).toBe(0);
     editTopic(store, "user", { action: "new", name: "Garden", ids: [id] });
@@ -281,13 +301,23 @@ describe("topic_edit can't be used to get around the rule", () => {
     for (let i = 0; i < 3; i++)
       garden.push(saved(await save(store, "user", `Beds ${i} #garden`)).id);
     await drain({ store, handlers: embedHandlers });
+    // The user's saves were filed by meaning; put the login ones back in the belt.
+    editTopic(store, "user", { action: "move", ids: fits, destination: null });
     expect(() => editTopic(store, "codex", { action: "new", name: "Garden" })).toThrow(/ids/);
     expect(() =>
       editTopic(store, "codex", { action: "new", name: "authentication", ids: garden }),
     ).toThrow(/old name/);
     expect(() => editTopic(store, "codex", { action: "new", name: "Login", ids: fits })).toThrow(
-      /match the existing topic "Identity"/,
+      /matches the existing topic "Identity"/,
     );
+    // One clear fit among unrelated memories is enough to refuse.
+    expect(() =>
+      editTopic(store, "codex", {
+        action: "new",
+        name: "Mixed",
+        ids: [...garden, fits[0] as string],
+      }),
+    ).toThrow(/matches the existing topic "Identity"/);
     expect(topicCount(store)).toBe(1);
     const { topicId } = editTopic(store, "codex", {
       action: "new",
@@ -337,10 +367,52 @@ describe("topic_edit can't be used to get around the rule", () => {
     const r = await save(store, "codex", "Login #auth");
     expect(memberOf(store, r.memory.id)).toBe(auth);
     forgetMemory(store, "user", { id: r.memory.id });
+    restoreMemory(store, "user", { id: r.memory.id });
+    await drain({ store, handlers: embedHandlers });
+    expect(memberOf(store, r.memory.id)).toBe(auth);
     const count = store.db
       .prepare("select count(*) as n from topic_member where memory_id=?")
       .get(r.memory.id) as { n: number };
     expect(count.n).toBe(1);
+  });
+
+  it("refuses an agent's rename without permission, so a topic can't be repurposed as a twin", async () => {
+    const store = freshStore();
+    await userTopic(store, "Authentication", "auth");
+    const garden = await userTopic(store, "Garden", "garden");
+    expect(() =>
+      editTopic(store, "codex", { action: "rename", id: garden, name: "Login" }),
+    ).toThrow(/Only the user names topics/);
+    expect(listTopics(store, "user", {}).topics.map((t) => t.name)).toEqual([
+      "Authentication",
+      "Garden",
+    ]);
+  });
+
+  it("refuses moving memories into a topic and then splitting them off as a new one", async () => {
+    const store = freshStore();
+    allowAgents(store);
+    await userTopic(store, "Authentication", "auth");
+    const garden = await userTopic(store, "Garden", "garden");
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) ids.push(saved(await save(store, "user", `Login ${i} #auth`)).id);
+    await drain({ store, handlers: embedHandlers });
+    editTopic(store, "codex", { action: "move", ids, destination: garden });
+    expect(() => editTopic(store, "codex", { action: "new", name: "Login", ids })).toThrow(
+      /matches the existing topic "Authentication"/,
+    );
+  });
+
+  it("turns the permission on and off only through the app's setting", async () => {
+    const store = freshStore();
+    const id = saved(await save(store, "user", "Beds #garden")).id;
+    expect(topicSettings(store)).toEqual({ agentsMayCreate: false });
+    setTopicSettings(store, { agentsMayCreate: true });
+    expect(
+      editTopic(store, "codex", { action: "new", name: "Garden", ids: [id] }).topicId,
+    ).toBeTruthy();
+    setTopicSettings(store, { agentsMayCreate: false });
+    expect(readConfig(store.dataDir).topics.agentsMayCreate).toBe(false);
   });
 });
 
@@ -392,7 +464,7 @@ describe("through the real MCP server", () => {
         expect(r.isError, r.text).toBe(false);
         const topic = JSON.parse(r.text).topic;
         if (i % 2 === 0) expect(topic).toMatchObject({ status: "assigned", topicId: auth });
-        else expect(topic).toMatchObject({ status: "unassigned", reason: "no_model" });
+        else expect(topic).toMatchObject({ status: "unassigned", reason: "pending" });
       }
       const denied = await call(clients[0] as Client, "topic_edit", {
         action: "new",
@@ -400,7 +472,7 @@ describe("through the real MCP server", () => {
         ids: [first.id],
       });
       expect(denied.isError).toBe(true);
-      expect(denied.text).toMatch(/Only the user creates topics/);
+      expect(denied.text).toMatch(/Only the user names topics/);
     } finally {
       await Promise.all(clients.map((c) => c.close()));
     }
@@ -417,4 +489,129 @@ describe("through the real MCP server", () => {
       check.close();
     }
   }, 60_000);
+});
+
+describe("edge cases the review asked about", () => {
+  /** An app save: the host never loads the search model. */
+  const appSave = async (store: Store, body: string, project?: string) =>
+    saved(
+      await saveMemory(
+        store,
+        "user",
+        { title: `App ${++n}`, body, project },
+        { vectorCheck: false },
+      ),
+    );
+
+  it("files the app's own saves once they are embedded, unless the user placed them first", async () => {
+    const store = freshStore();
+    const auth = await userTopic(store, "Authentication", "auth");
+    const later = await appSave(store, "Written in the app #auth");
+    const placed = await appSave(store, "Also in the app #auth");
+    editTopic(store, "user", { action: "move", ids: [placed.id], destination: null });
+    const other = createProject(store, "user", { name: "Other" }).id;
+    const moved = await appSave(store, "Moved away #auth");
+    updateMemory(store, "user", { id: moved.id, project: other });
+    await drain({ store, handlers: embedHandlers });
+    expect(memberOf(store, later.id)).toBe(auth);
+    expect(memberOf(store, placed.id)).toBeNull();
+    expect(memberOf(store, moved.id)).toBeNull();
+  });
+
+  it("keeps the memory when placement fails", async () => {
+    const store = freshStore();
+    await userTopic(store, "Authentication", "auth");
+    store.db.exec("drop table topic_alias"); // any error inside placement
+    const r = await save(store, "codex", "Still saved #auth", { topic: "Login" });
+    expect(r.status).toBe("saved");
+    expect(r.topic).toMatchObject({ status: "unassigned", reason: "failed" });
+    const row = store.db
+      .prepare("select count(*) as n from memory where id=?")
+      .get(r.memory.id) as {
+      n: number;
+    };
+    expect(row.n).toBe(1);
+  });
+
+  it("files a forced save by meaning too", async () => {
+    const store = freshStore();
+    const auth = await userTopic(store, "Authentication", "auth");
+    const r = (await saveMemory(store, "codex", {
+      title: "Forced",
+      body: "Forced past the duplicate check #auth",
+      force: true,
+    })) as Extract<SaveResult, { status: "saved" }>;
+    expect(r.topic).toMatchObject({ status: "assigned", topicId: auth, by: "meaning" });
+  });
+
+  it("leaves archived members out of the evidence", async () => {
+    const store = freshStore();
+    await userTopic(store, "Authentication", "auth");
+    const first = listTopics(store, "user", {}).memories[0]?.id as string;
+    forgetMemory(store, "user", { id: first });
+    const r = await save(store, "codex", "Another login fact #auth");
+    expect(r.topic).toMatchObject({ status: "unassigned", reason: "too_few_members" });
+  });
+
+  it("doesn't treat names that differ by more than separators as one", async () => {
+    const store = freshStore();
+    const release = await userTopic(store, "Release 1.2", "db");
+    const r = await save(store, "codex", "Unrelated words", { topic: "Release 12" });
+    expect(r.topic).not.toMatchObject({ topicId: release, by: "name" });
+    await userTopic(store, "Front-end", "ui");
+    await userTopic(store, "Frontend", "garden");
+    const both = await save(store, "codex", "More unrelated words", { topic: "front end" });
+    expect(both.topic).not.toMatchObject({ by: "name" });
+  });
+
+  it("accepts an undo token issued before the aliases existed", async () => {
+    const store = freshStore();
+    const auth = await userTopic(store, "Authentication", "auth");
+    const { undoId } = editTopic(store, "user", { action: "rename", id: auth, name: "Identity" });
+    // Rewrite the token as a pre-0010 build stored it: no aliases in its snapshot or hash, and
+    // the rename's alias gone, as if the rename had happened before the upgrade.
+    store.db.exec("delete from topic_alias");
+    const state = (snapshot: { topics: Record<string, unknown>[]; members: unknown[] }) => ({
+      topics: snapshot.topics.map(({ aliases: _drop, ...t }) => t),
+      members: snapshot.members,
+    });
+    const row = store.db.prepare("select snapshot from topic_undo where id=?").get(undoId) as {
+      snapshot: string;
+    };
+    const after = state(topicRows(store.db, null) as never);
+    store.db
+      .prepare("update topic_undo set snapshot=?, after_hash=? where id=?")
+      .run(
+        JSON.stringify(state(JSON.parse(row.snapshot))),
+        createHash("sha256").update(JSON.stringify(after)).digest("hex"),
+        undoId,
+      );
+    editTopic(store, "user", { action: "undo", undoId: undoId ?? "" });
+    expect(listTopics(store, "user", {}).topics[0]).toMatchObject({
+      name: "Authentication",
+      aliases: [],
+    });
+  });
+
+  it("migrates a version 9 database with topics to 10 and keeps them", async () => {
+    const dataDir = freshDataDir();
+    let store = openStore({ dataDir });
+    const before = await (async () => {
+      await userTopic(store, "Authentication", "auth");
+      return listTopics(store, "user", {});
+    })();
+    store.db.exec(
+      "drop trigger topic_pending_moved; drop table topic_pending; drop table topic_alias; pragma user_version = 9",
+    );
+    store.close();
+    store = openStore({ dataDir });
+    try {
+      expect(store.db.pragma("user_version", { simple: true })).toBe(10);
+      expect(listTopics(store, "user", {})).toEqual(before);
+      const r = await save(store, "codex", "After the upgrade #auth");
+      expect(r.topic).toMatchObject({ status: "assigned", by: "meaning" });
+    } finally {
+      store.close();
+    }
+  });
 });

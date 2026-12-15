@@ -32,10 +32,21 @@ export type TopicPlacement =
     }
   | {
       status: "unassigned";
-      /** no_topics: this scope has none. no_model: no topic has the hint's name and the search model isn't available to compare meaning. */
-      reason: "no_topics" | "no_model" | "no_match" | "ambiguous" | "too_few_members";
+      /**
+       * no_topics: this scope has none. pending: no vector yet (the app, or no search model), so
+       * it is judged by meaning once, when it is embedded. failed: placement hit an error; the
+       * memory is saved anyway.
+       */
+      reason: UnassignedReason;
       note: string;
     };
+export type UnassignedReason =
+  | "no_topics"
+  | "pending"
+  | "no_match"
+  | "ambiguous"
+  | "too_few_members"
+  | "failed";
 
 export function topicRows(db: Db, projectId?: string | null) {
   const clause = projectId === undefined ? "" : " where t.project_id is ?";
@@ -70,12 +81,12 @@ export function topicRows(db: Db, projectId?: string | null) {
 
 /**
  * The key two topic names share when they name the same subject: folded like project names, and
- * blind to the separators people use differently ("Front-end", "front end", "frontend"). Symbols
- * that change the meaning stay ("C++" is not "C#").
+ * blind to spaces, hyphens and underscores ("Front-end", "front end", "frontend"). Everything else
+ * stays: "C++" is not "C#", and "Release 1.2" is not "Release 12".
  */
 export function topicKey(name: string): string {
   const folded = foldProjectName(name).normalize("NFKC");
-  return folded.replace(/[\s\-_.·/\\'’]/gu, "") || folded;
+  return folded.replace(/[\s\-_]/gu, "") || folded;
 }
 
 /**
@@ -183,40 +194,66 @@ export function storedVector(db: Db, memoryId: string): Float32Array | null {
 /**
  * Judges which existing topic a memory clearly belongs to by meaning, compared with the stored
  * vectors of each topic's members in one scope (never another project's). The members are read
- * once, so one judge can weigh many memories. See search/topic-score.ts.
+ * once, so one judge can weigh many memories. `except` leaves one topic out: the memory's own,
+ * when asking whether it belongs somewhere else. See search/topic-score.ts.
  */
 export function topicJudge(db: Db, projectId: string | null) {
   const members = memberVectors(db, projectId);
-  return (vector: Float32Array) => {
+  return (vector: Float32Array, except?: string) => {
     const target = unit(vector);
-    return decide(target ? scoreTopics(target, members) : []);
+    const pool = except ? members.filter((m) => m.topicId !== except) : members;
+    return decide(target ? scoreTopics(target, pool) : []);
   };
 }
 
-const NOTES = {
+/** The scope's topics with their old names, without reading memberships. */
+function scopeTopics(db: Db, projectId: string | null): Topic[] {
+  const topics = db
+    .prepare(
+      "select id,project_id as projectId,name,slot,creator from topic where project_id is ? order by slot",
+    )
+    .all(projectId) as Omit<Topic, "aliases">[];
+  const aliases = db.prepare("select name from topic_alias where topic_id=? order by rowid");
+  return topics.map((t) => ({
+    ...t,
+    aliases: (aliases.all(t.id) as { name: string }[]).map((a) => a.name),
+  }));
+}
+
+/** A name the user gives a topic stops being another topic's old name in that scope. */
+export function claimTopicName(db: Db, projectId: string | null, owner: string, name: string) {
+  db.prepare(
+    "delete from topic_alias where folded=? and topic_id<>? and topic_id in (select id from topic where project_id is ?)",
+  ).run(foldProjectName(name), owner, projectId);
+}
+
+const NOTES: Record<UnassignedReason, string> = {
   no_topics: "Kept loose in the asteroid belt: there are no topics here yet.",
-  no_model:
-    "Kept loose in the asteroid belt: no topic has that name, and without the search model Kepler can only match topics by name.",
+  pending:
+    "Kept loose for now: no topic has that name. Once the search model has read the memory, Kepler compares it with the topics here, once, and files it only if one clearly fits.",
   no_match: "Kept loose in the asteroid belt: no existing topic fits it closely enough.",
   ambiguous: "Kept loose in the asteroid belt: it fits more than one topic about equally.",
   too_few_members:
     "Kept loose in the asteroid belt: the closest topic has too few memories to judge by meaning yet.",
-} as const;
-const unassigned = (reason: keyof typeof NOTES): TopicPlacement => ({
+  failed: "Kept loose in the asteroid belt: Kepler couldn't check the topics this time.",
+};
+export const unassigned = (reason: UnassignedReason): TopicPlacement => ({
   status: "unassigned",
   reason,
-  note: `${NOTES[reason]} Kepler never creates a topic when a memory is saved; the user organizes topics in the app.`,
+  note: `${NOTES[reason]} The memory is saved either way, and saving never creates a topic.`,
 });
 
 /**
  * Files a just-saved memory under an existing topic, or leaves it in the asteroid belt (topic
- * governance, issue #28). Runs inside the save's transaction. The memory is already saved: this
- * only decides its place, so a failure here can never lose it.
+ * governance, issue #28). Runs inside the save's transaction, after the memory is written; the
+ * caller wraps it in a savepoint, so a failure here can never lose the memory.
  *
- * - The user (the app) keeps manual control: a topic name they give is found or created.
- * - Everyone else (every agent, the summarizer): the hint leads to a topic only by its name or an
- *   old name. Otherwise the memory's own vector, when the search model made one, is compared with
- *   the scope's topics. Kepler never creates a topic here.
+ * - A topic name the user (the app) gives is found or created: manual control.
+ * - Everyone else (every agent, the summarizer): a hint leads to a topic only by its name or an
+ *   old name. Kepler never creates a topic here.
+ * - Then the memory's own vector, when there is one, is compared with the scope's topics. With no
+ *   vector yet (the app never loads the model, or it isn't installed), the memory is marked to be
+ *   judged once, when embed_memory has made its vector (placePending).
  */
 export function placeMemory(
   db: Db,
@@ -228,48 +265,83 @@ export function placeMemory(
     caller: Caller;
   },
 ): TopicPlacement {
-  const assign = (topic: Pick<Topic, "id" | "name">, placement: TopicPlacement): TopicPlacement => {
-    db.prepare("insert into topic_member(memory_id,topic_id,actor) values(?,?,?)").run(
-      p.memoryId,
-      topic.id,
-      p.caller,
-    );
-    return placement;
-  };
-  const { topics } = topicRows(db, p.projectId);
+  const topics = scopeTopics(db, p.projectId);
   if (p.hint) {
     const named = matchTopicName(topics, p.hint);
-    if (named)
-      return assign(named.topic, {
-        status: "assigned",
-        topicId: named.topic.id,
-        name: named.topic.name,
-        by: named.by,
-      });
+    if (named) {
+      fileUnder(db, p.memoryId, named.topic.id, p.caller);
+      return { status: "assigned", topicId: named.topic.id, name: named.topic.name, by: named.by };
+    }
     if (p.caller === "user") {
       const id = insertTopic(db, p.projectId, p.hint, p.caller);
-      return assign(
-        { id, name: oneLine(p.hint) },
-        { status: "assigned", topicId: id, name: oneLine(p.hint), by: "created" },
-      );
+      claimTopicName(db, p.projectId, id, p.hint);
+      fileUnder(db, p.memoryId, id, p.caller);
+      return { status: "assigned", topicId: id, name: oneLine(p.hint), by: "created" };
     }
   }
-  if (p.caller === "user") return unassignedQuietly();
+  if (!p.vector) {
+    db.prepare("insert or replace into topic_pending(memory_id,actor) values(?,?)").run(
+      p.memoryId,
+      p.caller,
+    );
+    return unassigned("pending");
+  }
   if (!topics.length) return unassigned("no_topics");
-  if (!p.vector) return unassigned("no_model");
-  const placed = topicJudge(db, p.projectId)(p.vector);
+  return fileByMeaning(db, p.projectId, p.memoryId, p.vector, p.caller, topics);
+}
+
+function fileUnder(db: Db, memoryId: string, topicId: string, actor: string) {
+  db.prepare("insert into topic_member(memory_id,topic_id,actor) values(?,?,?)").run(
+    memoryId,
+    topicId,
+    actor,
+  );
+}
+
+function fileByMeaning(
+  db: Db,
+  projectId: string | null,
+  memoryId: string,
+  vector: Float32Array,
+  actor: string,
+  topics: readonly Topic[],
+): TopicPlacement {
+  const placed = topicJudge(db, projectId)(vector);
   if (placed.topicId === null) return unassigned(placed.reason);
   const topic = topics.find((t) => t.id === placed.topicId) as Topic;
-  return assign(topic, {
+  fileUnder(db, memoryId, topic.id, actor);
+  return {
     status: "assigned",
     topicId: topic.id,
     name: topic.name,
     by: "meaning",
     score: Math.round(placed.score * 1000) / 1000,
-  });
+  };
 }
 
-/** A memory the user saved without a topic stays where they put it: in the belt. */
-function unassignedQuietly(): TopicPlacement {
-  return { status: "unassigned", reason: "no_match", note: "Saved without a topic." };
+/**
+ * The one later look at a memory saved without a vector, run by embed_memory inside its write
+ * transaction once the vector is stored. It files the memory only if it is still loose, active and
+ * in the scope it was saved in (a move between projects drops the mark), so a manual placement in
+ * the meantime always wins. The mark is removed either way: an edit later never re-files it.
+ */
+export function placePending(
+  db: Db,
+  memoryId: string,
+  vector: Float32Array,
+): TopicPlacement | null {
+  const mark = db.prepare("select actor from topic_pending where memory_id=?").get(memoryId) as
+    | { actor: string }
+    | undefined;
+  if (!mark) return null;
+  db.prepare("delete from topic_pending where memory_id=?").run(memoryId);
+  const row = db
+    .prepare(
+      "select project_id as projectId from memory m where id=? and archived=0 and kind!='session_summary' and not exists(select 1 from topic_member t where t.memory_id=m.id)",
+    )
+    .get(memoryId) as { projectId: string | null } | undefined;
+  if (!row) return null;
+  const topics = scopeTopics(db, row.projectId);
+  if (!topics.length) return unassigned("no_topics");
+  return fileByMeaning(db, row.projectId, memoryId, vector, mark.actor, topics);
 }

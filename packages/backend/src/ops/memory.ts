@@ -6,10 +6,11 @@ import type { Db } from "../db/connection.js";
 import { oneLine } from "../db/fold.js";
 import { getMemory, listVersions, recentMemories, writeVersion } from "../db/memory-rows.js";
 import { type Store, writeTx } from "../db/open.js";
-import { placeMemory, type TopicPlacement } from "../db/topics.js";
+import { placeMemory, type TopicPlacement, unassigned } from "../db/topics.js";
 import { embed, embedderAvailable } from "../embed/model.js";
 import { KeplerError } from "../errors.js";
 import { enqueue } from "../jobs/queue.js";
+import { appendLog } from "../logs.js";
 import { DUPLICATE_SIMILARITY, nearestMemory } from "../search/vector.js";
 import {
   CALLERS,
@@ -229,13 +230,22 @@ export async function saveMemory(
       reason: input.reason,
       sessionId: boundSessionId,
     });
-    const topic = placeMemory(store.db, {
-      projectId,
-      memoryId: memory.id,
-      hint: input.topic,
-      vector,
-      caller,
-    });
+    // A savepoint: if placement fails, only it is undone and the memory stays saved, loose.
+    let topic: TopicPlacement;
+    try {
+      topic = store.db.transaction(() =>
+        placeMemory(store.db, {
+          projectId,
+          memoryId: memory.id,
+          hint: input.topic,
+          vector,
+          caller,
+        }),
+      )();
+    } catch (error) {
+      appendLog(store.dataDir, "topics.log", `placing ${memory.id} failed: ${String(error)}`);
+      topic = unassigned("failed");
+    }
     if (boundSessionId) insertLink(store.db, caller, memory.id, boundSessionId, "derived_from");
     for (const link of input.links ?? []) {
       insertLink(store.db, caller, memory.id, link.to, link.kind);

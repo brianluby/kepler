@@ -209,6 +209,25 @@ for (const [da, dm] of [
     `  ${fmt(assign + da)}/${fmt(margin + dm)}: right ${r.right}, wrong ${r.wrong}, ambiguous filed ${r.ambiguousFiled}`,
   );
 }
+// The worst case for size: each project's topics merged into one (20-25 members), so the margin
+// rule never applies and an unrelated memory meets the largest pool of near members.
+const single = await build(
+  Object.fromEntries(
+    Object.entries(samples.projects).flatMap(([project, topics]) =>
+      Object.keys(topics).map((t) => [t, `all of ${project}`]),
+    ),
+  ),
+);
+const one = evaluate(assign, margin, single);
+console.log(
+  `\nwith one topic per project, at ${assign}/${margin}: right ${one.right}/${one.matches}, wrong ${one.wrong}`,
+);
+for (const e of one.errors) console.log(`  wrong: ${e}`);
+const noneTop = single
+  .filter((c) => c.kind === "none")
+  .map((c) => c.scores[0]?.score ?? 0)
+  .sort((a, b) => b - a);
+console.log(`  belongs-to-none best scores, highest: ${noneTop.slice(0, 5).map(fmt).join(", ")}`);
 const big = evaluate(assign, margin, merged);
 console.log(
   `\nwith larger topics (two per project merged), at ${assign}/${margin}: right ${big.right}/${big.matches}, wrong ${big.wrong}, ambiguous filed ${big.ambiguousFiled}`,
