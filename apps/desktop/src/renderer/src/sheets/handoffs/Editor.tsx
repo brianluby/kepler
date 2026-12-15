@@ -116,13 +116,11 @@ function extras(data: FormData, original?: HandoffDetail) {
         const [main, detail] = records[key as Group].fields;
         const notes = data.getAll(`${key}-${detail}`),
           states = data.getAll(`${key}-state`);
-        out[key] = data
-          .getAll(`${key}-${main}`)
-          .map((v, j) => ({
-            [main]: String(v).trim(),
-            [detail]: String(notes[j] ?? "").trim() || undefined,
-            ...(states[j] ? { [key === "files" ? "change" : "result"]: states[j] } : {}),
-          }));
+        out[key] = data.getAll(`${key}-${main}`).map((v, j) => ({
+          [main]: String(v).trim(),
+          [detail]: String(notes[j] ?? "").trim() || undefined,
+          ...(states[j] ? { [key === "files" ? "change" : "result"]: states[j] } : {}),
+        }));
       } else {
         const v = String(data.get(key) ?? "").trim();
         const prior = original?.[key];
@@ -381,23 +379,25 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
           })}
         </details>
       ))}
-      {error && (
-        <p className={s.error} role="alert">
-          {error}
-        </p>
-      )}
-      <div className={s.actions}>
-        <button type="submit" className={controls.primary} disabled={busy}>
-          {successor ? "Publish successor" : d ? "Save changes" : "Open handoff"}
-        </button>
-        {!d && (
-          <button type="submit" className={controls.secondary} value="draft" disabled={busy}>
-            Save draft
-          </button>
+      <div className={s.footer}>
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
         )}
-        <button type="button" className={controls.button} onClick={cancel}>
-          Cancel
-        </button>
+        <div className={s.actions}>
+          <button type="submit" className={controls.primary} disabled={busy}>
+            {successor ? "Publish successor" : d ? "Save changes" : "Open handoff"}
+          </button>
+          {!d && (
+            <button type="submit" className={controls.secondary} value="draft" disabled={busy}>
+              Save draft
+            </button>
+          )}
+          <button type="button" className={controls.button} onClick={cancel}>
+            Cancel
+          </button>
+        </div>
       </div>
     </form>
   );

@@ -9,6 +9,11 @@ import m0003 from "../src/db/migrations/0003_vectors.sql";
 import m0004 from "../src/db/migrations/0004_capture.sql";
 import m0005 from "../src/db/migrations/0005_space.sql";
 import m0006 from "../src/db/migrations/0006_layout.sql";
+import m0007 from "../src/db/migrations/0007_planets.sql";
+import m0008 from "../src/db/migrations/0008_skills.sql";
+import m0009 from "../src/db/migrations/0009_topics.sql";
+import m0010 from "../src/db/migrations/0010_topic_aliases.sql";
+import m0011 from "../src/db/migrations/0011_conflict_reviews.sql";
 import { NewerSchemaError, openStore, writeTx } from "../src/db/open.js";
 import { DB_FILE } from "../src/db/paths.js";
 import { freshDataDir } from "./helpers.js";
@@ -44,6 +49,46 @@ describe("migrations", () => {
     );
   });
 
+  it("adds handoffs to a populated version 11 store without rewriting memory or skill history", () => {
+    const dataDir = freshDataDir();
+    const db = openConnection(join(dataDir, DB_FILE));
+    for (const migration of [
+      m0001,
+      m0002,
+      m0003,
+      m0004,
+      m0005,
+      m0006,
+      m0007,
+      m0008,
+      m0009,
+      m0010,
+      m0011,
+    ])
+      db.exec(migration);
+    db.pragma("user_version = 11");
+    db.exec(insertMemory);
+    db.exec(`insert into memory_version(memory_id,version,title,body,kind,scope,pinned,archived,changed_by,created_at)
+ values ('m1',1,'T','B','note','general',0,0,'user','2026-12-01');
+ insert into skill(id,name,body,body_hash,content_hash,first_seen_at,updated_at)
+ values ('s1','Writer','Write','hash','hash','2026-12-01','2026-12-01');
+ insert into skill_version(skill_id,version,name,body,content_hash,seen_at)
+ values ('s1',1,'Writer','Write','hash','2026-12-01');`);
+    const snapshot = (conn: typeof db) =>
+      ["memory", "memory_version", "skill", "skill_version"].map((table) =>
+        conn.prepare(`select rowid,* from ${table}`).all(),
+      );
+    const before = snapshot(db);
+    db.close();
+    const store = openStore({ dataDir });
+    try {
+      expect(snapshot(store.db)).toEqual(before);
+      expect(store.db.pragma("foreign_key_check")).toEqual([]);
+      expect(store.db.prepare("select count(*) from handoff").pluck().get()).toBe(0);
+    } finally {
+      store.close();
+    }
+  });
   it("reopens an existing database without losing data", () => {
     const dir = freshDataDir();
     const first = openStore({ dataDir: dir });
