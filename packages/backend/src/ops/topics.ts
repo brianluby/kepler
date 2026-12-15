@@ -4,6 +4,7 @@ import { readConfig } from "../config.js";
 import { foldProjectName, oneLine } from "../db/fold.js";
 import { type Store, writeTx } from "../db/open.js";
 import {
+  addRef,
   claimTopicName,
   findTopic,
   insertTopic,
@@ -50,14 +51,15 @@ export const editTopicInput = scope.extend({
 export type EditTopicInput = z.input<typeof editTopicInput>;
 export type TopicResult = { topicId: string | null; undoId: string | null };
 type State = ReturnType<typeof topicRows>;
-// A topic with no old names hashes as it did before migration 0010, so undo tokens issued
-// before the upgrade keep working.
-const signature = (state: State) =>
+// A topic with no old names hashes as it did before migration 0010, and a scope with no
+// secondary topics as it did before 0012, so undo tokens issued before an upgrade keep working.
+const signature = ({ refs, ...state }: State) =>
   createHash("sha256")
     .update(
       JSON.stringify({
         ...state,
         topics: state.topics.map(({ aliases, ...t }) => (aliases?.length ? { ...t, aliases } : t)),
+        ...(refs?.length ? { refs } : {}),
       }),
     )
     .digest("hex");
@@ -204,10 +206,14 @@ export function editTopic(store: Store, caller: Caller, raw: EditTopicInput): To
         | undefined;
       if (!undo || undo.after_hash !== signature(before)) return changed();
       const saved = JSON.parse(undo.snapshot) as State;
-      if (!saved.members.every((m) => eligible(m.memoryId, true))) return changed();
+      // A snapshot from before migration 0012 has no secondary topics.
+      const refs = saved.refs ?? [];
+      if (![...saved.members, ...refs].every((m) => eligible(m.memoryId, true))) return changed();
       db.prepare("delete from topic where project_id is ?").run(projectId);
       for (const t of saved.topics) insertTopic(db, projectId, t.name, t.creator, t);
       for (const m of saved.members) assign.run(m.memoryId, m.topicId, m.actor);
+      // After the homes: the 0012 triggers skip a secondary topic whose memory has no home.
+      for (const r of refs) addRef(db, r.memoryId, r.topicId, r.actor);
       db.prepare("delete from topic_undo where id=?").run(input.undoId);
       return { topicId: null, undoId: null };
     }

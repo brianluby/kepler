@@ -76,7 +76,30 @@ export function topicRows(db: Db, projectId?: string | null) {
         " order by memory_id",
     )
     .all(...args) as Membership[];
-  return { topics, members };
+  // Secondary topics (issue #29): navigation only. A memory's home stays in members.
+  const refs = db
+    .prepare(
+      "select memory_id as memoryId,topic_id as topicId,actor from topic_ref join topic t on t.id=topic_id" +
+        clause +
+        " order by memory_id,topic_id",
+    )
+    .all(...args) as Membership[];
+  return { topics, members, refs };
+}
+
+/** The most secondary topics one memory may have (issue #29). */
+export const MAX_SECONDARY = 3;
+
+/**
+ * Lists a memory in a secondary topic too. The 0012 triggers skip a memory with no home, or the
+ * home itself, so this is true only when a new row was written.
+ */
+export function addRef(db: Db, memoryId: string, topicId: string, actor: string): boolean {
+  return (
+    db
+      .prepare("insert or ignore into topic_ref(memory_id,topic_id,actor) values(?,?,?)")
+      .run(memoryId, topicId, actor).changes > 0
+  );
 }
 
 /**
