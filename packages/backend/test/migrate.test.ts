@@ -132,7 +132,7 @@ describe("migrations", () => {
         "skill_vec",
       ]),
     );
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(11);
   });
 
   it("migrates a scaffold (version 1) database and keeps its memories searchable", () => {
@@ -345,3 +345,35 @@ describe("the schema messages say it plainly (review, fix round 1)", () => {
     }
   });
 });
+
+it.each([9, 10])(
+  "upgrades topic governance schema %i with conflict history and preserves pending placement",
+  (version) => {
+    const dataDir = freshDataDir();
+    const before = openStore({ dataDir });
+    before.db.exec(insertMemory);
+    before.db.exec(
+      "drop trigger review_version; drop trigger review_unlink; drop trigger review_project; drop trigger review_replacer_archived; drop table conflict_action; drop table conflict_review;",
+    );
+    if (version === 9)
+      before.db.exec(
+        "drop table topic_pending;drop table topic_alias;drop trigger topic_pending_moved;",
+      );
+    else
+      before.db
+        .prepare("insert into topic_pending(memory_id, actor) values (?,?)")
+        .run("m1", "codex");
+    before.db.pragma(`user_version=${version}`);
+    before.close();
+    const after = openStore({ dataDir });
+    try {
+      expect(after.db.prepare("select count(*) from conflict_review").pluck().get()).toBe(0);
+      expect(after.db.prepare("select count(*) from topic_pending").pluck().get()).toBe(
+        version === 9 ? 0 : 1,
+      );
+      expect(after.db.prepare("select title from memory where id='m1'").pluck().get()).toBe("T");
+    } finally {
+      after.close();
+    }
+  },
+);

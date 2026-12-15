@@ -9,10 +9,9 @@ const { AutoTokenizer, AutoModelForSequenceClassification, env, pipeline } = awa
   "@huggingface/transformers"
 );
 env.allowRemoteModels = false;
-env.localModelPath = root + "/";
+env.localModelPath = `${root}/`;
 env.useFSCache = false;
-const save = (x) =>
-  writeFileSync(join(root, kind + "-" + dtype + ".json"), JSON.stringify(x, null, 2));
+const save = (x) => writeFileSync(join(root, `${kind}-${dtype}.json`), JSON.stringify(x, null, 2));
 const session_options = { intraOpNumThreads: 2, interOpNumThreads: 1 };
 if (kind === "embed") {
   const f = await pipeline("feature-extraction", "Xenova/paraphrase-multilingual-MiniLM-L12-v2", {
@@ -24,7 +23,9 @@ if (kind === "embed") {
   for (let i = 0; i < pool.length; i += 8) {
     const part = pool.slice(i, i + 8);
     const rows = (await f(part, { pooling: "mean", normalize: true })).tolist();
-    part.forEach((x, j) => v.set(x, rows[j]));
+    part.forEach((x, j) => {
+      v.set(x, rows[j]);
+    });
   }
   save(
     pairs.map(({ left, right }) => {

@@ -62,6 +62,15 @@ const backup = (name: string, time: string): BackupInfo => ({
 function serve() {
   let backups = [backup("kepler-20261203-080000-000.db", "2026-12-03T08:00:00.000Z")];
   host.handlers = {
+    detectorStatus: () => ({
+      model: "off",
+      small: false,
+      multi: false,
+      search: true,
+      running: false,
+      queued: 0,
+      failed: false,
+    }),
     jobStatus: () => STATUS,
     importStatus: () => IMPORT,
     getSummaryModel: () => ({ model: "haiku", choices: ["haiku", "sonnet"] }),
@@ -203,6 +212,7 @@ describe("the Settings sheet", () => {
       "summaries",
       "background-work",
       "search-model",
+      "conflicts",
       "agents",
       "desktop-instructions",
       "ignored-folders",

@@ -6,6 +6,7 @@ import { foldProjectName, oneLine } from "../db/fold.js";
 import { rowToMemory } from "../db/memory-rows.js";
 import { type Store, writeTx } from "../db/open.js";
 import { findProject, getProjectRow, projectNameSuggestions } from "../db/project-rows.js";
+import { withWarnings } from "../db/reviews.js";
 import { RESERVED } from "../docs/paths.js";
 import { KeplerError } from "../errors.js";
 import { type Caller, type DocEntry, type Memory, PROJECT_RAMPS, type Project } from "../types.js";
@@ -223,6 +224,7 @@ export function getProject(store: Store, _caller: Caller, raw: ProjectRefInput):
     project,
     paths: pathsOf(store, project.id),
     pinned,
+    ...withWarnings(store.db, pinned),
     documents: listDocRows(store.db, project.id),
   };
 }

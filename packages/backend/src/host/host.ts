@@ -10,6 +10,8 @@ import {
   restartClaudeDesktop,
 } from "../connect/desktop-process.js";
 import { ConnectFailure } from "../connect/errors.js";
+import { cancelDownload } from "../contradictions/model.js";
+import { detectorStatus, selectDetector } from "../contradictions/settings.js";
 import { changesAfter, latestChangeId, pruneChangeLog } from "../db/change-log.js";
 import type { Store } from "../db/open.js";
 import { DOC_WATCH_DEBOUNCE_MS, watchDocs } from "../docs/watch.js";
@@ -60,6 +62,7 @@ import {
   restoreProject,
   updateProject,
 } from "../ops/projects.js";
+import { reviewConflict, reviewCounts, reviewPage } from "../ops/reviews.js";
 import { searchMemory } from "../ops/search.js";
 import {
   archiveSession,
@@ -343,6 +346,15 @@ const methods: MethodTable = {
   restoreMemoryVersion: queuesJobs(({ store }, p) => restoreMemoryVersion(store, CALLER, p)),
   linkMemories: ({ store }, p) => linkMemories(store, CALLER, p),
   unlinkMemories: ({ store }, p) => unlinkMemories(store, CALLER, p),
+  detectorStatus: ({ store }) => detectorStatus(store),
+  selectDetector: async ({ store, kick }, p) => {
+    await selectDetector(store, p);
+    kick({ force: true });
+  },
+  cancelDetector: ({ store }) => cancelDownload(store.dataDir),
+  reviewCounts: ({ store }) => reviewCounts(store),
+  reviewPage: ({ store }, p) => store.db.transaction(() => reviewPage(store, p))(),
+  reviewConflict: queuesJobs(({ store }, p) => reviewConflict(store, CALLER, p)),
   mergeMemories: queuesJobs(({ store }, p) => mergeMemories(store, CALLER, p)),
   deleteMemoryForever: ({ store }, p) => deleteMemoryForever(store, p),
 

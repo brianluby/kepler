@@ -310,7 +310,7 @@ const SESSIONS = [
   },
 ];
 
-async function connect(
+export async function connect(
   keplerJs: string,
   env: Record<string, string>,
   clientName: string,
@@ -327,7 +327,11 @@ async function connect(
 }
 
 /** Calls a tool and returns its JSON answer; a tool error throws. */
-async function call(client: Client, name: string, args: Record<string, unknown>): Promise<unknown> {
+export async function call(
+  client: Client,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
   const result = (await client.callTool({ name, arguments: args })) as {
     isError?: boolean;
     content: { type: string; text?: string }[];

@@ -30,7 +30,7 @@ await Promise.all(
       "config.json",
       "tokenizer_config.json",
       "tokenizer.json",
-      "onnx/" + q,
+      `onnx/${q}`,
       ...(i === 2 ? [] : ["onnx/model.onnx"]),
     ]) {
       const path = join(dir, file.replace(q, "model_quantized.onnx"));
@@ -38,12 +38,12 @@ await Promise.all(
       for (let n = 0; n < 3; n++)
         try {
           const res = await fetch(
-            "https://huggingface.co/" + id + "/resolve/" + rev + "/" + file + "?download=true",
+            `https://huggingface.co/${id}/resolve/${rev}/${file}?download=true`,
             { signal: AbortSignal.timeout(900000) },
           );
           if (!res.ok) throw Error(String(res.status));
-          await pipeline(res.body, createWriteStream(path + ".tmp"));
-          await rename(path + ".tmp", path);
+          await pipeline(res.body, createWriteStream(`${path}.tmp`));
+          await rename(`${path}.tmp`, path);
           console.log(id, file, (await stat(path)).size);
           break;
         } catch (e) {

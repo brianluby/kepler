@@ -1,0 +1,109 @@
+.dialog {
+  margin: auto;
+  width: min(680px, calc(100vw - 48px));
+  max-height: calc(100vh - 80px);
+  padding: 22px 26px 26px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  color: var(--text);
+  background: var(--panel);
+  font-family: var(--font-sans);
+  box-shadow: var(--elevation-window);
+  user-select: text;
+  -webkit-app-region: no-drag;
+}
+.dialog::backdrop {
+  background: var(--dim);
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.header h2 {
+  margin: 0;
+  font-size: var(--size-detail-title);
+  font-weight: var(--weight-detail-title);
+}
+.review {
+  margin-top: 18px;
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.navigation strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  color: var(--conflict-attention);
+}
+.navigation strong[data-state="confirmed"] {
+  color: var(--conflict-confirmed);
+}
+.navigation span,
+.meta {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+.navigation span {
+  font-family: var(--font-mono);
+}
+.claim {
+  border-top: 1px solid var(--hairline);
+  padding: 14px 0;
+  user-select: text;
+}
+.claim h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.claim p {
+  margin: 6px 0 8px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.claim details {
+  font-size: 13px;
+  margin-top: 6px;
+}
+.claim summary {
+  cursor: pointer;
+}
+.form {
+  border-top: 1px solid var(--hairline);
+  padding-top: 14px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.form label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  font-size: 13px;
+}
+.form textarea {
+  height: auto;
+  resize: vertical;
+}
+.form select {
+  width: 100%;
+}
+
+@media (forced-colors: active) {
+  .dialog {
+    outline: 1px solid CanvasText;
+  }
+}

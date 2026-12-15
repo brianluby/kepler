@@ -60,6 +60,7 @@ const LONG_CALLS: ReadonlySet<HostMethod> = new Set<HostMethod>([
   "applyConnection",
   "scanNow",
   "downloadModel",
+  "selectDetector",
   "repairConnections",
   "restartClaudeDesktop",
 ]);

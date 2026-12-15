@@ -56,6 +56,7 @@ export const SETTINGS: SettingEntry[] = [
   { section: "summaries", title: "Summaries", group: "General" },
   { section: "background-work", title: "Background work", group: "General" },
   { section: "search-model", title: "Search model", group: "General" },
+  { section: "conflicts", title: "Conflict detection", group: "General" },
   // Agents, not Claude: Codex, Cursor and the others connect here too. Each entry has one name,
   // the same in the index, on its page and in the palette.
   { section: "agents", title: "Connected agents", group: "Agents" },

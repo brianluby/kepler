@@ -131,6 +131,7 @@ export interface MemoryVersion {
 }
 
 export interface MemoryDetail {
+  reviewHistory?: ReturnType<typeof import("./db/reviews.js").reviewHistory>;
   memory: Memory;
   project: { id: string; name: string } | null;
   session: { id: string; title: string } | null;

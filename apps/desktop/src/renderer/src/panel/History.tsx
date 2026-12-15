@@ -2,7 +2,7 @@ import type { Memory, MemoryVersion } from "@kepler/backend/protocol";
 import { Fragment, useState } from "react";
 import controls from "../components/controls.module.css";
 import { useRestoreMemoryVersion } from "../data/mutations";
-import { useMemoryHistory, useProjects } from "../data/queries";
+import { useMemory, useMemoryHistory, useProjects } from "../data/queries";
 import { useUndo } from "../data/undo";
 import { rpc } from "../host";
 import { type DiffOp, diffWords } from "./diff";
@@ -62,6 +62,7 @@ function fieldChanges(
  */
 export function History({ memory }: { memory: Memory }) {
   const history = useMemoryHistory(memory.id);
+  const decisions = useMemory(memory.id).data?.reviewHistory;
   const projects = useProjects();
   const restore = useRestoreMemoryVersion();
   const { push } = useUndo();
@@ -112,6 +113,25 @@ export function History({ memory }: { memory: Memory }) {
         <p className={controls.error} role="alert">
           {error}
         </p>
+      )}
+      {!!decisions?.length && (
+        <details>
+          <summary>
+            {decisions.length === 10 ? "Latest 10 conflict decisions" : "Conflict decisions"}
+          </summary>
+          {decisions.map((d) => (
+            <div key={d.event} className={styles.version}>
+              <p className={styles.who}>
+                {formatMoment(d.at)} by {d.caller}
+              </p>
+              <p className={styles.reason}>
+                {d.first} / {d.second}
+              </p>
+              <strong>{d.action.replace(d.a, d.first).replace(d.b, d.second)}</strong>
+              <p className={styles.reason}>{d.reason}</p>
+            </div>
+          ))}
+        </details>
       )}
       <ol className={styles.list} aria-label="Versions">
         {versions.map((v) => {

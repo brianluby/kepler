@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { SearchIcon } from "../components/icons";
+import { FailedIcon, SearchIcon } from "../components/icons";
 import { Logo } from "../components/Logo";
+import { useReviewCounts } from "../data/queries";
 import { tourOpen, useAppState } from "../state/app-state";
+import { ConflictReview } from "./ConflictReview";
 import { JobStatusChip } from "./StatusChip";
+import chips from "./StatusChip.module.css";
 import styles from "./TopBar.module.css";
 
 /**
@@ -16,6 +19,9 @@ export function TopBar() {
   const [state, dispatch] = useAppState();
   const search = useRef<HTMLButtonElement>(null);
   const focused = useWindowFocused();
+  const [reviewing, setReviewing] = useState(false);
+  const counts = useReviewCounts().data;
+  const alerts = counts?.alerts ?? 0;
   // After first-run setup ends, focus lands here (its Ctrl K hint says how to come back). An
   // effect, so it runs once the window under setup is no longer inert.
   useEffect(() => {
@@ -39,6 +45,21 @@ export function TopBar() {
           <span className={styles.name}>Kepler</span>
         </span>
         <JobStatusChip />
+        <span aria-live="polite" hidden={!counts?.enabled && !alerts}>
+          {(counts?.enabled || alerts > 0) && (
+            <button
+              type="button"
+              className={alerts ? `${chips.chip} ${styles.conflict}` : chips.chip}
+              aria-haspopup="dialog"
+              aria-label={alerts ? undefined : "Review memory conflicts"}
+              title="Review memory conflicts"
+              onClick={() => setReviewing(true)}
+            >
+              <FailedIcon />{" "}
+              {alerts > 0 && `${alerts} ${alerts === 1 ? "conflict" : "conflicts"} to review`}
+            </button>
+          )}
+        </span>
       </div>
       <button
         ref={search}
@@ -54,6 +75,7 @@ export function TopBar() {
         <kbd className={styles.key}>Ctrl K</kbd>
       </button>
       <div />
+      {reviewing && <ConflictReview close={() => setReviewing(false)} />}
     </header>
   );
 }

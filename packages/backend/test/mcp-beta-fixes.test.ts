@@ -722,6 +722,7 @@ const REQUIRED: Record<string, string> = {
   memory_restore: "id",
   memory_history: "id",
   memory_restore_version: "id,version",
+  memory_review: "action,expected,id,reason",
   memory_merge: "keep,other",
   topic_list: "",
   topic_edit: "action",

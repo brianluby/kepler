@@ -76,7 +76,7 @@ export function useShortcuts(): void {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing) return;
+      if (event.isComposing || document.querySelector('dialog[open][aria-modal="true"]')) return;
       if (event.key === "Escape") {
         // A confirm dialog answers Esc itself (and stops it); one that didn't get it is still the
         // topmost thing, so nothing behind it closes. The discard question is the state's own.

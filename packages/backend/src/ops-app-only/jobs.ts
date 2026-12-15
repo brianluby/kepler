@@ -132,7 +132,7 @@ export function jobStatus(store: Store, options: JobStatusOptions = {}): JobStat
   const rows = db
     .prepare(
       `select status, kind, count(*) as n from job
-       where status in ('queued', 'running', 'failed') group by status, kind`,
+       where kind!='check_conflicts' and status in ('queued', 'running', 'failed') group by status, kind`,
     )
     .all() as Counts[];
   const count = (status: string, kind?: string) =>

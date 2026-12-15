@@ -24,6 +24,12 @@ export const SEARCH_DEBOUNCE_MS = 120;
 /** Changes pushed within this long of the first are refetched together. */
 export const LIVE_UPDATE_WINDOW_MS = 250;
 export const JOB_STATUS_POLL_MS = 5_000;
+export const useReviewCounts = () =>
+  useQuery({
+    queryKey: ["conflicts", "counts"],
+    queryFn: () => rpc.call("reviewCounts", {}),
+    refetchInterval: JOB_STATUS_POLL_MS,
+  });
 
 /**
  * Every query key, so the hooks and `invalidateFor` agree. Prefix matching does the grouping:

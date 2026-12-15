@@ -131,6 +131,10 @@
   --brand-claude: #d97757; /* the Claude spark */
 
   /* A failed job: the one red, always beside words that say what failed */
+  --conflict-attention: #ffd280;
+  --conflict-surface: #302415;
+  --conflict-outline: #856234;
+  --conflict-confirmed: #ff9898;
   --failure: #f26d6d;
   --failure-text: #f2b8b5;
   --failure-fill: #1d1010;

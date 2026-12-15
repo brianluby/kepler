@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pairs } from "./pairs.mjs";
 
-const load = (name) => JSON.parse(readFileSync(join(process.argv[2], name + ".json"), "utf8"));
+const load = (name) => JSON.parse(readFileSync(join(process.argv[2], `${name}.json`), "utf8"));
 const vec = load("embed-q8");
 const pct = (n) => Math.round(n * 1000) / 10;
 for (const kind of ["small", "multi"])
   for (const dtype of ["q8", "fp32"]) {
-    const name = kind + "-" + dtype;
+    const name = `${kind}-${dtype}`;
     const { perf, rows } = load(name);
     console.log(name, Object.fromEntries(Object.entries(perf).map(([k, v]) => [k, +v.toFixed(2)])));
     const data = pairs.map((p, i) => ({

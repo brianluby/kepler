@@ -67,6 +67,16 @@
   }
 }
 
+.start .conflict {
+  color: var(--conflict-attention);
+  background: var(--conflict-surface);
+  box-shadow: inset 0 0 0 1px var(--conflict-outline);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.start .conflict:hover {
+  box-shadow: inset 0 0 0 1px var(--conflict-attention);
+}
 .brand {
   display: flex;
   flex: none;
@@ -151,6 +161,9 @@
 
 /* Windows' contrast themes: the search field's edge and the key cap keep their outlines. */
 @media (forced-colors: active) {
+  .conflict:not(:focus-visible) {
+    outline: 1px solid ButtonText;
+  }
   .search:not(:focus-visible) {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
