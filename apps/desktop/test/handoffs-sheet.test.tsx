@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createQueryClient } from "../src/renderer/src/data/queries";
+import { claims } from "../src/renderer/src/sheets/handoffs/api";
 import { HandoffsSheet } from "../src/renderer/src/sheets/handoffs/HandoffsSheet";
 import { Permissions } from "../src/renderer/src/sheets/handoffs/Permissions";
 import { AppStateProvider } from "../src/renderer/src/state/AppStateProvider";
@@ -11,25 +12,111 @@ import { initialState } from "../src/renderer/src/state/app-state";
 const host = vi.hoisted(() => vi.fn<(params: HandoffRequest) => unknown>());
 vi.mock("../src/renderer/src/host", () => ({
   rpc: {
-    call: async (method: string, params: HandoffRequest) =>
-      method === "listProjects" ? [{ id: "p", name: "Garden" }] : host(params),
+    call: async (method: string, params: HandoffRequest & { include_archived?: boolean }) => {
+      if (method === "listMemoryRows") return [];
+      if (method === "listSkills") return { skills: [], nextOffset: null };
+      if (method === "listProjects")
+        return [
+          { id: "p", name: "Garden" },
+          ...(params.include_archived ? [{ id: "old", name: "Shed", archived: true }] : []),
+        ];
+      return host(params);
+    },
     onChanges: () => () => {},
     onReconnect: () => () => {},
   },
 }));
 afterEach(() => {
   cleanup();
+  claims.clear();
   host.mockReset();
 });
 function show(settings = false) {
-  return render(
-    <QueryClientProvider client={createQueryClient()}>
+  const client = createQueryClient();
+  render(
+    <QueryClientProvider client={client}>
       <AppStateProvider initial={{ ...initialState(true, true), sheet: "handoffs" }}>
         {settings ? <Permissions /> : <HandoffsSheet />}
       </AppStateProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
+const active = {
+  id: "a",
+  title: "Plan beds",
+  status: "in_progress",
+  revision: 2,
+  claimant: { agent: "You", connection: "desktop" },
+  origin: { agent: "Editor" },
+  tasks: [],
+  total: 0,
+  ownsClaim: true,
+};
+it.each(["Edit", "Create successor"])(
+  "keeps unsaved changes after a list reorder during %s",
+  async (action) => {
+    const first = action === "Edit" ? { ...active, status: "draft", ownsClaim: false } : active;
+    if (first.ownsClaim) claims.set(first.id, "held");
+    let items = [first];
+    host.mockImplementation((p) =>
+      p.action === "list" ? { items, total: items.length, next_offset: null } : first,
+    );
+    const client = show();
+    fireEvent.click(await screen.findByRole("button", { name: action }));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Unsaved changes" } });
+    items = [{ ...first, id: "b", title: "Newer entry" }, first];
+    await client.invalidateQueries({ queryKey: ["handoffs"] });
+    expect(await screen.findByText("Newer entry")).toBeTruthy();
+    expect(screen.getByDisplayValue("Unsaved changes")).toBeTruthy();
+  },
+);
+it("recovers a restored claim when the revision and desktop claimant are unchanged", async () => {
+  claims.set(active.id, "held");
+  let restored = false;
+  host.mockImplementation((p) =>
+    p.action === "list"
+      ? { items: [active], total: 1, next_offset: null }
+      : { ...active, ownsClaim: !restored && p.action === "get" && p.input.claim_token === "held" },
+  );
+  const client = show();
+  expect(await screen.findByRole("button", { name: "Release" })).toBeTruthy();
+  restored = true;
+  await client.invalidateQueries({ queryKey: ["handoffs"] });
+  expect(await screen.findByRole("button", { name: "Force release" })).toBeTruthy();
+  expect(claims.has(active.id)).toBe(false);
+});
+it("shows an archived project restriction and allows revocation", async () => {
+  const connection = {
+    name: "Editor",
+    id: "12345678",
+    all: false,
+    general: false,
+    projects: ["old"],
+    grants: [],
+  };
+  host.mockImplementation((p) =>
+    p.action === "policy"
+      ? { connections: [connection], hours: 24, restricted: true, revision: "test" }
+      : [],
+  );
+  show(true);
+  fireEvent.click(await screen.findByText(/Editor .*Shed \(archived\)/));
+  const checkbox = screen.getByLabelText("Shed (archived)") as HTMLInputElement;
+  expect(checkbox.checked).toBe(true);
+  fireEvent.click(checkbox);
+  expect(screen.getByText(/Editor .*No access/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save permissions" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByText("Save permissions"));
+  await waitFor(() =>
+    expect(host).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "savePolicy",
+        input: expect.objectContaining({ connections: [{ ...connection, projects: [] }] }),
+      }),
+    ),
+  );
+});
 it("shows loading, failure, retry and an empty list", async () => {
   let reject: (e: Error) => void = () => {};
   const pending = new Promise((_, fail) => {

@@ -40,3 +40,22 @@ export const date = (ts: string) =>
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : "Unable to load this handoff.";
 export const claims = new Map<string, string>();
+
+export function useHandoff(id?: string) {
+  return useQuery({
+    queryKey: ["handoffs", "get", { id }],
+    enabled: !!id,
+    staleTime: 0,
+    retry: false,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      // A restore can invalidate possession without changing the revision or claimant.
+      // Keep the secret out of query keys, and never discard a newer claim on a late read.
+      if (!id) throw Error("Missing handoff ID.");
+      const token = claims.get(id);
+      const detail = await request("get", { id, claim_token: token });
+      if (token && !detail.ownsClaim && claims.get(id) === token) claims.delete(id);
+      return detail;
+    },
+  });
+}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
 import { useMemory, useSkill } from "../../data/queries";
-import { claims, date, message, request, useHandoffs } from "./api";
+import { claims, date, message, request, useHandoff, useHandoffs } from "./api";
 import { Editor } from "./Editor";
 import { Files } from "./Files";
 import s from "./Handoffs.module.css";
@@ -275,10 +275,10 @@ function History({ d, select }: { d: HandoffDetail; select: (id: string | null) 
   );
 }
 export function Reader({ id, select }: { id: string; select: (v: string | null) => void }) {
-  const query = useHandoffs("get", { id }),
+  const query = useHandoff(id),
     client = useQueryClient(),
     d = query.data;
-  const parent = useHandoffs("get", { id: d?.proposed_parent ?? "" }, !!d?.proposed_parent).data;
+  const parent = useHandoff(d?.proposed_parent).data;
   const [tab, setTab] = useState<Tab>("Overview"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -307,9 +307,14 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
     );
   if (!d) return <p>Loading handoff…</p>;
   const active = d.status === "in_progress",
-    mine = active && d.claimant?.connection === "desktop" && claims.has(id);
+    mine = active && d.ownsClaim && claims.has(id);
   const editable = mine || d.status === "draft";
   const token = claims.get(id);
+  function edit(original: HandoffDetail, successor: boolean) {
+    // Pin an automatically selected row before a live list refresh can reorder it.
+    select(original.id);
+    setEditing({ original, successor });
+  }
   async function act(action: Action, patch?: HandoffInputs["update"]["patch"]) {
     if (!d || busy) return;
     setBusy(true);
@@ -379,11 +384,7 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
         {d.status === "open" && button("claim", true)}
         {d.status === "draft" && button("update", true)}
         {editable && (
-          <button
-            className={controls.secondary}
-            type="button"
-            onClick={() => setEditing({ original: d, successor: false })}
-          >
+          <button className={controls.secondary} type="button" onClick={() => edit(d, false)}>
             Edit
           </button>
         )}
@@ -391,11 +392,7 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
           <>
             {button("complete", true, true)}
             {button("release")}
-            <button
-              className={controls.secondary}
-              type="button"
-              onClick={() => setEditing({ original: d, successor: true })}
-            >
+            <button className={controls.secondary} type="button" onClick={() => edit(d, true)}>
               Create successor
             </button>
           </>
