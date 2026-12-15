@@ -130,6 +130,8 @@ function serve() {
     exportEverything: () => ({ files: 120 }),
     countAll: () => ({ memories: 0, sessions: 0, projects: 0 }),
     listMemoryRows: () => [],
+    handoff: (p) =>
+      p.action === "policy" ? { revision: "1", restricted: false, connections: [], hours: 24 } : [],
   };
 }
 
@@ -214,6 +216,7 @@ describe("the Settings sheet", () => {
       "search-model",
       "conflicts",
       "agents",
+      "handoff-access",
       "desktop-instructions",
       "ignored-folders",
       "import",

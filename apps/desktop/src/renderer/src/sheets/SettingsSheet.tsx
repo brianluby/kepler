@@ -12,6 +12,7 @@ import { SectionIcon } from "../components/section-icons";
 import { useStoredSize } from "../components/sizes";
 import { SETTINGS } from "../palette/commands";
 import { useAppState } from "../state/app-state";
+import { Permissions } from "./handoffs/Permissions";
 import styles from "./SettingsSheet.module.css";
 import { SheetFrame } from "./SheetFrame";
 import { AboutSection } from "./settings/AboutSection";
@@ -41,6 +42,7 @@ const PAGES: Record<string, () => ReactNode> = {
   "search-model": () => <SearchModelSection />,
   conflicts: () => <ConflictSection />,
   agents: () => <AgentsSection />,
+  "handoff-access": () => <Permissions />,
   "desktop-instructions": () => <DesktopInstructionsSection />,
   "ignored-folders": () => <IgnoredFoldersSection />,
   import: () => <ImportSection />,

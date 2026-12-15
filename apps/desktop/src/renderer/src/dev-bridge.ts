@@ -48,6 +48,7 @@ export async function connectBridge(base: string, rpc: RpcClient): Promise<void>
       dismiss: async () => {},
       onChange: () => () => {},
     },
+    pickHandoffPath: () => Promise.reject(new Error(NOT_HERE)),
     pickFolder: () => Promise.reject(new Error(NOT_HERE)),
     pickClaudeExe: () => Promise.reject(new Error(NOT_HERE)),
     openFolder: () => Promise.reject(new Error(NOT_HERE)),

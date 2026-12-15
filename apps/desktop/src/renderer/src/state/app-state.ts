@@ -2,7 +2,7 @@
 import { createContext, type Dispatch, useContext } from "react";
 import { nextStep, previousStep, type SetupStep } from "../first-run/steps";
 
-export type Sheet = "list" | "sessions" | "projects" | "skills" | "settings";
+export type Sheet = "list" | "sessions" | "projects" | "skills" | "handoffs" | "settings";
 
 /** What the space is focused on: the whole system, the sun (About me) or one planet. */
 export type SpaceFocus =
@@ -176,7 +176,12 @@ export type Action =
 export function initialState(webgl: boolean, milestone4: boolean): AppState {
   return {
     webgl,
-    sheet: webgl && milestone4 ? null : "list",
+    sheet:
+      import.meta.env.VITE_KEPLER_BRIDGE && globalThis.location?.hash === "#handoffs"
+        ? "handoffs"
+        : webgl && milestone4
+          ? null
+          : "list",
     paletteOpen: false,
     activityOpen: false,
     selectedMemoryId: null,

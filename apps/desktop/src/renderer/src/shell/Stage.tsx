@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { HandoffsSheet } from "../sheets/handoffs/HandoffsSheet";
 import { MemoryBrowser } from "../sheets/MemoryBrowser";
 import { NewMemoryPage } from "../sheets/NewMemoryPage";
 import { ProjectsSheet } from "../sheets/ProjectsSheet";
@@ -12,7 +13,7 @@ import { useLinger } from "./useLinger";
  * The sheets the rail opens. Settings opens as its own window instead. A new memory is its own
  * wide page here too (2026-12-11, out of the reading panel), over whatever sheet was open.
  */
-type DockedSheet = "list" | "sessions" | "projects" | "skills" | "new-memory";
+type DockedSheet = "list" | "sessions" | "projects" | "skills" | "handoffs" | "new-memory";
 
 /** How long the stage takes to fade out (--dur-fast): what closed stays on screen that long. */
 const FOLD_MS = 160;
@@ -67,6 +68,8 @@ function DockedContent({ sheet }: { sheet: DockedSheet }) {
       return <SessionsSheet />;
     case "projects":
       return <ProjectsSheet />;
+    case "handoffs":
+      return <HandoffsSheet />;
     case "skills":
       return <SkillsSheet />;
     case "new-memory":

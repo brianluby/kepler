@@ -507,3 +507,9 @@ export const SkillCategoryIcon = ({ id, size }: { id: string; size?: number }) =
       );
   }
 };
+
+export const HandoffIcon = () => (
+  <Icon>
+    <path d="M3 7h17m-5-5 5 5-5 5M21 17H4m5 5-5-5 5-5" />
+  </Icon>
+);

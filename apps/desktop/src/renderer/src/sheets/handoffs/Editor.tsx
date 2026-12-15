@@ -1,0 +1,404 @@
+import type { HandoffDetail, HandoffWork } from "@kepler/backend/protocol";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import controls from "../../components/controls.module.css";
+import { useMemories, useProjects, useSkills } from "../../data/queries";
+import { claims, message, request } from "./api";
+import s from "./Handoffs.module.css";
+
+type Props = {
+  project: string;
+  original?: HandoffDetail;
+  successor?: boolean;
+  saved: (id: string) => void;
+  cancel: () => void;
+};
+const groups = [
+  [
+    "Context",
+    [
+      "requirements",
+      "decisions",
+      "blockers",
+      "errors",
+      "questions",
+      "environment",
+      "dependencies",
+      "links",
+    ],
+  ],
+  [
+    "Changes and verification",
+    ["files", "repository", "branch", "commits", "pull_requests", "tests", "unverified"],
+  ],
+] as const;
+const records = {
+  decisions: { noun: "decision", fields: ["decision", "reason"], options: [] },
+  files: {
+    noun: "file",
+    fields: ["path", "description"],
+    options: ["created", "modified", "deleted"],
+  },
+  tests: {
+    noun: "test",
+    fields: ["name", "details"],
+    options: ["unverified", "passed", "failed", "skipped"],
+  },
+} as const;
+type Group = keyof typeof records;
+function Entries({ kind, original }: { kind: Group; original?: HandoffDetail }) {
+  const { noun, fields, options } = records[kind];
+  const [rows, setRows] = useState(() =>
+    (original?.[kind] ?? []).map((item) => ({
+      key: crypto.randomUUID(),
+      item: item as Record<string, string>,
+    })),
+  );
+  return (
+    <div>
+      <h3>{kind[0]?.toUpperCase() + kind.slice(1)}</h3>
+      {rows.map(({ key, item }) => (
+        <div key={key} className={s.record}>
+          {options.length > 0 && (
+            <label className={s.field}>
+              {kind === "files" ? "Change" : "Result"}
+              <select
+                name={`${kind}-state`}
+                defaultValue={item.change ?? item.result ?? options[0]}
+              >
+                {options.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {fields.map((field) => (
+            <label key={field} className={s.field}>
+              {field[0]?.toUpperCase() + field.slice(1)}
+              <textarea
+                required={field === fields[0]}
+                name={`${kind}-${field}`}
+                defaultValue={item[field]}
+              />
+            </label>
+          ))}
+          <button
+            className={controls.button}
+            type="button"
+            onClick={() => setRows(rows.filter((r) => r.key !== key))}
+          >
+            Remove {noun}
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className={controls.secondary}
+        onClick={() => setRows([...rows, { key: crypto.randomUUID(), item: {} }])}
+      >
+        Add {noun}
+      </button>
+    </div>
+  );
+}
+const lines = (value: string) =>
+  value
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+function extras(data: FormData, original?: HandoffDetail) {
+  const out: Record<string, unknown> = {};
+  for (const [, keys] of groups)
+    for (const key of keys) {
+      if (key in records) {
+        const [main, detail] = records[key as Group].fields;
+        const notes = data.getAll(`${key}-${detail}`),
+          states = data.getAll(`${key}-state`);
+        out[key] = data
+          .getAll(`${key}-${main}`)
+          .map((v, j) => ({
+            [main]: String(v).trim(),
+            [detail]: String(notes[j] ?? "").trim() || undefined,
+            ...(states[j] ? { [key === "files" ? "change" : "result"]: states[j] } : {}),
+          }));
+      } else {
+        const v = String(data.get(key) ?? "").trim();
+        const prior = original?.[key];
+        out[key] = ["repository", "branch", "environment"].includes(key)
+          ? v || undefined
+          : Array.isArray(prior) && prior.join("\n") === v
+            ? prior
+            : lines(v);
+      }
+    }
+  return out;
+}
+function LinkPicker({
+  label,
+  options,
+  ids,
+  change,
+}: {
+  label: string;
+  options: { id: string; name: string }[];
+  ids: string[];
+  change: (v: string[]) => void;
+}) {
+  return (
+    <div className={s.field}>
+      {label}
+      <select aria-label={label} value="" onChange={(e) => change([...ids, e.target.value])}>
+        <option value="" disabled>
+          Choose {label.toLowerCase()}
+        </option>
+        {options
+          .filter((x) => !ids.includes(x.id))
+          .map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+      </select>
+      {ids.map((id) => (
+        <div className={s.between} key={id}>
+          {options.find((x) => x.id === id)?.name ?? "Unavailable"}
+          <button
+            type="button"
+            className={controls.button}
+            onClick={() => change(ids.filter((x) => x !== id))}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+export function Editor({ project, original: d, successor, saved, cancel }: Props) {
+  const client = useQueryClient();
+  const [scope, setScope] = useState(project || "general");
+  const projects = useProjects().data ?? [];
+  const memories = useMemories({ project: scope === "general" ? null : scope });
+  const skills = useSkills();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [tasks, setTasks] = useState(d?.tasks ?? []);
+  const [links, setLinks] = useState({
+    memories: d?.memories ?? [],
+    used_skills: d?.used_skills ?? [],
+    required_skills: d?.required_skills ?? [],
+  });
+  const [objective, setObjective] = useState(d?.objective ?? ""),
+    [title, setTitle] = useState(d?.title ?? "");
+  async function submit(data: FormData, draft: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      const summary = String(data.get("summary") ?? "").trim(),
+        description = String(data.get("description") ?? "").trim();
+      const work: HandoffWork = {
+        ...extras(data, d),
+        ...links,
+        title,
+        objective: objective.trim() || undefined,
+        description: description || undefined,
+        summary: summary || undefined,
+        tasks: tasks.filter((t) => t.text.trim()),
+        next_steps: lines(String(data.get("next_steps") ?? "")),
+      };
+      if (!work.objective && !work.tasks.some((t) => !t.done) && !work.next_steps?.length)
+        throw Error("Add an objective, unfinished task or next step.");
+      const result =
+        d && !successor
+          ? await request("update", {
+              id: d.id,
+              expected_version: d.revision,
+              claim_token: claims.get(d.id),
+              patch: work,
+            })
+          : await request("create", {
+              ...work,
+              ...(scope === "general" ? { general: true } : { project: scope }),
+              status: draft ? "draft" : "open",
+              ...(d && successor
+                ? {
+                    parent_id: d.id,
+                    parent_expected_version: d.revision,
+                    claim_token: claims.get(d.id),
+                  }
+                : {}),
+            });
+      if (successor && d) claims.delete(d.id);
+      await client.invalidateQueries({ queryKey: ["handoffs"] });
+      saved(result.id);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit(
+          new FormData(e.currentTarget),
+          (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "draft",
+        );
+      }}
+    >
+      <h2>{successor ? "Continue in a new handoff" : d ? "Edit handoff" : "New handoff"}</h2>
+      {successor && (
+        <p>
+          Publishing archives the original and links both entries. Evidence stays in its history.
+        </p>
+      )}
+      <label className={s.field}>
+        Title
+        <input
+          required
+          maxLength={240}
+          value={title}
+          placeholder="What needs to continue?"
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </label>
+      <label className={s.field}>
+        Project
+        <select
+          value={scope}
+          disabled={!!d}
+          onChange={(e) => {
+            setScope(e.target.value);
+            setLinks({ memories: [], used_skills: [], required_skills: [] });
+          }}
+        >
+          <option value="general">General</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={s.field}>
+        Objective
+        <textarea
+          value={objective}
+          onChange={(e) => setObjective(e.target.value)}
+          placeholder="Describe the outcome, or add remaining work below."
+        />
+      </label>
+      <label className={s.field}>
+        Progress
+        <textarea name="summary" defaultValue={d?.summary} placeholder="What is already done?" />
+      </label>
+      <h3>Tasks</h3>
+      {tasks.map((task, n) => (
+        <div className={s.line} key={task.id}>
+          <input
+            type="checkbox"
+            aria-label={`Done ${n + 1}`}
+            checked={task.done}
+            onChange={() => setTasks(tasks.map((t) => (t === task ? { ...t, done: !t.done } : t)))}
+          />
+          <input
+            type="text"
+            aria-label={`Task ${n + 1}`}
+            value={task.text}
+            onChange={(e) =>
+              setTasks(tasks.map((t) => (t === task ? { ...t, text: e.target.value } : t)))
+            }
+          />
+          <button
+            type="button"
+            className={controls.button}
+            onClick={() => setTasks(tasks.filter((t) => t !== task))}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <button
+        className={controls.secondary}
+        type="button"
+        onClick={() => setTasks([...tasks, { text: "", done: false, id: crypto.randomUUID() }])}
+      >
+        Add task
+      </button>
+      <label className={s.field}>
+        Next steps
+        <textarea
+          name="next_steps"
+          defaultValue={d?.next_steps?.join("\n")}
+          placeholder="One step per line"
+        />
+      </label>
+      <details>
+        <summary>Description and resources</summary>
+        <label className={s.field}>
+          Description
+          <textarea name="description" defaultValue={d?.description} />
+        </label>
+        <LinkPicker
+          label="Memories"
+          options={(memories.data ?? []).map((m) => ({ id: m.id, name: m.title }))}
+          ids={links.memories}
+          change={(v) => setLinks({ ...links, memories: v })}
+        />
+        {(["required_skills", "used_skills"] as const).map((key) => (
+          <LinkPicker
+            key={key}
+            label={key === "required_skills" ? "Required skills" : "Used skills"}
+            options={(skills.data ?? []).filter((x) => !x.removed && !x.archived)}
+            ids={links[key]}
+            change={(v) => setLinks({ ...links, [key]: v })}
+          />
+        ))}
+      </details>
+      {groups.map(([name, keys]) => (
+        <details key={name}>
+          <summary>{name}</summary>
+          {keys.map((k) => {
+            if (k in records) return <Entries key={k} kind={k as Group} original={d} />;
+            const v = d?.[k];
+            return (
+              <label className={s.field} key={k}>
+                {k[0]?.toUpperCase() + k.slice(1).replaceAll("_", " ")}
+                <textarea
+                  name={k}
+                  placeholder={
+                    ["repository", "branch", "environment"].includes(k)
+                      ? undefined
+                      : "One entry per line"
+                  }
+                  defaultValue={Array.isArray(v) ? v.join("\n") : typeof v === "string" ? v : ""}
+                />
+              </label>
+            );
+          })}
+        </details>
+      ))}
+      {error && (
+        <p className={s.error} role="alert">
+          {error}
+        </p>
+      )}
+      <div className={s.actions}>
+        <button type="submit" className={controls.primary} disabled={busy}>
+          {successor ? "Publish successor" : d ? "Save changes" : "Open handoff"}
+        </button>
+        {!d && (
+          <button type="submit" className={controls.secondary} value="draft" disabled={busy}>
+            Save draft
+          </button>
+        )}
+        <button type="button" className={controls.button} onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
