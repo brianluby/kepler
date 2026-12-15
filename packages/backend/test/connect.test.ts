@@ -350,6 +350,7 @@ describe("kepler connect claude-code", () => {
     expect(plugin?.content?.mcpServers.kepler.env).toEqual({
       KEPLER_DATA_DIR: r.dataDir,
       KEPLER_CLIENT: "claude-code",
+      KEPLER_HANDOFF_KEY: expect.stringMatching(/^kh1_[a-f0-9]{64}$/),
     });
     const commands = pluginHookCommands(plugin?.content);
     expect(commands).toHaveLength(2);
@@ -374,6 +375,7 @@ describe("kepler connect claude-code", () => {
     // The preview showed the plugin before anything was written.
     const shown = r.output.join("");
     expect(shown).toContain("Claude Code plugin (kepler@kepler)");
+    expect(shown).not.toContain("kh1_");
     expect(shown).toContain("hook session-start");
 
     // It ends by naming the real import command, run from the new copy (never the checkout).

@@ -1,3 +1,5 @@
+import { redactHandoffKeys } from "../handoffs/access.js";
+
 // Why connecting a client failed, as a stable code the window turns into one plain sentence and
 // one action. The raw detail (a CLI's output, a parse position, an OS error) goes to the log only.
 
@@ -106,11 +108,11 @@ export class ConnectFailure extends Error {
     message: string,
     options: { path?: string; detail?: string } = {},
   ) {
-    super(message);
+    super(redactHandoffKeys(message));
     this.name = "ConnectFailure";
     this.code = code;
     if (options.path !== undefined) this.path = options.path;
-    this.detail = options.detail ?? message;
+    this.detail = redactHandoffKeys(options.detail ?? message);
   }
 
   info(): ConnectFailureInfo {

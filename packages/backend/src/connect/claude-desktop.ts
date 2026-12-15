@@ -16,6 +16,7 @@ export interface DesktopPlanInput {
   electronAsNode?: boolean;
   keplerJs: string;
   dataDir: string;
+  handoffKey?: string;
 }
 
 function serversOf(config: JsonObject, path: string): JsonObject {
@@ -35,6 +36,7 @@ export function planDesktop({
   electronAsNode,
   keplerJs,
   dataDir,
+  handoffKey,
 }: DesktopPlanInput): Change[] {
   const original = readJsonObject(configPath);
   const config: JsonObject = structuredClone(original.value);
@@ -46,6 +48,7 @@ export function planDesktop({
       ...(electronAsNode ? { [RUN_AS_NODE]: "1" } : {}),
       KEPLER_DATA_DIR: dataDir,
       KEPLER_CLIENT: "claude-desktop",
+      ...(handoffKey ? { KEPLER_HANDOFF_KEY: handoffKey } : {}),
     },
   };
   if (isLegacyMcpEntry(servers[LEGACY_MCP_NAME])) delete servers[LEGACY_MCP_NAME];

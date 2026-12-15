@@ -80,6 +80,7 @@ import { setMetaIfMissing } from "../db/meta.js";
 import { type Store, writeTx } from "../db/open.js";
 import { devCheckoutDataDir } from "../db/paths.js";
 import { KeplerError } from "../errors.js";
+import { redactHandoffKeys } from "../handoffs/access.js";
 import { appendLog } from "../logs.js";
 import { hookCommandParts } from "../platform.js";
 import { CONFIG_AGENTS, CONNECT_CLIENTS, type ConfigAgent } from "../types.js";
@@ -320,7 +321,11 @@ function plannedChanges(opts: PlanConnectionOptions, env: Env): Change[] {
 
 function tokenOf(state: string[], changes: Change[]): string {
   return createHash("sha256")
-    .update(JSON.stringify([state, changes.map((c) => (c.kind === "file" ? c.text : c.after))]))
+    .update(
+      redactHandoffKeys(
+        JSON.stringify([state, changes.map((c) => [c.path, c.kind === "file" ? c.text : c.after])]),
+      ),
+    )
     .digest("hex");
 }
 

@@ -9,13 +9,25 @@ import {
   desktopConfigCandidates,
   findGitBash,
 } from "../claude-paths.js";
+import { planBinding, redactHandoffKeys } from "../handoffs/access.js";
 import type { ConnectClient } from "../types.js";
-import { isConfigAgent, planAgent, planAgentDisconnect } from "./agents.js";
+import {
+  CONFIG_AGENT_SPECS,
+  isConfigAgent,
+  planAgent,
+  planAgentDisconnect,
+  readAgentEntry,
+} from "./agents.js";
 import { type Change, idsOf, isPlainObject, pretty, readJsonObject } from "./apply.js";
 import { planClaudeCode, planClaudeCodeDisconnect, readKeplerMcpEntry } from "./claude-code.js";
 import { planDesktop, planDesktopDisconnect } from "./claude-desktop.js";
-import { knownMarketplacePath, readInstalledPlugin } from "./claude-plugin.js";
-import { codexConfigPath, planCodex, planCodexDisconnect } from "./codex.js";
+import {
+  knownMarketplacePath,
+  pluginMarketplaceDir,
+  readInstalledPlugin,
+  readPluginContent,
+} from "./claude-plugin.js";
+import { codexConfigPath, codexHandoffKey, planCodex, planCodexDisconnect } from "./codex.js";
 import { renderDiff } from "./diff.js";
 
 export type { ConnectClient };
@@ -129,43 +141,95 @@ export function readSettingsEnv(env: Env): Env {
 /** The changes to make, empty when the client is already as asked. Throws a message when a config cannot be read. */
 export function planChanges(input: PlanChangesInput): Change[] {
   const { client, action, keplerJs, nodeExe, electronAsNode, dataDir, platform } = input;
+  const env = input.env ?? process.env;
+  const bind = (
+    path: string,
+    name: string,
+    existing: unknown,
+    plan: (handoffKey: string | undefined) => Change[],
+  ) => {
+    const { key, change } = planBinding(dataDir, client, path, name, action, existing);
+    const changes = plan(key);
+    if (change) {
+      const last = changes.at(-1);
+      if (last) last.binding = change;
+      // Revocation still works if the user already removed the config entry by hand.
+      else if (action === "disconnect")
+        changes.push({
+          kind: "revoke",
+          path,
+          label: "Revoke Handoff access",
+          binding: change,
+          after: null,
+        });
+    }
+    return changes;
+  };
+  const keyOf = (entry: unknown) =>
+    isPlainObject(entry) && isPlainObject(entry.env) ? entry.env.KEPLER_HANDOFF_KEY : undefined;
   if (client === "claude-code") {
-    const env = input.env ?? process.env;
     const home = claudeHome(env, input.home);
     const claudeJsonPath = claudeJsonFile(env, input.home);
     // Claude's folders redirected: `claude plugin` must be pointed at the same place.
     const sandboxed = Boolean(env.KEPLER_CLAUDE_HOME?.trim());
-    return action === "connect"
-      ? planClaudeCode({
-          claudeHome: home,
-          claudeJsonPath,
-          nodeExe,
-          electronAsNode,
-          keplerJs,
-          dataDir,
-          sandboxed,
-          platform,
-        })
-      : planClaudeCodeDisconnect({ claudeHome: home, claudeJsonPath, dataDir, sandboxed });
+    const existing =
+      readInstalledPlugin(home)?.content?.mcpServers.kepler ??
+      readPluginContent(join(pluginMarketplaceDir(dataDir), "plugins", "kepler"))?.mcpServers
+        .kepler;
+    return bind(home, "Claude Code", keyOf(existing), (handoffKey) =>
+      action === "connect"
+        ? planClaudeCode({
+            handoffKey,
+            claudeHome: home,
+            claudeJsonPath,
+            nodeExe,
+            electronAsNode,
+            keplerJs,
+            dataDir,
+            sandboxed,
+            platform,
+          })
+        : planClaudeCodeDisconnect({ claudeHome: home, claudeJsonPath, dataDir, sandboxed }),
+    );
   }
   if (client === "codex") {
     const configPath = codexConfigPath(input.env ?? process.env, input.home);
-    return action === "connect"
-      ? planCodex({ configPath, nodeExe, electronAsNode, keplerJs, dataDir })
-      : planCodexDisconnect({ configPath });
+    return bind(configPath, "Codex", codexHandoffKey(configPath), (handoffKey) =>
+      action === "connect"
+        ? planCodex({ configPath, nodeExe, electronAsNode, keplerJs, dataDir, handoffKey })
+        : planCodexDisconnect({ configPath }),
+    );
   }
   if (client === "claude-desktop") {
     const configPath = input.desktopConfig;
     if (!configPath) throw new Error("Claude Desktop's config file is not known.");
-    return action === "connect"
-      ? planDesktop({ configPath, nodeExe, electronAsNode, keplerJs, dataDir })
-      : planDesktopDisconnect({ configPath });
+    const servers = readJsonObject(configPath).value.mcpServers;
+    const existing = isPlainObject(servers) ? keyOf(servers.kepler) : undefined;
+    return bind(configPath, "Claude Desktop", existing, (handoffKey) =>
+      action === "connect"
+        ? planDesktop({ configPath, nodeExe, electronAsNode, keplerJs, dataDir, handoffKey })
+        : planDesktopDisconnect({ configPath }),
+    );
   }
   if (isConfigAgent(client)) {
-    const env = input.env ?? process.env;
-    return action === "connect"
-      ? planAgent({ agent: client, env, nodeExe, electronAsNode, keplerJs, dataDir })
-      : planAgentDisconnect({ agent: client, env });
+    const spec = CONFIG_AGENT_SPECS[client];
+    return bind(
+      spec.configPath(env),
+      spec.name,
+      keyOf(readAgentEntry(client, env)),
+      (handoffKey) =>
+        action === "connect"
+          ? planAgent({
+              agent: client,
+              env,
+              nodeExe,
+              electronAsNode,
+              keplerJs,
+              dataDir,
+              handoffKey,
+            })
+          : planAgentDisconnect({ agent: client, env }),
+    );
   }
   return unreachable(client);
 }
@@ -177,6 +241,11 @@ export function unreachable(client: never): never {
 
 /** The diff the user confirms: what goes in and what comes out, with a little context. */
 export function changeDiff(change: Change): string {
+  return redactHandoffKeys(rawDiff(change));
+}
+
+function rawDiff(change: Change): string {
+  if (change.kind === "revoke") return "- Handoff access";
   if (change.kind === "file") {
     if (change.before === null)
       return change.after
@@ -218,6 +287,7 @@ const sha = (data: string | Buffer) => createHash("sha256").update(data).digest(
  */
 export function currentState(changes: Change[]): string[] {
   return changes.map((change) => {
+    if (change.kind === "revoke") return change.binding?.expected ?? "absent";
     if (change.kind === "mcp")
       return sha(JSON.stringify(readKeplerMcpEntry(change.path, change.name)));
     if (change.kind === "plugin") {
