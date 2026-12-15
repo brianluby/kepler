@@ -281,3 +281,54 @@ it("accepts PR links in the handoff editor without fetching them before saving",
     ),
   );
 });
+
+it("hides finished work without changing task counts or sending a write", async () => {
+  const d = {
+    ...active,
+    status: "open",
+    done: 1,
+    total: 2,
+    tasks: [
+      { id: "1", text: "Done task", done: true },
+      { id: "2", text: "Next task", done: false },
+    ],
+    next_steps: ["Check results"],
+  };
+  host.mockImplementation((p) =>
+    p.action === "list" ? { items: [d], total: 1, next_offset: null } : d,
+  );
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Hide completed" }));
+  expect(screen.queryByText("Done task")).toBeNull();
+  expect(screen.getByText("Next task")).toBeTruthy();
+  expect(screen.getByText("1 of 2")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Show completed" }));
+  expect(screen.getByText("Done task")).toBeTruthy();
+  expect(host.mock.calls.every(([p]) => p.action === "get" || p.action === "list")).toBe(true);
+});
+it("keeps file paths, commit notes and outstanding checks accessible", async () => {
+  const d = {
+    ...active,
+    status: "open",
+    branch: "work",
+    commits: ["d123abc — Fix list", "Notes without a hash"],
+    files: [{ path: "src/Reader.tsx", change: "modified" }],
+    unverified: ["Keyboard test"],
+    tests: [{ name: "Components", result: "passed" }],
+  };
+  host.mockImplementation((p) =>
+    p.action === "list" ? { items: [d], total: 1, next_offset: null } : d,
+  );
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Changes" }));
+  expect(screen.getByTitle("src/Reader.tsx").textContent).toBe("src/Reader.tsx");
+  expect(screen.getByText("d123abc").textContent).toBe("d123abc");
+  expect(screen.getByText("Notes without a hash")).toBeTruthy();
+  expect(screen.getByText("Keyboard test")).toBeTruthy();
+  expect(screen.getByText("Components")).toBeTruthy();
+  const search = screen.getByRole("textbox", { name: "Search handoffs" });
+  fireEvent.change(search, { target: { value: "Work" } });
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect((search as HTMLInputElement).value).toBe("");
+  expect(document.activeElement).toBe(search);
+});

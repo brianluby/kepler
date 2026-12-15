@@ -3,6 +3,7 @@ import { type CSSProperties, useRef, useState } from "react";
 import controls from "../../components/controls.module.css";
 import {
   AllSkillsIcon,
+  ClearIcon,
   FolderIcon,
   HandoffIcon,
   Icon,
@@ -27,6 +28,8 @@ import { Reader } from "./Reader";
 type Filter = HandoffInputs["list"];
 function shortDate(value: string) {
   const d = new Date(value);
+  if (d.toDateString() === new Date().toDateString())
+    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   return d.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
@@ -40,10 +43,11 @@ export function HandoffsSheet() {
     wide = width >= 990,
     narrow = width < 730;
   const [stored, resize, reset] = useStoredSize("handoffs.list");
+  const search = useRef<HTMLInputElement>(null);
   const pane = useRef<HTMLDivElement>(null);
-  const nav = wide ? 196 : 0,
+  const nav = wide ? 188 : 0,
     max = width - nav - 410,
-    listWidth = clampSize(stored ?? 332, 265, max);
+    listWidth = clampSize(stored ?? 342, 265, max);
   const [project, setProject] = useState(""),
     [status, setStatus] = useState(""),
     [sort, setSort] = useState<Filter["sort"]>("updated"),
@@ -147,7 +151,7 @@ export function HandoffsSheet() {
         {wide && (
           <aside className={`${lb.nav} ${b.sidebar}`}>
             <nav aria-label="Filter by status">
-              <div className={b.navTitle}>Handoffs</div>
+              <div className={b.navTitle}>Status</div>
               {["", "open", "in_progress", "draft", "completed", "archived"].map((k) => (
                 <button
                   type="button"
@@ -165,7 +169,7 @@ export function HandoffsSheet() {
                     </span>
                   )}
                   <span className={lb.count} aria-hidden="true">
-                    {count(project, k)}
+                    {count(project, k) || null}
                   </span>
                 </button>
               ))}
@@ -189,7 +193,7 @@ export function HandoffsSheet() {
                   )}
                   <span className={lb.navLabel}>{p.name}</span>
                   <span className={lb.count} aria-hidden="true">
-                    {count(p.id, status)}
+                    {count(p.id, status) || null}
                   </span>
                 </button>
               ))}
@@ -198,9 +202,10 @@ export function HandoffsSheet() {
         )}
         {(!narrow || !showRead) && (
           <div className={s.middle} ref={pane}>
-            <label className={`${lb.search} ${s.search}`}>
+            <div className={`${lb.search} ${s.search}`}>
               <SearchIcon />
               <input
+                ref={search}
                 aria-label="Search handoffs"
                 placeholder="Search handoffs"
                 value={query}
@@ -209,11 +214,27 @@ export function HandoffsSheet() {
                   resetPage();
                 }}
               />
-            </label>
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  title="Clear search"
+                  className={controls.icon}
+                  onClick={() => {
+                    search.current?.focus();
+                    setQuery("");
+                    resetPage();
+                  }}
+                >
+                  <ClearIcon />
+                </button>
+              )}
+            </div>
             <div className={`${s.filters} ${b.filters}`}>
               {wide && (
                 <strong>
-                  {list.data?.total ?? 0} {list.data?.total === 1 ? "handoff" : "handoffs"}
+                  {query ? "Results" : status ? labels[status as keyof typeof labels] : "Handoffs"}
+                  <span>{list.data?.total}</span>
                 </strong>
               )}
               {!wide && (
@@ -308,19 +329,19 @@ export function HandoffsSheet() {
                         type="button"
                         className={b.choose}
                         aria-current={!creating && r.id === id}
-                        aria-label={`${r.title}, ${labels[r.status]}, ${name}, ${r.origin.agent}`}
+                        aria-label={[r.title, labels[r.status], name, r.origin.agent].join(", ")}
+                        title={`${labels[r.status]} — ${r.title}\n${dates}`}
                         onClick={() => select(r.id)}
-                      />
-                      <div className={s.between}>
-                        <Status value={r.status} />
+                      >
+                        <Status value={r.status} compact />
+                        <strong>{r.title}</strong>
                         <span className={b.when} title={dates}>
                           {shortDate(sort === "created" ? r.created_at : r.updated_at)}
                         </span>
-                      </div>
-                      <strong title={r.title}>{r.title}</strong>
+                      </button>
                       <div className={b.rowInfo}>
                         <Author name={r.origin.agent} />
-                        <span className={b.projectName}>{name}</span>
+                        {!project && <span className={b.projectName}>{name}</span>}
                         <span className={b.indicators}>
                           {r.pulls?.[0] && <PullLink pull={r.pulls[0]} />}
                           {r.total > 0 && (
@@ -385,6 +406,7 @@ export function HandoffsSheet() {
         )}
         {(!narrow || showRead) && (
           <div
+            data-handoff-reader=""
             className={[lb.read, s.read, narrow ? s.narrow : ""].join(" ")}
             key={creating ? "new" : id}
           >

@@ -78,11 +78,17 @@ const marks = {
   ),
   archived: <ArchiveIcon />,
 };
-export function Status({ value }: { value: HandoffSummary["status"] }) {
+export function Status({
+  value,
+  compact = false,
+}: {
+  value: HandoffSummary["status"];
+  compact?: boolean;
+}) {
   return (
-    <span className={s.status} data-state={value}>
+    <span className={s.status} data-state={value} title={compact ? labels[value] : undefined}>
       {marks[value]}
-      {labels[value]}
+      {!compact && labels[value]}
     </span>
   );
 }

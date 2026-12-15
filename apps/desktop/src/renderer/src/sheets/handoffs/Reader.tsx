@@ -42,9 +42,6 @@ const headingIcons: Record<string, React.ReactNode> = {
   Objective: <Target />,
   Progress: <ActivityIcon />,
   "Next steps": <Next />,
-  Repository: <FolderIcon />,
-  Branch: <Branch />,
-  Commits: <HistoryIcon />,
   Links: <LinkIcon />,
   Blockers: <FailedIcon />,
   Errors: <FailedIcon />,
@@ -113,6 +110,61 @@ function Resource({ r }: { r: HandoffDetail["resources"][number] }) {
     </div>
   );
 }
+function FilePath({ path }: { path: string }) {
+  const split = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
+  if (!split || split === path.length) return <strong>{path}</strong>;
+  return (
+    <span className={s.path} title={path}>
+      <span>{path.slice(0, split)}</span>
+      <strong>{path.slice(split)}</strong>
+    </span>
+  );
+}
+
+function TaskList({
+  d,
+  edit,
+}: {
+  d: HandoffDetail;
+  edit?: (tasks: HandoffDetail["tasks"]) => void;
+}) {
+  const [hide, setHide] = useState(false);
+  const canHide = d.done > 0 && d.done < d.total;
+  return (
+    <section aria-label="Task list">
+      <div className={s.progress}>
+        <h3>
+          <ChecklistIcon />
+          Tasks
+        </h3>
+        <span className={s.mono}>
+          {d.done} of {d.total}
+        </span>
+        {canHide && (
+          <button type="button" className={controls.button} onClick={() => setHide(!hide)}>
+            {hide ? "Show completed" : "Hide completed"}
+          </button>
+        )}
+        <progress className={s.meter} aria-label="Tasks completed" value={d.done} max={d.total} />
+      </div>
+      {d.tasks
+        .filter((t) => !(hide && canHide && t.done))
+        .map((t) => (
+          <label key={t.id} className={s.task}>
+            <input
+              type="checkbox"
+              checked={t.done}
+              disabled={!edit}
+              onChange={() => edit?.(d.tasks.map((u) => (u === t ? { ...t, done: !t.done } : u)))}
+            />
+            {t.done ? <Check /> : <OpenTask />}
+            <span>{t.text}</span>
+          </label>
+        ))}
+    </section>
+  );
+}
+
 function Content({
   d,
   tab,
@@ -131,44 +183,12 @@ function Content({
         <Text title="Description" value={d.description} />
         <Text title="Requirements" value={d.requirements} />
         <Text title="Progress" value={d.summary} />
-        {d.total > 0 && (
-          <section aria-label="Task list">
-            <div className={s.progress}>
-              <h3>
-                <ChecklistIcon />
-                Tasks
-              </h3>
-              <span className={s.mono}>
-                {d.done} of {d.total}
-              </span>
-              <progress
-                className={s.meter}
-                aria-label="Tasks completed"
-                value={d.done}
-                max={d.total}
-              />
-            </div>
-            {d.tasks.map((t) => (
-              <label key={t.id} className={s.task}>
-                <input
-                  type="checkbox"
-                  checked={t.done}
-                  disabled={!edit}
-                  onChange={() =>
-                    edit?.(d.tasks.map((u) => (u === t ? { ...t, done: !t.done } : u)))
-                  }
-                />
-                {t.done ? <Check /> : <OpenTask />}
-                <span>{t.text}</span>
-              </label>
-            ))}
-          </section>
-        )}
         {!!d.next_steps?.length && (
           <section className={s.next}>
             <Text title="Next steps" value={d.next_steps} />
           </section>
         )}
+        {d.total > 0 && <TaskList d={d} edit={edit} />}
       </>
     );
   if (
@@ -186,9 +206,45 @@ function Content({
   if (tab === "Changes")
     return (
       <>
-        <Text title="Repository" value={d.repository} />
-        <Text title="Branch" value={d.branch} />
-        <Text title="Commits" value={d.commits} />
+        {(d.repository || d.branch) && (
+          <div className={s.repo}>
+            {d.repository && (
+              <span title="Repository">
+                <FolderIcon />
+                {d.repository}
+              </span>
+            )}
+            {d.branch && (
+              <span title="Branch">
+                <Branch />
+                <code>{d.branch}</code>
+              </span>
+            )}
+          </div>
+        )}
+        {!!d.commits?.length && (
+          <section className={s.commits}>
+            <h3>
+              <HistoryIcon />
+              Commits <small>{d.commits.length}</small>
+            </h3>
+            {d.commits.map((commit) => {
+              const parts = /^([a-f0-9]{7,64})(?:\s+(?:[—–-]\s+)?([\s\S]*))?$/i.exec(commit);
+              return (
+                <div key={commit}>
+                  {parts ? (
+                    <>
+                      <code>{parts[1]}</code>
+                      {parts[2]}
+                    </>
+                  ) : (
+                    commit
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
         {!!d.pull_requests?.length && (
           <>
             <h3>
@@ -212,7 +268,7 @@ function Content({
         )}
         <h3>
           <DocIcon />
-          Files
+          Files <small>{d.files?.length ?? 0}</small>
         </h3>
         {d.files?.length ? (
           d.files.map((f) => (
@@ -225,7 +281,7 @@ function Content({
                 <DocIcon />
               </i>
               <span>
-                {f.path}
+                <FilePath path={f.path} />
                 {f.description && <p>{f.description}</p>}
               </span>
               <small>{f.change}</small>
@@ -236,8 +292,21 @@ function Content({
         )}
         <h3>
           <ChecklistIcon />
-          Verification
+          Verification <small>{d.tests?.length ?? 0}</small>
         </h3>
+        {!!d.unverified?.length && (
+          <div className={s.pending}>
+            <h4>
+              <OpenTask />
+              Unverified
+            </h4>
+            <ul>
+              {d.unverified.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {d.tests?.length ? (
           d.tests.map((t) => (
             <div key={t.name} className={s.line}>
@@ -264,25 +333,43 @@ function Content({
         ) : (
           <p>No tests recorded.</p>
         )}
-        <Text title="Unverified" value={d.unverified} />
       </>
+    );
+  if (
+    tab === "Context" &&
+    ![
+      d.decisions,
+      d.blockers,
+      d.errors,
+      d.questions,
+      d.environment,
+      d.dependencies,
+      d.links,
+      d.memories,
+    ].some((x) => x?.length)
+  )
+    return history ? null : (
+      <div className={s.blank}>
+        <MemoryIcon />
+        No context recorded
+      </div>
     );
   if (tab === "Context")
     return (
       <>
-        <h3>
-          <DecisionIcon />
-          Decisions
-        </h3>
-        {d.decisions?.length ? (
-          d.decisions.map((a) => (
-            <div className={s.decision} key={a.decision}>
-              <strong>{a.decision}</strong>
-              <p>{a.reason}</p>
-            </div>
-          ))
-        ) : (
-          <p>No decisions recorded.</p>
+        {!!d.decisions?.length && (
+          <>
+            <h3>
+              <DecisionIcon />
+              Decisions
+            </h3>
+            {d.decisions.map((a) => (
+              <div className={s.decision} key={a.decision}>
+                <strong>{a.decision}</strong>
+                <p>{a.reason}</p>
+              </div>
+            ))}
+          </>
         )}
         <Text title="Blockers" value={d.blockers} />
         <Text title="Errors" value={d.errors} />
@@ -290,13 +377,19 @@ function Content({
         <Text title="Environment" value={d.environment} />
         <Text title="Dependencies" value={d.dependencies} />
         <Text title="Links" value={d.links} />
-        <h3>
-          <MemoryIcon />
-          Memories
-        </h3>
-        {d.memories?.length
-          ? d.resources.filter((r) => r.type === "memory").map((r) => <Resource key={r.id} r={r} />)
-          : "No linked memories."}
+        {!!d.memories?.length && (
+          <>
+            <h3>
+              <MemoryIcon />
+              Memories <small>{d.memories.length}</small>
+            </h3>
+            {d.resources
+              .filter((r) => r.type === "memory")
+              .map((r) => (
+                <Resource key={r.id} r={r} />
+              ))}
+          </>
+        )}
       </>
     );
   if (tab === "Skills" && !d.used_skills?.length && !d.required_skills?.length)
@@ -309,21 +402,23 @@ function Content({
   if (tab === "Skills")
     return (
       <>
-        {(["required_skills", "used_skills"] as const).map((k) => (
-          <div key={k}>
-            <h3>
-              <SkillsIcon />
-              {k === "used_skills" ? "Previously used" : "Required"}
-            </h3>
-            {d[k]?.length ? (
-              d.resources
-                .filter((r) => r.type === "skill" && d[k]?.includes(r.id))
-                .map((r) => <Resource r={r} key={r.id} />)
-            ) : (
-              <small>None recorded.</small>
-            )}
-          </div>
-        ))}
+        {(["required_skills", "used_skills"] as const).map(
+          (k) =>
+            !!d[k]?.length && (
+              <div key={k}>
+                <h3>
+                  <SkillsIcon />
+                  {k === "used_skills" ? "Previously used" : "Required"}{" "}
+                  <small>{d[k]?.length ?? 0}</small>
+                </h3>
+                {d.resources
+                  .filter((r) => r.type === "skill" && d[k]?.includes(r.id))
+                  .map((r) => (
+                    <Resource r={r} key={r.id} />
+                  ))}
+              </div>
+            ),
+        )}
       </>
     );
   if (tab === "Attachments") return <Files d={d} editable={!!edit} historical={history} />;
@@ -598,7 +693,11 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
             title={t}
             aria-label={t}
             aria-pressed={tab === t}
-            onClick={() => setTab(t)}
+            onClick={(e) => {
+              if (tab === t) return;
+              e.currentTarget.closest("[data-handoff-reader]")?.scrollTo?.(0, 0);
+              setTab(t);
+            }}
           >
             {tabIcons[t]}
             <span>{t}</span>
