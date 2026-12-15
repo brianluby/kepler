@@ -2,9 +2,20 @@ import type { HandoffDetail, HandoffWork } from "@kepler/backend/protocol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import controls from "../../components/controls.module.css";
+import {
+  ActivityIcon,
+  ChecklistIcon,
+  ChevronIcon,
+  ClearIcon,
+  HandoffIcon,
+  LinkIcon,
+  MemoryIcon,
+  PlusIcon,
+} from "../../components/icons";
 import { useMemories, useProjects, useSkills } from "../../data/queries";
 import { claims, message, request } from "./api";
 import s from "./Handoffs.module.css";
+import { Branch, Next, Target } from "./Marks";
 
 type Props = {
   project: string;
@@ -14,6 +25,7 @@ type Props = {
   cancel: () => void;
 };
 const groups = [
+  ["Pull requests", ["pull_requests"]],
   [
     "Context",
     [
@@ -27,10 +39,7 @@ const groups = [
       "links",
     ],
   ],
-  [
-    "Changes and verification",
-    ["files", "repository", "branch", "commits", "pull_requests", "tests", "unverified"],
-  ],
+  ["Changes and verification", ["files", "repository", "branch", "commits", "tests", "unverified"]],
 ] as const;
 const records = {
   decisions: { noun: "decision", fields: ["decision", "reason"], options: [] },
@@ -239,6 +248,7 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
   }
   return (
     <form
+      className={s.editor}
       onSubmit={(e) => {
         e.preventDefault();
         void submit(
@@ -247,42 +257,50 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
         );
       }}
     >
-      <h2>{successor ? "Continue in a new handoff" : d ? "Edit handoff" : "New handoff"}</h2>
+      <h2>
+        <HandoffIcon />
+        {successor ? "Continue in a new handoff" : d ? "Edit handoff" : "New handoff"}
+      </h2>
       {successor && (
         <p>
           Publishing archives the original and links both entries. Evidence stays in its history.
         </p>
       )}
+      <div className={s.editorHead}>
+        <label className={s.field}>
+          Title
+          <input
+            required
+            maxLength={240}
+            value={title}
+            placeholder="What needs to continue?"
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+        <label className={s.field}>
+          Project
+          <select
+            value={scope}
+            disabled={!!d}
+            onChange={(e) => {
+              setScope(e.target.value);
+              setLinks({ memories: [], used_skills: [], required_skills: [] });
+            }}
+          >
+            <option value="general">General</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <label className={s.field}>
-        Title
-        <input
-          required
-          maxLength={240}
-          value={title}
-          placeholder="What needs to continue?"
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      <label className={s.field}>
-        Project
-        <select
-          value={scope}
-          disabled={!!d}
-          onChange={(e) => {
-            setScope(e.target.value);
-            setLinks({ memories: [], used_skills: [], required_skills: [] });
-          }}
-        >
-          <option value="general">General</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={s.field}>
-        Objective
+        <span>
+          <Target />
+          Objective
+        </span>
         <textarea
           value={objective}
           onChange={(e) => setObjective(e.target.value)}
@@ -290,10 +308,26 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
         />
       </label>
       <label className={s.field}>
-        Progress
+        <span>
+          <ActivityIcon />
+          Progress
+        </span>
         <textarea name="summary" defaultValue={d?.summary} placeholder="What is already done?" />
       </label>
-      <h3>Tasks</h3>
+      <div className={s.between}>
+        <h3>
+          <ChecklistIcon />
+          Tasks
+        </h3>
+        <button
+          className={controls.secondary}
+          type="button"
+          onClick={() => setTasks([...tasks, { text: "", done: false, id: crypto.randomUUID() }])}
+        >
+          <PlusIcon />
+          Add task
+        </button>
+      </div>
       {tasks.map((task, n) => (
         <div className={s.line} key={task.id}>
           <input
@@ -312,22 +346,21 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
           />
           <button
             type="button"
-            className={controls.button}
+            className={controls.icon}
+            title="Remove task"
+            aria-label={`Remove task ${n + 1}`}
             onClick={() => setTasks(tasks.filter((t) => t !== task))}
           >
-            Remove
+            <ClearIcon />
           </button>
         </div>
       ))}
-      <button
-        className={controls.secondary}
-        type="button"
-        onClick={() => setTasks([...tasks, { text: "", done: false, id: crypto.randomUUID() }])}
-      >
-        Add task
-      </button>
+
       <label className={s.field}>
-        Next steps
+        <span>
+          <Next />
+          Next steps
+        </span>
         <textarea
           name="next_steps"
           defaultValue={d?.next_steps?.join("\n")}
@@ -335,7 +368,11 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
         />
       </label>
       <details>
-        <summary>Description and resources</summary>
+        <summary>
+          <LinkIcon />
+          Description and resources
+          <ChevronIcon />
+        </summary>
         <label className={s.field}>
           Description
           <textarea name="description" defaultValue={d?.description} />
@@ -358,10 +395,29 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
       </details>
       {groups.map(([name, keys]) => (
         <details key={name}>
-          <summary>{name}</summary>
+          <summary>
+            {name === "Context" ? <MemoryIcon /> : <Branch />}
+            {name}
+            <ChevronIcon />
+          </summary>
           {keys.map((k) => {
             if (k in records) return <Entries key={k} kind={k as Group} original={d} />;
             const v = d?.[k];
+            if (k === "pull_requests")
+              return (
+                <label key={k} className={s.field}>
+                  GitHub links
+                  <textarea
+                    aria-label="Pull requests"
+                    name={k}
+                    placeholder="Paste a PR URL or owner/repo#42, one per line"
+                    defaultValue={d?.pull_requests?.join("\n")}
+                  />
+                  <small>
+                    Public PR status refreshes automatically unless disabled in Handoff permissions.
+                  </small>
+                </label>
+              );
             return (
               <label className={s.field} key={k}>
                 {k[0]?.toUpperCase() + k.slice(1).replaceAll("_", " ")}

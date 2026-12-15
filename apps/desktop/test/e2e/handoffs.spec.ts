@@ -95,7 +95,7 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
         else if (file.mimeType === "text/plain")
           await expect(w.locator("pre")).toContainText(file.buffer.toString());
         else {
-          const media = w.getByLabel(file.name);
+          const media = w.getByLabel(file.name, { exact: true });
           await media.waitFor({ state: "visible", timeout: 3000 });
           await media.evaluate(async (el) => {
             const m = el as HTMLMediaElement;

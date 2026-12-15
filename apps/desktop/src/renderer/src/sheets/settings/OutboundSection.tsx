@@ -20,6 +20,7 @@ export function OutboundSection() {
         <SettingRow title={OUTBOUND_COPY.summaries.title} help={OUTBOUND_COPY.summaries.help} />
         <SettingRow title={OUTBOUND_COPY.model.title} help={OUTBOUND_COPY.model.help} />
         <SettingRow title={OUTBOUND_COPY.updates.title} help={OUTBOUND_COPY.updates.help} />
+        <SettingRow title={OUTBOUND_COPY.handoffs.title} help={OUTBOUND_COPY.handoffs.help} />
         <SettingRow title={OUTBOUND_COPY.usage.title} help={OUTBOUND_COPY.usage.help} />
       </Rows>
       <MoreOptions

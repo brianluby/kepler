@@ -1,11 +1,77 @@
-import type { HandoffDetail, HandoffInputs } from "@kepler/backend/protocol";
+import type { HandoffDetail, HandoffInputs, HandoffResults } from "@kepler/backend/protocol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
+import {
+  ClearIcon,
+  ExportIcon,
+  FolderIcon,
+  Icon,
+  LinkIcon,
+  PlusIcon,
+} from "../../components/icons";
 import { AttachmentPreview, canPreview } from "./AttachmentPreview";
 import { claims, date, message, request, useHandoffs } from "./api";
+import files from "./Files.module.css";
 import s from "./Handoffs.module.css";
+import { Clip } from "./Marks";
+
+type FileInfo = HandoffResults["attachment_get"];
+function bytes(n: number) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(Math.max(1, n)) / Math.log(1024)));
+  return `${(n / 1024 ** i).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units[i]}`;
+}
+function FileMark({ file }: { file: FileInfo }) {
+  if (file.kind === "url")
+    return (
+      <span className={`${files.fileMark} ${s.neutral}`}>
+        <LinkIcon />
+      </span>
+    );
+  const ext = file.filename.split(".").pop()?.toLowerCase() ?? "";
+  const type = file.mime.split("/")[0];
+  const code = /^(ts|tsx|py|html|css|js|jsx|go|rs|json|sh|java|sql|xml|c|cpp)$/.test(ext);
+  const media = type === "video" || type === "audio";
+  const pdf = ext === "pdf";
+  const tone = pdf
+    ? s.red
+    : code
+      ? s.purple
+      : media || type === "image"
+        ? s.green
+        : ext === "log"
+          ? s.quiet
+          : s.neutral;
+  return (
+    <span className={`${files.fileMark} ${tone}`}>
+      <Icon size={28}>
+        <path
+          fill="currentColor"
+          fillOpacity=".13"
+          d="M4 4a2 2 0 0 1 2-2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"
+        />
+        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+        {code ? (
+          <path d="m10 12-3 3 3 3m4-6 3 3-3 3" />
+        ) : media ? (
+          <path d="M10 11v7l6-3.5Z" fill="currentColor" />
+        ) : type === "image" ? (
+          <>
+            <circle cx="9" cy="12" r="1.2" />
+            <path d="m6 19 4-3 2 1 3-4 4 5" />
+          </>
+        ) : pdf ? (
+          <path d="M7 18c7-3 6-9 4-8s2 7 6 6q-5-2-10 2" />
+        ) : (
+          <path d="M8 12h8m-8 3h8m-8 3h5" />
+        )}
+      </Icon>
+    </span>
+  );
+}
+const storageName = { managed: "Local copy", local: "Linked file", url: "Web link" };
 
 type Props = { d: HandoffDetail; editable: boolean; historical?: boolean };
 function Evidence({
@@ -22,26 +88,47 @@ function Evidence({
   if (q.error) return <p role="alert">{message(q.error)}</p>;
   if (!f) return <p>Checking attachment…</p>;
   return (
-    <div>
-      <div className={s.line}>
-        <span>
-          {f.filename}
-          <br />
-          <small>
-            {f.mime}
-            {f.size !== null ? ` / ${f.size.toLocaleString()} bytes` : ""}
-            <br />
-            {date(f.created_at)} / {f.kind}
+    <div className={files.evidence}>
+      <div className={files.fileRow}>
+        <FileMark file={f} />
+        <div className={files.fileName}>
+          <strong title={f.filename}>{f.filename}</strong>
+          <small title={`${f.mime} / ${date(f.created_at)}`}>
+            {storageName[f.kind]}
+            {f.size !== null && <span>{bytes(f.size)}</span>}
+            <span>
+              {new Date(f.created_at).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
           </small>
-        </span>
+        </div>
         {canPreview(f) && (
-          <button type="button" className={controls.secondary} onClick={() => setOpen(!open)}>
-            {open ? "Close preview" : "Preview"}
+          <button
+            type="button"
+            aria-expanded={open}
+            title={open ? "Close preview" : "Preview"}
+            aria-label={open ? "Close preview" : "Preview"}
+            className={controls.button}
+            onClick={() => setOpen(!open)}
+          >
+            <Icon>
+              <path d="M2 12Q12-3 22 12 12 27 2 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            </Icon>
+            <span>{open ? "Close" : "Preview"}</span>
           </button>
         )}
         {editable && (
-          <button className={controls.button} type="button" onClick={detach}>
-            Detach
+          <button
+            className={controls.icon}
+            type="button"
+            title="Detach"
+            aria-label={`Detach ${f.filename}`}
+            onClick={detach}
+          >
+            <ClearIcon />
           </button>
         )}
       </div>
@@ -61,7 +148,11 @@ function Evidence({
       ) : !canPreview(f) ? (
         <small>Preview unavailable for this format.</small>
       ) : (
-        open && <AttachmentPreview file={f} handoffId={d.id} revision={revision} />
+        open && (
+          <div className={s.reveal}>
+            <AttachmentPreview file={f} handoffId={d.id} revision={revision} />
+          </div>
+        )
       )}
     </div>
   );
@@ -79,6 +170,8 @@ export function Files(props: Props) {
   const [confirm, setConfirm] = useState<{ id: string; revision: number }>(),
     [error, setError] = useState(""),
     [progress, setProgress] = useState("");
+  const [reference, toggleReference] = useState(false);
+  const [dragging, drag] = useState(false);
   const [kind, setKind] = useState<"url" | "local">("url"),
     [source, setSource] = useState("");
   const client = useQueryClient();
@@ -118,86 +211,130 @@ export function Files(props: Props) {
   }
   return (
     <>
-      {editable && (
-        <>
-          <h3>Managed copy</h3>
-          <p>
-            Kepler keeps a local copy for everyone with access to this handoff. The original file
-            stays where it is.
-          </p>
-          <input
-            aria-label="Upload attachment"
-            type="file"
-            disabled={!!progress}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) void run(() => upload(file));
-            }}
-          />
-          <h3>Reference</h3>
-          <div className={s.filters}>
-            <select
-              value={kind}
-              aria-label="Reference type"
-              onChange={(e) => {
-                setKind(e.target.value === "local" ? "local" : "url");
-                setSource("");
-              }}
-            >
-              <option value="url">External link</option>
-              <option value="local">Local file</option>
-            </select>
-          </div>
-          <label className={s.field}>
-            {kind === "local" ? "File path" : "Web address"}
-            <input value={source} onChange={(e) => setSource(e.target.value)} />
-          </label>
+      <div className={files.filesHead}>
+        <h3>
+          <Clip />
+          Files and links
+        </h3>
+        {editable && (
           <button
             type="button"
-            disabled={!!progress || !source.trim()}
             className={controls.secondary}
-            onClick={() =>
-              void run(async () => {
-                await request("attachment_add", {
-                  ...current,
-                  kind,
-                  ...(kind === "local"
-                    ? { path: source }
-                    : { url: source, filename: new URL(source).hostname }),
-                });
-                setSource("");
-              })
-            }
+            onClick={() => toggleReference(!reference)}
+            aria-expanded={reference}
           >
-            Add reference
+            {reference ? <ClearIcon /> : <LinkIcon />}
+            {reference ? "Cancel" : "Link a file or URL"}
           </button>
-          <p className={s.sub}>
-            {kind === "local"
-              ? "The file stays in place. Each connection needs approval to read it."
-              : "Kepler stores the address without visiting it."}
-          </p>
-        </>
-      )}
+        )}
+      </div>
+      {editable &&
+        (!reference ? (
+          <label
+            className={files.drop}
+            data-dragging={dragging}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!progress) drag(true);
+            }}
+            onDragLeave={() => drag(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              drag(false);
+              if (progress) return;
+              const files = e.dataTransfer.files;
+              if (files.length !== 1) {
+                setError("Drop one file at a time.");
+                return;
+              }
+              const file = files[0];
+              if (file) void run(() => upload(file));
+            }}
+          >
+            <ExportIcon />
+            <span>
+              <strong>Choose a file</strong> or drop it here
+              <small>Anyone with access to this handoff can read the local copy.</small>
+            </span>
+            <input
+              aria-label="Upload attachment"
+              type="file"
+              disabled={!!progress}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void run(() => upload(file));
+              }}
+            />
+          </label>
+        ) : (
+          <div className={`${files.reference} ${s.reveal}`}>
+            <div className={s.filters}>
+              <select
+                value={kind}
+                aria-label="Reference type"
+                onChange={(e) => {
+                  setKind(e.target.value === "local" ? "local" : "url");
+                  setSource("");
+                }}
+              >
+                <option value="url">External link</option>
+                <option value="local">Local file</option>
+              </select>
+            </div>
+            <label className={s.field}>
+              {kind === "local" ? "File path" : "Web address"}
+              <input value={source} onChange={(e) => setSource(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              disabled={!!progress || !source.trim()}
+              className={controls.secondary}
+              onClick={() =>
+                void run(async () => {
+                  await request("attachment_add", {
+                    ...current,
+                    kind,
+                    ...(kind === "local"
+                      ? { path: source }
+                      : { url: source, filename: new URL(source).hostname }),
+                  });
+                  setSource("");
+                  toggleReference(false);
+                })
+              }
+            >
+              {kind === "local" ? <FolderIcon /> : <PlusIcon />}Add reference
+            </button>
+            <p className={s.sub}>
+              {kind === "local"
+                ? "The file stays in place. Each connection needs approval to read it."
+                : "Kepler stores the address without visiting it."}
+            </p>
+          </div>
+        ))}
       {progress && <p role="status">{progress}</p>}
       {error && (
         <p className={s.error} role="alert">
           {error}
         </p>
       )}
-      <h3>Attached files and links</h3>
-      {d.attachment_ids.length ? (
-        d.attachment_ids.map((id) => (
-          <Evidence
-            key={id}
-            id={id}
-            {...props}
-            detach={() => setConfirm({ id, revision: d.revision })}
-          />
-        ))
-      ) : (
-        <p>No attachments.</p>
-      )}
+
+      {d.attachment_ids.length
+        ? d.attachment_ids.map((id) => (
+            <Evidence
+              key={id}
+              id={id}
+              {...props}
+              detach={() => setConfirm({ id, revision: d.revision })}
+            />
+          ))
+        : !editable && (
+            <div className={s.blank}>
+              <Clip />
+              No attachments
+            </div>
+          )}
       {confirm && (
         <ConfirmDialog
           title="Detach this attachment?"

@@ -300,6 +300,20 @@ export function Permissions() {
               </p>
             )}
             <Manual policy={p} disabled={!!draft || busy} />
+            <h3>GitHub pull requests</h3>
+            <label>
+              <input
+                type="checkbox"
+                checked={p.github !== false}
+                onChange={(e) => setDraft({ ...p, github: e.target.checked })}
+              />{" "}
+              Refresh public PR status when browsing Handoffs
+            </label>
+            <p>
+              Kepler sends the owner, repository and PR number to GitHub without signing in. This
+              includes links added by agents and names of private repositories. Turn this off to
+              keep PR links offline.
+            </p>
             <h3>Claim recovery</h3>
             <label>
               Allow takeover after{" "}

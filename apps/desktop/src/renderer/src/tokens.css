@@ -135,6 +135,9 @@
   --conflict-surface: #302415;
   --conflict-outline: #856234;
   --conflict-confirmed: #ff9898;
+  /* Handoffs uses the GitHub state colours alongside distinct glyphs and text. */
+  --handoff-green: #54cf8b;
+  --handoff-purple: #bc99fa;
   --failure: #f26d6d;
   --failure-text: #f2b8b5;
   --failure-fill: #1d1010;

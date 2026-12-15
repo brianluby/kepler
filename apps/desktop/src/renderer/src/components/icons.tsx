@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 const STROKE_PX = 1.4;
 
-function Icon({ size = 16, children }: { size?: number; children: ReactNode }) {
+export function Icon({ size = 16, children }: { size?: number; children: ReactNode }) {
   return (
     <svg
       width={size}

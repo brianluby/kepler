@@ -1,16 +1,54 @@
-import type { HandoffDetail, HandoffInputs } from "@kepler/backend/protocol";
+import type { HandoffDetail, HandoffInputs, HandoffResults } from "@kepler/backend/protocol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
+import {
+  ActivityIcon,
+  ArchiveIcon,
+  ChecklistIcon,
+  ChevronIcon,
+  ClockIcon,
+  DecisionIcon,
+  DocIcon,
+  EditIcon,
+  FailedIcon,
+  FolderIcon,
+  HandoffIcon,
+  HistoryIcon,
+  LinkIcon,
+  MemoryIcon,
+  NoteIcon,
+  SkillsIcon,
+  SummarizedIcon,
+} from "../../components/icons";
 import { useMemory, useSkill } from "../../data/queries";
 import { claims, date, message, request, useHandoff, useHandoffs } from "./api";
 import { Editor } from "./Editor";
 import { Files } from "./Files";
 import s from "./Handoffs.module.css";
-import { Status } from "./HandoffsSheet";
+import { Author, Branch, Check, Clip, Next, OpenTask, PullLink, Status, Target } from "./Marks";
 
 const tabs = ["Overview", "Changes", "Context", "Attachments", "Skills", "History"] as const;
+const tabIcons = {
+  Overview: <NoteIcon />,
+  Changes: <Branch />,
+  Context: <MemoryIcon />,
+  Attachments: <Clip />,
+  Skills: <SkillsIcon />,
+  History: <HistoryIcon />,
+};
+const headingIcons: Record<string, React.ReactNode> = {
+  Objective: <Target />,
+  Progress: <ActivityIcon />,
+  "Next steps": <Next />,
+  Repository: <FolderIcon />,
+  Branch: <Branch />,
+  Commits: <HistoryIcon />,
+  Links: <LinkIcon />,
+  Blockers: <FailedIcon />,
+  Errors: <FailedIcon />,
+};
 type Tab = (typeof tabs)[number];
 type Action = "release" | "complete" | "force" | "archive" | "delete" | "update" | "claim";
 const actions = {
@@ -26,7 +64,10 @@ function Text({ title, value }: { title: string; value?: string | string[] }) {
   if (!value?.length) return null;
   return (
     <>
-      <h3>{title}</h3>
+      <h3>
+        {Object.hasOwn(headingIcons, title) && headingIcons[title]}
+        {title}
+      </h3>
       {Array.isArray(value) ? (
         <ul>
           {value.map((x) => (
@@ -47,8 +88,15 @@ function Resource({ r }: { r: HandoffDetail["resources"][number] }) {
   return (
     <div>
       <div className={s.line}>
+        <i className={memory ? s.neutral : s.purple}>{memory ? <MemoryIcon /> : <SkillsIcon />}</i>
         <span>{r.name ?? `Unavailable ${r.type}`}</span>
-        <small>{r.state}</small>
+        {r.state === "current" ? (
+          <i className={s.green} title="Current">
+            <SummarizedIcon />
+          </i>
+        ) : (
+          <small>{r.state}</small>
+        )}
         {r.state !== "unavailable" && (
           <button type="button" className={controls.button} onClick={() => setOpen(!open)}>
             {open ? "Close" : "Read"}
@@ -71,7 +119,7 @@ function Content({
   edit,
   history = false,
 }: {
-  d: HandoffDetail;
+  d: HandoffDetail & { pulls?: HandoffResults["get"]["pulls"] };
   tab: Tab;
   edit?: (tasks: HandoffDetail["tasks"]) => void;
   history?: boolean;
@@ -84,16 +132,24 @@ function Content({
         <Text title="Requirements" value={d.requirements} />
         <Text title="Progress" value={d.summary} />
         {d.total > 0 && (
-          <>
+          <section aria-label="Task list">
             <div className={s.progress}>
-              <b>Tasks</b>
-              <progress aria-label="Tasks completed" value={d.done} max={d.total} />
+              <h3>
+                <ChecklistIcon />
+                Tasks
+              </h3>
               <span className={s.mono}>
                 {d.done} of {d.total}
               </span>
+              <progress
+                className={s.meter}
+                aria-label="Tasks completed"
+                value={d.done}
+                max={d.total}
+              />
             </div>
             {d.tasks.map((t) => (
-              <label key={t.id} className={s.line}>
+              <label key={t.id} className={s.task}>
                 <input
                   type="checkbox"
                   checked={t.done}
@@ -102,13 +158,30 @@ function Content({
                     edit?.(d.tasks.map((u) => (u === t ? { ...t, done: !t.done } : u)))
                   }
                 />
-                <span className={t.done ? s.done : ""}>{t.text}</span>
+                {t.done ? <Check /> : <OpenTask />}
+                <span>{t.text}</span>
               </label>
             ))}
-          </>
+          </section>
         )}
-        <Text title="Next steps" value={d.next_steps} />
+        {!!d.next_steps?.length && (
+          <section className={s.next}>
+            <Text title="Next steps" value={d.next_steps} />
+          </section>
+        )}
       </>
+    );
+  if (
+    tab === "Changes" &&
+    ![d.repository, d.branch, d.commits, d.pull_requests, d.files, d.tests, d.unverified].some(
+      (x) => x?.length,
+    )
+  )
+    return history ? null : (
+      <div className={s.blank}>
+        <Branch />
+        No changes or tests recorded
+      </div>
     );
   if (tab === "Changes")
     return (
@@ -116,11 +189,41 @@ function Content({
         <Text title="Repository" value={d.repository} />
         <Text title="Branch" value={d.branch} />
         <Text title="Commits" value={d.commits} />
-        <Text title="Pull requests" value={d.pull_requests} />
-        <h3>Files</h3>
+        {!!d.pull_requests?.length && (
+          <>
+            <h3>
+              <Branch />
+              Pull requests
+            </h3>
+            {d.pull_requests.map((ref, index) => {
+              const pull = d.pulls?.find((p) => p.index === index);
+              return pull ? (
+                <PullLink
+                  key={pull.index}
+                  variant="detail"
+                  live={!history && (d.pulls?.indexOf(pull) ?? 5) < 5}
+                  pull={pull}
+                />
+              ) : (
+                <p key={ref}>{ref}</p>
+              );
+            })}
+          </>
+        )}
+        <h3>
+          <DocIcon />
+          Files
+        </h3>
         {d.files?.length ? (
           d.files.map((f) => (
             <div key={f.path} className={s.line}>
+              <i
+                className={
+                  f.change === "deleted" ? s.red : f.change === "created" ? s.green : s.neutral
+                }
+              >
+                <DocIcon />
+              </i>
               <span>
                 {f.path}
                 {f.description && <p>{f.description}</p>}
@@ -131,10 +234,26 @@ function Content({
         ) : (
           <p>No file changes recorded.</p>
         )}
-        <h3>Verification</h3>
+        <h3>
+          <ChecklistIcon />
+          Verification
+        </h3>
         {d.tests?.length ? (
           d.tests.map((t) => (
             <div key={t.name} className={s.line}>
+              <i
+                className={
+                  t.result === "passed" ? s.green : t.result === "failed" ? s.red : s.quiet
+                }
+              >
+                {t.result === "passed" ? (
+                  <Check />
+                ) : t.result === "failed" ? (
+                  <FailedIcon />
+                ) : (
+                  <OpenTask />
+                )}
+              </i>
               <span>
                 {t.name}
                 {t.details && <p>{t.details}</p>}
@@ -151,10 +270,13 @@ function Content({
   if (tab === "Context")
     return (
       <>
-        <h3>Decisions</h3>
+        <h3>
+          <DecisionIcon />
+          Decisions
+        </h3>
         {d.decisions?.length ? (
           d.decisions.map((a) => (
-            <div key={a.decision}>
+            <div className={s.decision} key={a.decision}>
               <strong>{a.decision}</strong>
               <p>{a.reason}</p>
             </div>
@@ -168,23 +290,38 @@ function Content({
         <Text title="Environment" value={d.environment} />
         <Text title="Dependencies" value={d.dependencies} />
         <Text title="Links" value={d.links} />
-        <h3>Memories</h3>
+        <h3>
+          <MemoryIcon />
+          Memories
+        </h3>
         {d.memories?.length
           ? d.resources.filter((r) => r.type === "memory").map((r) => <Resource key={r.id} r={r} />)
           : "No linked memories."}
       </>
+    );
+  if (tab === "Skills" && !d.used_skills?.length && !d.required_skills?.length)
+    return history ? null : (
+      <div className={s.blank}>
+        <SkillsIcon />
+        No linked skills
+      </div>
     );
   if (tab === "Skills")
     return (
       <>
         {(["required_skills", "used_skills"] as const).map((k) => (
           <div key={k}>
-            <h3>{k === "used_skills" ? "Previously used" : "Required"}</h3>
-            {d[k]?.length
-              ? d.resources
-                  .filter((r) => r.type === "skill" && d[k]?.includes(r.id))
-                  .map((r) => <Resource r={r} key={r.id} />)
-              : "None recorded."}
+            <h3>
+              <SkillsIcon />
+              {k === "used_skills" ? "Previously used" : "Required"}
+            </h3>
+            {d[k]?.length ? (
+              d.resources
+                .filter((r) => r.type === "skill" && d[k]?.includes(r.id))
+                .map((r) => <Resource r={r} key={r.id} />)
+            ) : (
+              <small>None recorded.</small>
+            )}
           </div>
         ))}
       </>
@@ -192,6 +329,20 @@ function Content({
   if (tab === "Attachments") return <Files d={d} editable={!!edit} historical={history} />;
   return null;
 }
+const events: Record<string, string> = {
+  created: "created the handoff",
+  attached: "attached a file or link",
+  detached: "detached a file or link",
+  claim: "claimed the work",
+  takeover: "took over the claim",
+  update: "updated the handoff",
+  published: "published the handoff",
+  continued: "published a successor",
+  release: "released the claim",
+  "forced release": "cleared the claim",
+  complete: "completed the work",
+  archive: "archived the handoff",
+};
 function History({ d, select }: { d: HandoffDetail; select: (id: string | null) => void }) {
   const [offset, setOffset] = useState(0),
     [revision, setRevision] = useState<number>();
@@ -243,12 +394,25 @@ function History({ d, select }: { d: HandoffDetail; select: (id: string | null) 
               key={r.revision}
               onClick={() => setRevision(r.revision)}
             >
-              <span>
-                {r.actor.agent} / {r.event}
-                <br />
+              <span className={s.node}>
+                {r.event === "attached" || r.event === "detached" ? (
+                  <Clip />
+                ) : r.event === "complete" ? (
+                  <Check />
+                ) : r.event === "published" || r.event === "continued" ? (
+                  <HandoffIcon />
+                ) : (
+                  <HistoryIcon />
+                )}
+              </span>
+              <span className={s.eventDetail}>
+                <span>
+                  <Author name={r.actor.agent} /> {events[r.event] ?? r.event}
+                </span>
                 <small>{date(r.at)}</small>
               </span>
               <small>Revision {r.revision}</small>
+              <ChevronIcon />
             </button>
           ))}
           {offset > 0 && (
@@ -317,6 +481,7 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
   }
   async function act(action: Action, patch?: HandoffInputs["update"]["patch"]) {
     if (!d || busy) return;
+    select(id);
     setBusy(true);
     setError("");
     try {
@@ -352,27 +517,66 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
         disabled={busy}
         onClick={() => (ask ? setConfirm({ action, version: d?.revision ?? 0 }) : void act(action))}
       >
+        {action === "archive" ? (
+          <ArchiveIcon />
+        ) : action === "claim" ? (
+          <HandoffIcon />
+        ) : action === "complete" ? (
+          <SummarizedIcon />
+        ) : null}
         {actions[action]}
       </button>
     );
   }
   return (
     <>
-      <div className={s.between}>
-        <Status value={d.status} />
-        <span className={s.mono}>Revision {d.revision}</span>
-      </div>
-      <h2>{d.title}</h2>
-      <div className={s.meta}>
-        {d.origin.agent} / {d.origin.platform}
-      </div>
-      <div className={s.sub}>
-        Created {date(d.created_at)}
-        <br />
-        Updated {date(d.updated_at)}
-      </div>
+      <header className={s.readerHead}>
+        <div className={s.topRow}>
+          <Status value={d.status} />
+          {d.pulls?.[0] && <PullLink pull={d.pulls[0]} variant="header" />}
+          <div className={s.actions}>
+            {d.status === "open" && button("claim", true)}
+            {d.status === "draft" && button("update", true)}
+            {editable && (
+              <button className={controls.secondary} type="button" onClick={() => edit(d, false)}>
+                <EditIcon />
+                Edit
+              </button>
+            )}
+            {mine && (
+              <>
+                {button("complete", true, true)}
+                {button("release")}
+                <button className={controls.secondary} type="button" onClick={() => edit(d, true)}>
+                  Create successor
+                </button>
+              </>
+            )}
+            {active && !mine && button("force", false, true)}
+            {!active &&
+              (d.status === "archived"
+                ? button("delete", false, true)
+                : button("archive", false, true))}
+          </div>
+        </div>
+        <h2>{d.title}</h2>
+        <div className={s.meta}>
+          <span>
+            <Author name={d.origin.agent} />
+            {d.origin.platform && d.origin.platform !== d.origin.agent && ` / ${d.origin.platform}`}
+          </span>
+          <span title={`Created ${date(d.created_at)}\nUpdated ${date(d.updated_at)}`}>
+            <ClockIcon />
+            Updated {date(d.updated_at)}
+          </span>
+          <span title={`Created ${date(d.created_at)}`}>
+            <HistoryIcon />
+            Revision {d.revision}
+          </span>
+        </div>
+      </header>
       {active && (
-        <p>
+        <p className={s.claim}>
           Claimed by {d.claimant?.agent} <br />
           <small>
             Last activity {date(d.activity_at ?? d.updated_at)}. Takeover available{" "}
@@ -380,57 +584,39 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
           </small>
         </p>
       )}
-      <div className={s.actions}>
-        {d.status === "open" && button("claim", true)}
-        {d.status === "draft" && button("update", true)}
-        {editable && (
-          <button className={controls.secondary} type="button" onClick={() => edit(d, false)}>
-            Edit
-          </button>
-        )}
-        {mine && (
-          <>
-            {button("complete", true, true)}
-            {button("release")}
-            <button className={controls.secondary} type="button" onClick={() => edit(d, true)}>
-              Create successor
-            </button>
-          </>
-        )}
-        {active && !mine && button("force", false, true)}
-        {!active &&
-          (d.status === "archived"
-            ? button("delete", false, true)
-            : button("archive", false, true))}
-      </div>
       {error && (
         <p role="alert" className={s.error}>
           {error}
         </p>
       )}
-      <div className={s.tabs}>
+      <nav className={s.tabs} aria-label="Handoff sections">
         {tabs.map((t) => (
           <button
             type="button"
             key={t}
             className={controls.button}
+            title={t}
+            aria-label={t}
             aria-pressed={tab === t}
             onClick={() => setTab(t)}
           >
-            {t}
-            {t === "Attachments" && d.attachment_count ? ` (${d.attachment_count})` : ""}
+            {tabIcons[t]}
+            <span>{t}</span>
+            {t === "Attachments" && d.attachment_count ? <small>{d.attachment_count}</small> : null}
           </button>
         ))}
+      </nav>
+      <div key={tab} className={s.content}>
+        {tab === "History" ? (
+          <History d={d} select={select} />
+        ) : (
+          <Content
+            d={d}
+            tab={tab}
+            edit={editable && !busy ? (tasks) => void act("update", { tasks }) : undefined}
+          />
+        )}
       </div>
-      {tab === "History" ? (
-        <History d={d} select={select} />
-      ) : (
-        <Content
-          d={d}
-          tab={tab}
-          edit={editable && !busy ? (tasks) => void act("update", { tasks }) : undefined}
-        />
-      )}
       {confirm && (
         <ConfirmDialog
           title={`${actions[confirm.action]} this handoff?`}

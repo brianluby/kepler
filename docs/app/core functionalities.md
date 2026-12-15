@@ -7,7 +7,7 @@ This guide covers the desktop controls, MCP tools and background jobs. See the [
 
 ## Handoffs
 
-Save a versioned package of unfinished work for the next agent in any project or in General. In the Handoffs sheet, filter by status, search, claim work, record progress and inspect each revision. Settings → Handoff permissions controls connection scopes, folder and file approvals, takeover timing and permanent purge. See [the handoff contract and examples](../specs/2026-12-15-handoffs-design.md) for all twelve tools.
+Save a versioned package of unfinished work for the next agent in any project or in General. In the Handoffs sheet, filter by status, search, claim work, record progress and inspect each revision. Settings → Handoff permissions controls connection scopes, folder and file approvals, takeover timing, public GitHub PR status checks and permanent purge. Enter a GitHub PR URL in Pull requests to open it from the list or reader. See [the handoff contract and examples](../specs/2026-12-15-handoffs-design.md) for all twelve tools.
 
 ## The main rule: Claude can do what the user can do *(Agreed)*
 

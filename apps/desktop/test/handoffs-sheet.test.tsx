@@ -191,3 +191,93 @@ it("warns before restricting a connection and defaults the confirmation to Cance
     ),
   );
 });
+
+it("shares live PR data across independent links and keeps status separate from work progress", async () => {
+  const pull = {
+    repo: "owner/repo",
+    number: "37",
+    href: "https://github.com/owner/repo/pull/37",
+    index: 0,
+  };
+  const d = {
+    ...active,
+    project_id: "p",
+    status: "open",
+    pulls: [pull],
+    pull_requests: [pull.href],
+    tasks: [{ id: "t", text: "Check focus", done: false }],
+    total: 1,
+    done: 0,
+  };
+  host.mockImplementation((p) =>
+    p.action === "list"
+      ? {
+          items: [d],
+          total: 1,
+          next_offset: null,
+          counts: [{ project_id: "p", count: 1, status: "open" }],
+        }
+      : p.action === "pullStatus"
+        ? { state: "merged", title: "Improve keyboard access" }
+        : d,
+  );
+  show();
+  await waitFor(() =>
+    expect(screen.getAllByRole("link", { name: /#37 .*Merged/ })).toHaveLength(2),
+  );
+  expect(screen.getByText("0 of 1")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Garden" }).textContent).toMatch(/Garden1/);
+  fireEvent.click(screen.getByRole("button", { name: "Changes" }));
+  const detail = screen.getByText("Improve keyboard access").closest("a");
+  expect(detail?.getAttribute("href")).toBe(pull.href);
+  expect(detail?.getAttribute("target")).toBe("_blank");
+  expect(host.mock.calls.filter(([p]) => p.action === "pullStatus")).toHaveLength(1);
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "Filter by status" })).getByText("Open"),
+  );
+  await waitFor(() =>
+    expect(host).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "list",
+        input: expect.objectContaining({ status: "open" }),
+      }),
+    ),
+  );
+});
+it("saves the desktop GitHub preference without changing connection permissions", async () => {
+  const policy = { hours: 24, restricted: false, revision: "v1", connections: [] };
+  host.mockImplementation((p) => (p.action === "policy" ? policy : []));
+  show(true);
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Refresh public PR status/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Save permissions" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByText("Save permissions"));
+  await waitFor(() =>
+    expect(host).toHaveBeenCalledWith({
+      action: "savePolicy",
+      input: { ...policy, github: false },
+    }),
+  );
+});
+it("accepts PR links in the handoff editor without fetching them before saving", async () => {
+  host.mockImplementation((p) =>
+    p.action === "list" ? { items: [], total: 0, next_offset: null } : { id: "x" },
+  );
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "New handoff" }));
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Review changes" } });
+  fireEvent.change(screen.getByLabelText("Objective"), { target: { value: "Check focus" } });
+  fireEvent.click(screen.getByText("Pull requests"));
+  fireEvent.change(screen.getByLabelText("Pull requests"), {
+    target: { value: "owner/repo#1\nowner/repo#2" },
+  });
+  expect(host.mock.calls.some(([p]) => p.action === "pullStatus")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await waitFor(() =>
+    expect(host).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "create",
+        input: expect.objectContaining({ pull_requests: ["owner/repo#1", "owner/repo#2"] }),
+      }),
+    ),
+  );
+});
