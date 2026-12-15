@@ -231,8 +231,10 @@ export function HandoffsSheet() {
                     <div className={s.between}>
                       <span>{r.origin.agent}</span>
                       <span className={s.mono}>
-                        {r.total ? `${r.done}/${r.total} tasks` : ""}
-                        {r.attachment_count ? `   ${r.attachment_count} files` : ""}
+                        {r.total ? `${r.done}/${r.total} ${r.total === 1 ? "task" : "tasks"}` : ""}
+                        {r.attachment_count
+                          ? `   ${r.attachment_count} ${r.attachment_count === 1 ? "file" : "files"}`
+                          : ""}
                       </span>
                     </div>
                     <div className={s.between}>
