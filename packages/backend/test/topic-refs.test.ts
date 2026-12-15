@@ -13,7 +13,10 @@ import { embedHandlers } from "../src/embed/handlers.js";
 import { setEmbedderForTests } from "../src/embed/model.js";
 import { drain } from "../src/jobs/worker.js";
 import { forgetMemory, saveMemory, updateMemory } from "../src/ops/memory.js";
+import { mergeMemories } from "../src/ops/links.js";
 import { createProject } from "../src/ops/projects.js";
+import { searchMemory } from "../src/ops/search.js";
+import { saveSessionSummary } from "../src/ops/sessions.js";
 import { editTopic, listTopics } from "../src/ops/topics.js";
 import { deleteMemoryForever } from "../src/ops-app-only/memory.js";
 import type { Caller } from "../src/types.js";
@@ -614,5 +617,91 @@ describe("also_topics on save", () => {
     expect(r.also).toEqual({ filed: [], skipped: [{ hint: "Database", reason: "failed" }] });
     const log = join(store.dataDir, "logs", "topics.log");
     expect(existsSync(log) && readFileSync(log, "utf8")).toContain(r.memory.id);
+  });
+});
+
+describe("search and memory merge", () => {
+  it("search and topic browsing return the same memory id", async () => {
+    const store = freshStore();
+    const m = await note(store, "Deploy fails on migration", "Deploy");
+    await note(store, "Index the orders table", "Database");
+    editTopic(store, "user", {
+      action: "add_secondary",
+      ids: [m],
+      destination: topicId(store, "Database"),
+    });
+    const hits = await searchMemory(store, "user", { query: "Deploy fails on migration" });
+    const hit = hits.find((h) => h.id === m);
+    expect(hit).toMatchObject({
+      type: "memory",
+      topic: { id: topicId(store, "Deploy"), name: "Deploy" },
+      alsoIn: [{ id: topicId(store, "Database"), name: "Database" }],
+    });
+    const listed = listTopics(store, "user", {}).memories.filter((x) => x.id === m);
+    expect(listed.map((x) => [x.id, x.topicId, x.also])).toEqual([
+      [m, topicId(store, "Deploy"), [topicId(store, "Database")]],
+    ]);
+  });
+
+  it("names a loose memory's topic as null and leaves alsoIn out", async () => {
+    const store = freshStore();
+    const m = await note(store, "A loose memory about kites");
+    const hit = (await searchMemory(store, "user", { query: "kites" })).find((h) => h.id === m);
+    expect(hit?.topic).toBeNull();
+    expect(hit && "alsoIn" in hit).toBe(false);
+  });
+
+  it("leaves topic fields off session hits", async () => {
+    const store = freshStore();
+    saveSessionSummary(store, "claude-code", {
+      title: "Kite flying session",
+      summary: "Worked on kites.",
+    });
+    const hits = await searchMemory(store, "user", { query: "kites" });
+    const session = hits.find((h) => h.type === "session");
+    expect(session).toBeDefined();
+    expect(session && ("topic" in session || "alsoIn" in session)).toBe(false);
+  });
+
+  it("merging two memories keeps the archived one's topics as secondary topics", async () => {
+    const store = freshStore();
+    const x = await note(store, "Deploy fails on migration", "Deploy");
+    const y = await note(store, "Migration locks the orders table", "Database");
+    await note(store, "Seed for Incidents", "Incidents");
+    editTopic(store, "user", {
+      action: "add_secondary",
+      ids: [y],
+      destination: topicId(store, "Incidents"),
+    });
+    mergeMemories(store, "user", { keep: x, other: y });
+    expect(homeOf(store, x)).toBe(topicId(store, "Deploy"));
+    expect(refsOf(store, x)).toEqual(
+      [topicId(store, "Database"), topicId(store, "Incidents")].sort(),
+    );
+  });
+
+  it("a loose kept memory takes the archived one's home", async () => {
+    const store = freshStore();
+    const x = await note(store, "Deploy fails on migration");
+    const y = await note(store, "Migration locks the orders table", "Database");
+    await note(store, "Seed for Incidents", "Incidents");
+    editTopic(store, "user", {
+      action: "add_secondary",
+      ids: [y],
+      destination: topicId(store, "Incidents"),
+    });
+    mergeMemories(store, "user", { keep: x, other: y });
+    expect(homeOf(store, x)).toBe(topicId(store, "Database"));
+    expect(refsOf(store, x)).toEqual([topicId(store, "Incidents")]);
+  });
+
+  it("merging across scopes adds no secondary topic", async () => {
+    const store = freshStore();
+    createProject(store, "user", { name: "App" });
+    const x = await note(store, "Deploy fails on migration", "Deploy");
+    const y = await note(store, "Shaders compile slowly", "Rendering", "App");
+    mergeMemories(store, "user", { keep: x, other: y });
+    expect(homeOf(store, x)).toBe(topicId(store, "Deploy"));
+    expect(refsOf(store, x)).toEqual([]);
   });
 });

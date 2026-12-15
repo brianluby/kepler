@@ -357,6 +357,64 @@ export function fileSecondary(
   return { filed, skipped };
 }
 
+type Label = { id: string; name: string };
+/**
+ * Each memory's home topic (or null) and its secondary topics, by name, for search hits. Read in
+ * chunks so a long list of ids stays under SQLite's parameter limit.
+ */
+export function topicLabels(db: Db, memoryIds: readonly string[]) {
+  const out = new Map<string, { topic: Label | null; alsoIn: Label[] }>();
+  for (const id of memoryIds) out.set(id, { topic: null, alsoIn: [] });
+  for (let i = 0; i < memoryIds.length; i += 500) {
+    const chunk = memoryIds.slice(i, i + 500);
+    const marks = chunk.map(() => "?").join(",");
+    const read = (table: string) =>
+      db
+        .prepare(
+          `select x.memory_id as memoryId,t.id,t.name from ${table} x join topic t on t.id=x.topic_id where x.memory_id in (${marks}) order by t.slot`,
+        )
+        .all(...chunk) as ({ memoryId: string } & Label)[];
+    for (const { memoryId, id, name } of read("topic_member")) {
+      const entry = out.get(memoryId);
+      if (entry) entry.topic = { id, name };
+    }
+    for (const { memoryId, id, name } of read("topic_ref"))
+      out.get(memoryId)?.alsoIn.push({ id, name });
+  }
+  return out;
+}
+
+/**
+ * When two memories in one scope are merged (memory_merge), the kept one takes over the archived
+ * one's topics as secondary topics, so the merge never loses a way to reach it. A loose kept memory
+ * takes the archived one's home first. At most MAX_SECONDARY; the triggers skip the kept home.
+ */
+export function carryTopics(db: Db, keep: string, other: string, actor: string) {
+  const home = db.prepare("select topic_id from topic_member where memory_id=?").pluck();
+  const otherHome = home.get(other) as string | undefined;
+  if (!otherHome) return;
+  if (!home.get(keep))
+    db.prepare("insert into topic_member(memory_id,topic_id,actor) values(?,?,?)").run(
+      keep,
+      otherHome,
+      actor,
+    );
+  const others = db
+    .prepare(
+      "select r.topic_id from topic_ref r join topic t on t.id=r.topic_id where r.memory_id=? order by t.slot",
+    )
+    .pluck()
+    .all(other) as string[];
+  let count = db
+    .prepare("select count(*) from topic_ref where memory_id=?")
+    .pluck()
+    .get(keep) as number;
+  for (const topicId of [otherHome, ...others]) {
+    if (count >= MAX_SECONDARY) break;
+    if (addRef(db, keep, topicId, actor)) count++;
+  }
+}
+
 function fileUnder(db: Db, memoryId: string, topicId: string, actor: string) {
   db.prepare("insert into topic_member(memory_id,topic_id,actor) values(?,?,?)").run(
     memoryId,
