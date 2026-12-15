@@ -1,5 +1,11 @@
 # Decisions
 
+## 2026-12-15
+
+**Agreed.** [Local contradiction detection](specs/2026-12-15-local-contradictions-design.md) checks existing and changed individual memories in the background. Session summaries supply context only. The user decides in chat or in Kepler. A colored top-bar widget opens review over the current page. Settings holds the detector controls.
+
+**Builder.** Offer the two [evaluated q8 models](evaluation/local-contradictions.md) on demand. Detection starts off. Amber flags a possible conflict and coral marks one the user has confirmed. Both states include words and an icon.
+
 ## 2026-12-14
 
 **Agreed.** Redesign the [Memories reader and resize grips](specs/2026-12-14-interface-design.md#reading-and-resizing) and extend resizing to more panes. Sessions and Space now remember their pane widths.

@@ -20,7 +20,7 @@ foreach ($dtype in 'q8','fp32') {
 node "$src/report.mjs" $cache
 ```
 
-Only the downloader needs the network. It pins revisions and maps the small model's AVX2 graph to the local q8 filename. Use a fresh directory after a bad transfer. See [fixtures](../../packages/backend/scripts/nli/pairs.mjs) and [measurements](../../packages/backend/scripts/nli/bench.mjs). Each run writes raw scores and timings to the cache. Report columns are TP, FP, FN, TN, binary accuracy, precision, recall, false positive rate and three-class accuracy. Undefined ratios are NaN. The policy rows give retrieved positives, then agent and notification metrics.
+Only the downloader needs the network. It pins revisions and maps the small model's AVX2 graph to the local q8 filename. Use a fresh directory after a bad transfer. See [fixtures](../../packages/backend/scripts/nli/pairs.mjs) and [measurements](../../packages/backend/scripts/nli/bench.mjs). Each run writes raw scores and timings to the cache. The [recorded scores](local-contradictions-scores.csv) use zero-based fixture indices and the first letter of each class. Forward and reverse are contradiction scores. Milliseconds include both orders. Report columns are TP, FP, FN, TN, binary accuracy, precision, recall, false positive rate and three-class accuracy. Undefined ratios are NaN. The policy rows give retrieved positives, then agent and notification metrics.
 
 38 hand-labeled scenarios each have English, Vietnamese and English-to-Vietnamese pairs. The first 12 scenarios (36 pairs) are for calibration. The other 26 (78 pairs) have 10 contradictions, six entailments and ten neutral pairs per language group. No user data. Raw classification uses the highest logit in the forward direction and each checkpoint's own label order. Treat entailment and neutral as negative for binary metrics.
 
@@ -84,6 +84,22 @@ On calibration examples the small rule warned on 4 true and 0 false pairs, the m
 | Multi mixed | 6/10 | 3 / 0 | 0 / 0 |
 
 Multilingual warnings achieved 92.9% precision, 43.3% recall and 2.1% FPR in this simulation. No observed strong false alarms in this small sample does **not** imply a zero production rate. Short translated statements share structure, real disputes are rarer, and titles, long bodies, time and environment qualifiers can change outcomes. Single runs on a busy machine include filesystem cache and scheduling variance. Test larger independent data before claiming broader coverage.
+
+## Save latency during a scan
+
+In a separate integration probe on the same PC, one SQLite connection scored 32 local multilingual pairs in 1.70 seconds while another saved ordinary notes. For 40 saves per condition, median time was 4.71 ms with detection off and 5.95 ms during scoring. The 95th percentile rose from 5.82 ms to 27.09 ms. The probe started with 512 synthetic memories, used identical synthetic vectors to exercise the eight-neighbor limit and loaded the real multilingual model before timing. Writes used the desktop save path without inline vector duplicate checking.
+
+This short, single-process stress probe includes contention on the JavaScript event loop. Production runs inference in a separate worker process. The second set has more rows, and background scheduling and disk caching vary. Do not extrapolate to a whole library scan. The separate Electron test starts two MCP clients, saves opposite claims concurrently, activates detection on existing memories and checks that both clients see the result.
+
+To reproduce those integration checks, use the same files as above under a data folder's `models` subfolder. For example, choose `$cache = Join-Path $env:TEMP 'kepler-nli-evaluation/models'` before the download. The tests use disposable stores. The test commands below run sequentially because the back end suite rebuilds the CLI during setup.
+
+```powershell
+$env:KEPLER_TEST_NLI_CACHE = Split-Path $cache -Parent
+$env:KEPLER_NLI_TIMINGS = '1'
+pnpm --filter @kepler/backend exec vitest run test/contradictions.test.ts --reporter=verbose --silent=false --maxWorkers=1
+pnpm build
+pnpm --filter @kepler/desktop exec playwright test conflicts.spec.ts
+```
 
 ## Hardware guidance (estimates)
 

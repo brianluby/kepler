@@ -10,11 +10,17 @@ Two live memories can disagree: Claude saves "this project uses Postgres" and Co
 
 Kepler keeps both and **makes the disagreement visible**. It never decides which one is right: that is the user's call. A `conflicts_with` link joins the two memories. While the conflict is unresolved, Claude is told about it in search and in the briefing, and is told to ask the user instead of picking one.
 
+## Local suggestions
+
+Turn on **Settings → Conflict detection** after downloading the search model. Open the top-bar review widget to inspect possible disagreements. An amber count signals important cases. Confirming a conflict keeps it open and marks it in coral. You can leave it unresolved, keep both for different contexts, dismiss, mark one as replaced or provide combined text for a merge. History shows the ten latest decisions for each memory.
+
+Agents should read both memories with `memory_get`, explain the discrepancy and ask the user. Only after an explicit decision may they call `memory_review` with the review id, expected state, action and reason. A merge requires the combined text. A replacement or merge also needs the id to keep. The [design](../specs/2026-12-15-local-contradictions-design.md) explains when a warning appears and how to interpret it.
+
 ## The link
 
 - `memory_link` with `kind: "conflicts_with"`, or `links` on `memory_save`. It joins **two memories**, not a session or a document.
 - **Symmetric.** The order of the two ids does not matter. It is stored once, the smaller id as `from_id`, so the primary key cannot hold both A→B and B→A. `memory_unlink` removes it whichever memory is named first, with or without `kind`. A memory's links list it as an outgoing link from both ends.
-- No migration: `link.kind` has no CHECK constraint.
+- The original manual link needs no migration. Tracked suggestions and decision history live in migration 0011. The following table describes manual links. Confirmed reviews use the same link type and require the review action to close.
 
 ## A conflict is live while
 
@@ -22,7 +28,7 @@ Both memories exist and are not archived, neither project is archived, and **nei
 
 | What happens | Effect |
 |---|---|
-| Add `supersedes` from the right memory to the other | The conflict ends. This is how a conflict is resolved: the user or the agent picks the winner. |
+| Add `supersedes` from the right memory to the other | The conflict ends. The user chooses which claim replaces the other. |
 | Remove that `supersedes` link | The conflict is back. |
 | `memory_unlink` the `conflicts_with` link | Ends it, for "not really a conflict". |
 | Archive either memory, or its project | Ends it; restoring brings it back. |
@@ -46,9 +52,4 @@ A pinned memory that is replaced stays in search, but the conflict still counts 
 - **Hide or demote one side.** Kepler cannot know which side is right.
 - **A conflict stays until someone deletes the link, even after `supersedes`.** Resolving would then take two steps and leave a stale link behind.
 
-## Follow-ups
-
-- Detecting likely conflicts when a memory is saved (same project, same topic, opposite claim) and suggesting the link. This is hard to do without false alarms, so it was left out.
-- A way to make the link and to resolve a conflict in the app (the reading panel's link picker offers only the other three kinds).
-- The since-note does not list conflicts.
-- A way to list every unresolved conflict at once (`memory_search` only marks hits it returns).
+The since-note still omits conflict reports. Search returns only matching hits. Use the widget to step through open detection reviews.

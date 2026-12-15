@@ -8,6 +8,12 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+### New
+
+- Turn on local checks in Settings → Conflict detection. Choose a smaller English model or a multilingual model for English and Vietnamese. Kepler scans existing memories and checks later saves in the background.
+- Open the top-bar alert to compare the original claims, dates, sources and available session context. Resolve a conflict in Kepler or tell your agent what to do. Both paths record the decision and reason.
+- Agents flag relevant disagreements before relying on a claim. The app reserves colored alerts for stronger, important cases and confirmed disputes.
+
 ## 0.1.0-beta.3 (2026-12-14)
 
 ### New

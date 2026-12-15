@@ -21,3 +21,7 @@ The Sessions project rail and session list resize independently. Hide their cont
 ## Settings and updates
 
 **Builder.** Updates pairs a monochrome orbital illustration with the build, current status and applicable action. The browser preview links to Kepler releases and explains desktop update behaviour. Builds with checks enabled show release channel, check schedule, last confirmed status, installation method and release notes. The usage count remains optional.
+
+## Conflict alerts
+
+**Agreed, 2026-12-15.** A top-bar widget opens [conflict review](2026-12-15-local-contradictions-design.md) over the current page. Amber identifies possible conflicts and coral identifies confirmed conflicts. An icon, count and label carry the meaning without color. The detector and download controls stay in Settings.
