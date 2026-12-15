@@ -129,6 +129,7 @@ describe("saving never creates a topic for an agent", () => {
       id: r.memory.id,
       title: r.memory.title,
       topicId: null,
+      also: [],
     });
     const hits = await searchMemory(store, "codex", { query: "Tomatoes staking" });
     expect(hits.map((h) => h.id)).toContain(r.memory.id);
