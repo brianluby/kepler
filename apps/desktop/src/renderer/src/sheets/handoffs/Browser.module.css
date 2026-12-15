@@ -36,7 +36,7 @@
   border-radius: var(--radius-well);
 }
 .choose:focus-visible {
-  outline: 0;
+  outline: 2px solid transparent;
 }
 .choose:focus-visible::after {
   outline: 2px solid var(--focus);
@@ -252,13 +252,6 @@ aside.sidebar {
   margin: 12px 10px 6px;
   color: var(--tertiary);
 }
-@media (forced-colors: active) {
-  .entry[data-active="true"],
-  .selected {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
-}
 
 @container (max-width: 308px) {
   .rowInfo {
@@ -272,5 +265,13 @@ aside.sidebar {
 @media (prefers-reduced-motion: no-preference) {
   .ring circle {
     transition: stroke-dashoffset var(--dur) var(--ease);
+  }
+}
+
+@media (forced-colors: active) {
+  .entry[data-active="true"],
+  .selected {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
   }
 }

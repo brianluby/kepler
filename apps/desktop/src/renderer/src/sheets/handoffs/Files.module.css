@@ -99,7 +99,6 @@
   position: relative;
   justify-content: center;
   gap: 15px;
-  border-style: dashed;
   min-height: 96px;
   font-size: 14px;
   cursor: pointer;

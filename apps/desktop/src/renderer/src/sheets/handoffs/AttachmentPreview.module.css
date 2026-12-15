@@ -65,7 +65,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .viewer[open] {
-    animation: arrive 180ms var(--ease);
+    animation: arrive var(--dur-fast) var(--ease);
   }
   .viewer[open]::backdrop {
     animation: dim var(--dur-fast) var(--ease);
@@ -74,7 +74,7 @@
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: scale(0.975) translateY(5px);
+    transform: scale(var(--pop-scale)) translateY(5px);
   }
 }
 @keyframes dim {
@@ -166,5 +166,11 @@ canvas.thumbnail {
 @container (max-width: 355px) {
   canvas.thumbnail {
     width: 50px;
+  }
+}
+
+@media (forced-colors: active) {
+  .viewer {
+    outline: 1px solid CanvasText;
   }
 }

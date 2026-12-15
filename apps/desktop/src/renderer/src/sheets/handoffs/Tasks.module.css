@@ -194,6 +194,6 @@
     transition: transform var(--dur-fast) var(--ease);
   }
   .check input:enabled:active + svg {
-    transform: scale(0.92);
+    transform: scale(var(--press-scale));
   }
 }
