@@ -1,6 +1,6 @@
-# Secondary topic references (public kepler#29)
+# Secondary topic references (issue #29)
 
-Status: **Proposed** (Claude's call, 2026-12-15; the user can overrule). Issue: https://github.com/ngotrunghieu7579-netizen/kepler/issues/29
+Status: **Proposed** (Claude's call, 2026-12-15; the user can overrule). Issue #29.
 
 ## The problem
 
