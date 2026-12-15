@@ -2,6 +2,8 @@
 
 ## 2026-12-15
 
+**Builder.** [Session continuity](specs/2026-12-15-handoffs-design.md#continuing-in-another-session) uses briefing guidance and MCP reminders to keep drafts distinct from approvals and release unfinished work before waiting for input. Clients that skip the briefing can use an optional project instruction. Kepler does not change client approval settings.
+
 **Agreed.** [Cross-agent continuation](specs/2026-12-15-handoffs-design.md#continuing-in-another-session) shows who created and claimed a handoff, prioritizes remaining work and previews evidence on demand. Copying a prompt shares the ID and fixed instructions only. The receiving agent uses its own MCP permissions and claim.
 
 **Agreed.** [Handoff explanations and tasks](specs/2026-12-15-handoffs-design.md#writing-for-the-next-person) pair a plain-language outcome with concrete developer context and checks. Keep the Overview task card, a separate Tasks tab, a defined tab background and the shared animated project icons in project lists and selectors.

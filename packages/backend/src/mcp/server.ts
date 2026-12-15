@@ -50,9 +50,7 @@ function summarizerSessionOf(env: Env): string | undefined {
 const SUMMARIZER_INSTRUCTIONS =
   "You are writing memory for one finished session. Write the session summary once, first. Then search before saving, and save only lasting facts, preferences and decisions.";
 
-export const INSTRUCTIONS = `${SAVE_GUIDANCE}
-
-${DESKTOP_GUIDANCE}\n\n${HANDOFF_GUIDANCE}`;
+export const INSTRUCTIONS = `${HANDOFF_GUIDANCE}\n\n${SAVE_GUIDANCE}\n\n${DESKTOP_GUIDANCE}`;
 
 const sharedTools: ToolDef[] = [
   ...memoryTools,

@@ -102,6 +102,10 @@ it("shows an archived project restriction and allows revocation", async () => {
       : [],
   );
   show(true);
+  const rule = await screen.findByLabelText<HTMLTextAreaElement>("Agent startup rule");
+  expect(rule.readOnly).toBe(true);
+  expect(rule.value).toContain("memory_briefing");
+  expect(rule.value).not.toContain("handoff_create");
   fireEvent.click(await screen.findByText(/Editor .*Shed \(archived\)/));
   const checkbox = screen.getByLabelText("Shed (archived)") as HTMLInputElement;
   expect(checkbox.checked).toBe(true);

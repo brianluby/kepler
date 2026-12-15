@@ -42,6 +42,8 @@ it("copies only a server ID with instructions to use the latest MCP revision and
   expect(prompt).toContain("handoff_complete");
   expect(prompt).toContain("handoff_release");
   expect(prompt).toContain("update this same handoff");
+  expect(prompt).toContain("Before pausing or asking");
+  expect(prompt).toContain("Never infer approval");
   expect(prompt).toContain("handoff_list in the same scope");
   expect(prompt).toContain("handoff_create with parent_id");
   expect(prompt).toContain("parent_expected_version");

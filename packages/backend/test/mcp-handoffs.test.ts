@@ -21,7 +21,7 @@ async function connect(dir: string, name: string, key?: string) {
   return client;
 }
 async function call(client: Client, tool: string, args: Record<string, unknown>) {
-  const result = await client.callTool({ name: "handoff_" + tool, arguments: args });
+  const result = await client.callTool({ name: `handoff_${tool}`, arguments: args });
   return result.structuredContent as Record<string, unknown>;
 }
 it("continues across independent stdio clients, atomically claims work and respects revocation", async () => {
@@ -105,6 +105,12 @@ it("describes self-contained work and preserves task instructions and checks acr
       expect(text).toContain("handoff_claim");
       expect(text).toContain("handoff_update");
     }
+    const briefing = await reader.callTool({ name: "memory_briefing", arguments: {} });
+    expect(briefing.content).toEqual([
+      expect.objectContaining({ text: expect.stringContaining("even if today's part is done") }),
+    ]);
+    expect(description("claim")).toContain("asking for input");
+    expect(description("get")).toContain("Never infer approval");
     expect(description("update")).toContain("same ID");
     expect(description("update")).toContain("handoff_release");
     const create = tools.find((t) => t.name === "handoff_create");
@@ -128,15 +134,18 @@ it("describes self-contained work and preserves task instructions and checks acr
       tasks: [task],
     });
     const item = await call(reader, "get", { id });
+    expect(item.note).toContain("explicit user approval");
     const tasks = item.tasks as { id: string; done: boolean }[];
     expect(tasks).toMatchObject([{ ...task, done: false }]);
     const claim = await call(reader, "claim", { id, expected_version: 1 });
+    expect(claim.note).toContain("handoff_release");
     const patch = await call(reader, "update", {
       id,
       expected_version: 2,
       claim_token: claim.claim_token,
       patch: { tasks: tasks.map((t) => ({ ...t, done: true })) },
     });
+    expect(patch.note).toContain("handoff_release");
     expect(patch.revision).toBe(3);
     expect(await call(writer, "list", { general: true })).toMatchObject({
       total: 1,
