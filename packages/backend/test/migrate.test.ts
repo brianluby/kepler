@@ -14,6 +14,8 @@ import m0008 from "../src/db/migrations/0008_skills.sql";
 import m0009 from "../src/db/migrations/0009_topics.sql";
 import m0010 from "../src/db/migrations/0010_topic_aliases.sql";
 import m0011 from "../src/db/migrations/0011_conflict_reviews.sql";
+import m0012 from "../src/db/migrations/0012_topic_refs.sql";
+import m0013 from "../src/db/migrations/0013_handoffs.sql";
 import { NewerSchemaError, openStore, writeTx } from "../src/db/open.js";
 import { DB_FILE } from "../src/db/paths.js";
 import { freshDataDir } from "./helpers.js";
@@ -49,46 +51,51 @@ describe("migrations", () => {
     );
   });
 
-  it("adds handoffs to a populated version 11 store without rewriting memory or skill history", () => {
-    const dataDir = freshDataDir();
-    const db = openConnection(join(dataDir, DB_FILE));
-    for (const migration of [
-      m0001,
-      m0002,
-      m0003,
-      m0004,
-      m0005,
-      m0006,
-      m0007,
-      m0008,
-      m0009,
-      m0010,
-      m0011,
-    ])
-      db.exec(migration);
-    db.pragma("user_version = 11");
-    db.exec(insertMemory);
-    db.exec(`insert into memory_version(memory_id,version,title,body,kind,scope,pinned,archived,changed_by,created_at)
+  it.each(["11", "12 topics", "12 handoffs"])(
+    "upgrades %s without rewriting memory or skill history",
+    (version) => {
+      const dataDir = freshDataDir();
+      const db = openConnection(join(dataDir, DB_FILE));
+      for (const migration of [
+        m0001,
+        m0002,
+        m0003,
+        m0004,
+        m0005,
+        m0006,
+        m0007,
+        m0008,
+        m0009,
+        m0010,
+        m0011,
+      ])
+        db.exec(migration);
+      if (version !== "11") db.exec(version === "12 topics" ? m0012 : m0013);
+      db.pragma(version === "11" ? "user_version = 11" : "user_version = 12");
+      db.exec(insertMemory);
+      db.exec(`insert into memory_version(memory_id,version,title,body,kind,scope,pinned,archived,changed_by,created_at)
  values ('m1',1,'T','B','note','general',0,0,'user','2026-12-01');
  insert into skill(id,name,body,body_hash,content_hash,first_seen_at,updated_at)
  values ('s1','Writer','Write','hash','hash','2026-12-01','2026-12-01');
  insert into skill_version(skill_id,version,name,body,content_hash,seen_at)
  values ('s1',1,'Writer','Write','hash','2026-12-01');`);
-    const snapshot = (conn: typeof db) =>
-      ["memory", "memory_version", "skill", "skill_version"].map((table) =>
-        conn.prepare(`select rowid,* from ${table}`).all(),
-      );
-    const before = snapshot(db);
-    db.close();
-    const store = openStore({ dataDir });
-    try {
-      expect(snapshot(store.db)).toEqual(before);
-      expect(store.db.pragma("foreign_key_check")).toEqual([]);
-      expect(store.db.prepare("select count(*) from handoff").pluck().get()).toBe(0);
-    } finally {
-      store.close();
-    }
-  });
+      const snapshot = (conn: typeof db) =>
+        ["memory", "memory_version", "skill", "skill_version"].map((table) =>
+          conn.prepare(`select rowid,* from ${table}`).all(),
+        );
+      const before = snapshot(db);
+      db.close();
+      const store = openStore({ dataDir });
+      try {
+        expect(snapshot(store.db)).toEqual(before);
+        expect(store.db.prepare("select count(*) from topic_ref").pluck().get()).toBe(0);
+        expect(store.db.pragma("foreign_key_check")).toEqual([]);
+        expect(store.db.prepare("select count(*) from handoff").pluck().get()).toBe(0);
+      } finally {
+        store.close();
+      }
+    },
+  );
   it("reopens an existing database without losing data", () => {
     const dir = freshDataDir();
     const first = openStore({ dataDir: dir });
@@ -178,9 +185,10 @@ describe("migrations", () => {
         "topic",
         "topic_member",
         "topic_alias",
+        "topic_ref",
       ]),
     );
-    expect(SCHEMA_VERSION).toBe(12);
+    expect(SCHEMA_VERSION).toBe(13);
   });
 
   it("migrates a scaffold (version 1) database and keeps its memories searchable", () => {
@@ -425,3 +433,40 @@ it.each([9, 10])(
     }
   },
 );
+
+it("keeps single-topic data when upgrading to 0012", () => {
+  const dataDir = freshDataDir();
+  const before = openStore({ dataDir });
+  before.db.exec(insertMemory);
+  before.db.exec(
+    "insert into memory (id, title, body, kind, scope, source, created_at, updated_at) values ('m2','U','B','note','general','user','2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z'),('m3','V','B','note','general','user','2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z')",
+  );
+  before.db.exec(
+    "insert into topic(id,project_id,name,folded,slot,creator) values ('a',null,'Deploy','deploy',0,'user'),('b',null,'Database','database',1,'user')",
+  );
+  before.db.exec(
+    "insert into topic_member(memory_id,topic_id,actor) values ('m1','a','user'),('m2','a','codex'),('m3','b','user')",
+  );
+  const members = () =>
+    before.db.prepare("select memory_id,topic_id,actor from topic_member order by memory_id").all();
+  const kept = members();
+  before.db.exec(
+    "drop trigger topic_ref_needs_home; drop trigger topic_ref_not_home; drop trigger topic_ref_same_scope; drop trigger topic_ref_home_moved; drop trigger topic_ref_home_dropped; drop trigger unref_moved_memory; drop trigger ref_added; drop trigger ref_changed; drop trigger ref_removed; drop table topic_ref;",
+  );
+  before.db.pragma("user_version=11");
+  before.close();
+  for (let run = 0; run < 2; run++) {
+    const after = openStore({ dataDir });
+    try {
+      expect(after.db.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
+      expect(
+        after.db
+          .prepare("select memory_id,topic_id,actor from topic_member order by memory_id")
+          .all(),
+      ).toEqual(kept);
+      expect(after.db.prepare("select count(*) from topic_ref").pluck().get()).toBe(0);
+    } finally {
+      after.close();
+    }
+  }
+});

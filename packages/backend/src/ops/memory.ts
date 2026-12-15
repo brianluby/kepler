@@ -14,7 +14,13 @@ import {
   reviewWarnings,
   withWarnings,
 } from "../db/reviews.js";
-import { placeMemory, type TopicPlacement, unassigned } from "../db/topics.js";
+import {
+  fileSecondary,
+  placeMemory,
+  type SecondaryPlacement,
+  type TopicPlacement,
+  unassigned,
+} from "../db/topics.js";
 import { embed, embedderAvailable } from "../embed/model.js";
 import { KeplerError } from "../errors.js";
 import { enqueue } from "../jobs/queue.js";
@@ -63,6 +69,13 @@ export const saveMemoryInput = z.object({
     .describe(
       "Short subject name within this project, as a hint. Kepler files the memory under the existing topic with this name or an old name of it, or under the topic its meaning clearly matches; otherwise it stays loose in the asteroid belt. Saving never creates a topic.",
     ),
+  also_topics: z
+    .array(z.string().trim().min(1).max(80))
+    .max(10)
+    .optional()
+    .describe(
+      "Other existing topics this memory also belongs to, by name or old name. Kepler lists the memory there too, without copying it. Only existing topics; never creates one. Needs a home topic.",
+    ),
   title: z.string().trim().min(1).max(200).describe(TITLE_TEXT),
   body: z.string().trim().min(1).max(20_000).describe(BODY_TEXT),
   kind: z.enum(MEMORY_KINDS).default("note").describe(KIND_TEXT),
@@ -98,7 +111,13 @@ export const saveMemoryInput = z.object({
 export type SaveMemoryInput = z.input<typeof saveMemoryInput>;
 
 export type SaveResult =
-  | { status: "saved"; memory: Memory; topic: TopicPlacement }
+  | {
+      status: "saved";
+      memory: Memory;
+      topic: TopicPlacement;
+      /** Only when also_topics was given: the secondary topics it led to (issue #29). */
+      also?: SecondaryPlacement;
+    }
   | { status: "duplicate"; existing: Memory; hint: string };
 
 const SIMILAR_HINT =
@@ -254,11 +273,28 @@ export async function saveMemory(
       appendLog(store.dataDir, "topics.log", `placing ${memory.id} failed: ${String(error)}`);
       topic = unassigned("failed");
     }
+    // Its own savepoint, after the home's: a failure here leaves the memory and its home as they are.
+    let also: SecondaryPlacement | undefined;
+    const hints = input.also_topics;
+    if (hints?.length) {
+      try {
+        also = store.db.transaction(() =>
+          fileSecondary(store.db, { projectId, memoryId: memory.id, hints, caller }),
+        )();
+      } catch (error) {
+        appendLog(
+          store.dataDir,
+          "topics.log",
+          `secondary topics for ${memory.id} failed: ${String(error)}`,
+        );
+        also = { filed: [], skipped: hints.map((hint) => ({ hint, reason: "failed" })) };
+      }
+    }
     if (boundSessionId) insertLink(store.db, caller, memory.id, boundSessionId, "derived_from");
     for (const link of input.links ?? []) {
       insertLink(store.db, caller, memory.id, link.to, link.kind);
     }
-    return { status: "saved", memory, topic };
+    return { status: "saved", memory, topic, ...(also ? { also } : {}) };
   });
 }
 

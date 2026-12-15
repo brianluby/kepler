@@ -1,9 +1,11 @@
 // Keyword search over memories, session summaries and documents.
+
 import { z } from "zod";
 import { liveConflicts } from "../db/conflicts.js";
 import type { Store } from "../db/open.js";
 import { instruction, reviewWarnings } from "../db/reviews.js";
 import { liveReplacers } from "../db/supersedes.js";
+import { topicLabels } from "../db/topics.js";
 import {
   type ChunkCandidate,
   cjkTerms,
@@ -145,7 +147,17 @@ export async function searchMemory(
   const pending = reviewWarnings(store.db, shown);
   const disputed = new Set(pending.flatMap((r) => [r.a, r.b]));
   const notified = new Set<string>();
+  // Secondary topics (issue #29): a memory hit names its home topic and the others it is in.
+  const labels = topicLabels(
+    store.db,
+    top.filter((h) => h.type === "memory").map((h) => h.id),
+  );
   for (const h of top) {
+    const label = h.type === "memory" ? labels.get(h.id) : undefined;
+    if (label) {
+      h.topic = label.topic;
+      if (label.alsoIn.length) h.alsoIn = label.alsoIn;
+    }
     if (h.type === "document") continue;
     const memoryId = memoryIdOf.get(h.id) ?? h.id;
     if (disputed.has(memoryId)) Object.assign(h, { disputed: true });

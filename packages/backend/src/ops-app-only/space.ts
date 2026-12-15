@@ -69,7 +69,13 @@ export interface ProjectArc {
 }
 
 export interface SpaceScene {
-  galaxy?: { topics: Topic[]; members: Membership[]; links: [string, string][] };
+  galaxy?: {
+    topics: Topic[];
+    members: Membership[];
+    /** Secondary topics (issue #29): navigation only, never a second place in the scene. */
+    refs: Membership[];
+    links: [string, string][];
+  };
   /** About me. Its moons are the general memories. */
   sun: {
     radius: 1;
@@ -273,15 +279,18 @@ function buildScene(store: Store): SpaceScene {
 function galaxyData(db: Db, planets: ScenePlanet[], moons: SceneMoon[]) {
   const active = new Set(moons.map((m) => m.id));
   const projects = new Set(planets.map((p) => p.projectId));
-  const { topics, members } = topicRows(db);
+  const { topics, members, refs } = topicRows(db);
   const rows = db
     .prepare(
       "select distinct min(from_id,to_id) as a,max(from_id,to_id) as b from link where to_type='memory' and from_id<>to_id order by a,b",
     )
     .all() as { a: string; b: string }[];
+  const shown = topics.filter((t) => t.projectId === null || projects.has(t.projectId));
+  const visible = new Set(shown.map((t) => t.id));
   return {
-    topics: topics.filter((t) => t.projectId === null || projects.has(t.projectId)),
+    topics: shown,
     members: members.filter((m) => active.has(m.memoryId)),
+    refs: refs.filter((r) => active.has(r.memoryId) && visible.has(r.topicId)),
     links: rows
       .filter((l) => active.has(l.a) && active.has(l.b))
       .map(({ a, b }): [string, string] => [a, b]),

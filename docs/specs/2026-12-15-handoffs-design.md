@@ -54,7 +54,7 @@ Call `handoff_claim` with the ID and the current revision as `expected_version`.
 
 ## Ownership and provenance
 
-Schema v1 and its validation live in [schema.ts](../../packages/backend/src/handoffs/schema.ts). The package format version, database migration and edit revision are separate. Migration 0012 adds an index of handoffs, revision snapshots, attachment metadata and ownership links. Changes notify open views through the existing change log. History survives pruning that log.
+Schema v1 and its validation live in [schema.ts](../../packages/backend/src/handoffs/schema.ts). The package format version, database migration and edit revision are separate. Migration 0013 adds an index of handoffs, revision snapshots, attachment metadata and ownership links. Changes notify open views through the existing change log. History survives pruning that log.
 
 [Shared operations](../../packages/backend/src/handoffs/core.ts) use an immediate transaction to validate scope, revision, status and possession of the current claim before recording a change. A platform, agent label or optional session ID supplies attribution only. Each revision preserves the originating identity and records the acting connection separately. Memory references retain a version and skill references retain a content hash. Read permitted resources with `memory_get` or `skill_get`. Missing or changed resources do not block unrelated updates.
 

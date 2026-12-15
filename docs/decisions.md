@@ -12,6 +12,8 @@
 
 **Agreed.** [Structured Handoffs](specs/2026-12-15-handoffs-design.md) preserve unfinished work across platforms. Require an objective or remaining work, within one project or General. Support configurable connection access, explicit takeover after inactivity, automatic archiving on succession, individual file and folder approvals, local previews and history with desktop-only purge.
 
+**Proposed.** [Secondary topics](specs/2026-12-15-topic-secondary-references-design.md) (issue #29). A memory keeps one home topic (where it orbits, the evidence for filing by meaning, what a move changes) and may be listed in up to 3 secondary topics, for navigation only and never copied. True many-to-many was set aside: it would blur each topic's evidence for filing by meaning, which was calibrated for one home, and would change every one-row-per-memory reader and the galaxy layout. Secondary topics are never chosen by meaning and never create a topic, for any caller.
+
 **Agreed.** [Local contradiction detection](specs/2026-12-15-local-contradictions-design.md) checks existing and changed individual memories in the background. Session summaries supply context only. The user decides in chat or in Kepler. A colored top-bar widget opens review over the current page. Settings holds the detector controls.
 
 **Builder.** Offer the two [evaluated q8 models](evaluation/local-contradictions.md) on demand. Detection starts off. Amber flags a possible conflict and coral marks one the user has confirmed. Both states include words and an icon.

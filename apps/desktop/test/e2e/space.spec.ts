@@ -125,6 +125,29 @@ test("galaxy rotation, project focus, topic edits, reader, search and live archi
   await open("Kepler");
   await entry("Rendering 2").click();
   await expect(entry("Quality tiers")).toBeVisible();
+  // A secondary topic (issue #29): the memory is listed here too, opens as the same memory, and
+  // can be taken out of this topic without leaving its home.
+  const removeReduced = list.getByRole("button", {
+    name: "Remove Reduced motion is respected from Rendering",
+  });
+  await expect(removeReduced).toBeVisible();
+  await shot("also");
+  // Its name also says its home topic ("Home: Accessibility").
+  await list.getByRole("button", { name: /^Reduced motion is respected/ }).click();
+  await expect(page.getByRole("heading", { name: "Reduced motion is respected" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await removeReduced.click();
+  await expect(removeReduced).toHaveCount(0);
+  await list.getByRole("checkbox", { name: "Select Quality tiers" }).check();
+  await entry("Also list in…").click();
+  await list.locator("select").selectOption({ label: "Design" });
+  await entry("List").click();
+  await expect(
+    list.getByRole("button", { name: "Remove Quality tiers from Design" }),
+  ).toBeVisible();
+  await entry("← All topics").click();
+  await entry("Rendering 2").click();
+  await expect(entry("Quality tiers")).toBeVisible();
   // Either moon can pass behind the planet. Their rows stay available
   // throughout a conjunction. Wait for a resolved moon before checking focus.
   await expect(
