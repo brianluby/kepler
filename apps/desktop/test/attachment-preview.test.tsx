@@ -209,7 +209,11 @@ describe("local attachment previews", () => {
       render: raster,
       cleanup: release,
     }));
-    const destroy = vi.fn(async () => {});
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const destroy = vi.fn(() => pending);
     mocks.getDocument.mockReturnValue({
       promise: Promise.resolve({ getPage, numPages: 2 }),
       destroy,
@@ -230,8 +234,33 @@ describe("local attachment previews", () => {
     expect(release).toHaveBeenCalledTimes(1);
     unmount();
     expect(destroy).toHaveBeenCalled();
+    expect(mocks.destroy).not.toHaveBeenCalled();
+    expect(terminate).not.toHaveBeenCalled();
+    await act(async () => finish());
     expect(mocks.destroy).toHaveBeenCalled();
     expect(terminate).toHaveBeenCalled();
     expect(release).toHaveBeenCalledTimes(2);
+  });
+  it("terminates a stalled PDF worker after the shutdown grace period", async () => {
+    const terminate = vi.fn();
+    vi.stubGlobal(
+      "Worker",
+      class {
+        terminate = terminate;
+      },
+    );
+    const destroy = vi.fn(() => new Promise<void>(() => {}));
+    mocks.getDocument.mockReturnValue({ promise: new Promise(() => {}), destroy });
+    const { unmount } = render(view(fixture("stalled.pdf", "%PDF-1.4")));
+    await waitFor(() => expect(mocks.getDocument).toHaveBeenCalled());
+    vi.useFakeTimers();
+    unmount();
+    expect(destroy).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(mocks.destroy).not.toHaveBeenCalled();
+    expect(terminate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mocks.destroy).toHaveBeenCalledTimes(1);
+    expect(terminate).toHaveBeenCalledTimes(1);
   });
 });

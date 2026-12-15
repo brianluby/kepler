@@ -251,10 +251,22 @@ async function pdfPreview(
   let task: PDFDocumentLoadingTask | undefined;
   signal.addEventListener(
     "abort",
-    () => {
-      void task?.destroy().catch(() => {});
-      worker.destroy();
-      port.terminate();
+    async () => {
+      // PDF.js waits for the worker's reply before releasing fonts and filters.
+      // Keep the port alive for that handshake, but bound a stalled shutdown.
+      let timer: number | undefined;
+      const deadline = new Promise<void>((resolve) => {
+        timer = window.setTimeout(resolve, 2000);
+      });
+      try {
+        await Promise.race([task?.destroy(), deadline]);
+      } catch {
+        // A worker that has already failed still needs to be disconnected.
+      } finally {
+        window.clearTimeout(timer);
+        worker.destroy();
+        port.terminate();
+      }
     },
     { once: true },
   );
