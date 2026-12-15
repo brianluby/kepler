@@ -89,10 +89,18 @@ function allowed(c: Context, scope: string | null, path: string) {
     (g) => g.project === scope && (g.folder ? below(g.path, path) : relative(g.path, path) === ""),
   );
 }
+// macOS exposes temporary files through /var and /tmp. Accept only the
+// exact system mapping, never a further redirect within an approved path.
+function canonicalFile(path: string) {
+  const actual = realpathSync.native(path);
+  return (
+    relative(path, actual) === "" ||
+    (process.platform === "darwin" && /^\/(var|tmp)\//.test(path) && actual === `/private${path}`)
+  );
+}
 async function openRegular(path: string): Promise<FileHandle> {
   const stat = lstatSync(path);
-  if (!stat.isFile() || stat.nlink !== 1 || relative(path, realpathSync.native(path)) !== "")
-    missing();
+  if (!stat.isFile() || stat.nlink !== 1 || !canonicalFile(path)) missing();
   const file = await open(path, "r");
   try {
     const now = await file.stat({ bigint: true });
@@ -102,7 +110,7 @@ async function openRegular(path: string): Promise<FileHandle> {
       now.ino !== live.ino ||
       now.dev !== live.dev ||
       now.nlink !== 1n ||
-      relative(path, realpathSync.native(path)) !== ""
+      !canonicalFile(path)
     )
       missing();
     return file;
