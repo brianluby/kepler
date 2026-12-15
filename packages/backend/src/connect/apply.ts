@@ -211,6 +211,8 @@ export type ConnectStep =
   | "verify"; // "Checking that Claude Code can reach Kepler…" (ops-app-only/connect.ts)
 
 export interface ApplyContext {
+  /** Startup repair must never bind a new restricted or revoked connection. */
+  silentRepair?: boolean;
   /** Null when `claude` was not found: an MCP change then fails with a message, and a plugin change only writes or removes its files. */
   claude: ClaudeBin | null;
   now: Date;
@@ -572,7 +574,7 @@ async function writePlugin(
  */
 export async function applyChange(
   change: Change,
-  { claude, now, claudeTimeoutMs }: ApplyContext,
+  { claude, now, claudeTimeoutMs, silentRepair }: ApplyContext,
 ): Promise<void> {
   if (change.kind === "file") {
     assertUnchanged(change);
@@ -580,7 +582,7 @@ export async function applyChange(
   } else if (change.kind === "plugin") {
     await writePlugin(change, claude, now, claudeTimeoutMs);
   } else if (change.kind === "mcp") await writeMcp(change, claude, claudeTimeoutMs);
-  if (change.binding) commitBinding(change.binding);
+  if (change.binding) commitBinding(change.binding, silentRepair);
 }
 
 export interface ApplyResult {
@@ -616,7 +618,7 @@ function restore(path: string, backup: string | null): void {
  */
 export async function applyChanges(
   changes: Change[],
-  { claude, now, onStep, claudeTimeoutMs }: ApplyContext,
+  { claude, now, onStep, claudeTimeoutMs, silentRepair }: ApplyContext,
 ): Promise<ApplyResult> {
   const files = changes.filter((c): c is FileChange => c.kind === "file");
   const mcps = changes.filter((c): c is McpChange => c.kind === "mcp");
@@ -654,7 +656,7 @@ export async function applyChanges(
     }
     // Activate only after all client writes succeed, inside the existing rollback boundary.
     for (const change of changes) {
-      if (change.binding) commitBinding(change.binding);
+      if (change.binding) commitBinding(change.binding, silentRepair);
       if (change.kind === "revoke") result.written.push(change.path);
     }
   } catch (error) {

@@ -610,6 +610,8 @@ export function silentRepairAllowed(input: SilentRepairInput): {
   if (!input.packaged) return { allowed: false, reason: "development build" };
   if (input.state !== "out_of_date") return { allowed: false, reason: `state ${input.state}` };
   if (input.changes.length === 0) return { allowed: false, reason: "nothing to change" };
+  if (input.changes.some((c) => c.binding?.needsReconnect))
+    return { allowed: false, reason: "Handoffs needs an explicit reconnect" };
   if (input.entryPaths.length === 0) return { allowed: false, reason: "no entry paths" };
   // Claude Code's old `.claude.json` entry is changed through `claude mcp`, so Kepler keeps no
   // backup of it: that waits for the tap.
@@ -903,6 +905,7 @@ export function createConnectRunner(opts: ConnectRunnerOptions): ConnectRunner {
           result = await applyChanges(changes, {
             claude: claude?.bin ?? null,
             now: now(),
+            silentRepair: Boolean(stillAllowed),
             onStep: (step) => {
               entry.step = step;
               emit();

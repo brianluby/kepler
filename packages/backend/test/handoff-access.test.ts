@@ -1,8 +1,17 @@
-import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readAgentEntry } from "../src/connect/agents.js";
 import { applyChanges, type Change } from "../src/connect/apply.js";
 import { codexConfigPath, codexHandoffKey } from "../src/connect/codex.js";
@@ -12,8 +21,14 @@ import { KeplerError } from "../src/errors.js";
 import { accessFor, getPolicy, isLocalGrantPath, savePolicy } from "../src/handoffs/access.js";
 import { createMcpServer } from "../src/mcp/server.js";
 import { backupNow, restoreBackup } from "../src/ops-app-only/backup.js";
+import { createConnectRunner } from "../src/ops-app-only/connect.js";
 import { CONFIG_AGENTS } from "../src/types.js";
 import { freshDataDir, freshStore } from "./helpers.js";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return { ...fs, renameSync: vi.fn(fs.renameSync) };
+});
 
 function desktop(dataDir: string, name = "client"): PlanChangesInput {
   return {
@@ -113,11 +128,146 @@ describe("Handoff permissions", () => {
       { project: null, path: realpathSync.native(dir), folder: true },
     ]);
     expect(() => accessFor(dir, { KEPLER_CLIENT: "claude-desktop" })).toThrow(KeplerError);
-    a.grants = [];
-    a.all = true;
-    savePolicy(dir, data);
+    savePolicy(dir, {
+      ...saved,
+      connections: saved.connections.map((c) =>
+        c.id === a.id ? { ...c, all: true, grants: [] } : c,
+      ),
+    });
     expect(accessFor(dir, using(key)).grants).toEqual([]);
     expect(() => accessFor(dir, {})).toThrow(KeplerError);
+  });
+  it("keeps permissions and revokes the same credential through a directory alias", async () => {
+    const dir = freshDataDir();
+    const real = join(dir, "real"),
+      alias = join(dir, "alias");
+    mkdirSync(real);
+    symlinkSync(real, alias, process.platform === "win32" ? "junction" : "dir");
+    const first = desktop(dir, join("alias", "absent", "config"));
+    const other = desktop(dir, join("real", "absent", "config"));
+    await apply(planChanges(first));
+    const key = readKey(first);
+    const policy = getPolicy(dir);
+    const blocked = savePolicy(dir, {
+      ...policy,
+      connections: policy.connections.map((c) => ({ ...c, all: false, general: false })),
+    });
+    expect(planChanges(other)).toEqual([]);
+    await apply(planChanges({ ...other, keplerJs: join(dir, "update.js") }));
+    expect(readKey(other)).toBe(key);
+    expect(getPolicy(dir)).toEqual(blocked);
+    expect(accessFor(dir, using(key)).all).toBe(false);
+    await apply(planChanges({ ...other, action: "disconnect" }));
+    expect(() => accessFor(dir, using(key))).toThrow(KeplerError);
+    expect(getPolicy(dir).connections).toEqual([]);
+  });
+  it("rejects stale inactivity edits after a grant is revoked or project access narrowed", async () => {
+    const dir = freshDataDir();
+    await apply(planChanges(desktop(dir)));
+    const before = getPolicy(dir);
+    const broad = savePolicy(dir, {
+      ...before,
+      connections: before.connections.map((c) => ({
+        ...c,
+        grants: [{ path: dir, folder: true, project: null }],
+      })),
+    });
+    const narrow = savePolicy(dir, {
+      ...broad,
+      connections: broad.connections.map((c) => ({ ...c, all: false, general: false, grants: [] })),
+    });
+    expect(() => savePolicy(dir, { ...broad, hours: 1 })).toThrow(
+      expect.objectContaining({ code: "config_changed" }),
+    );
+    expect(getPolicy(dir)).toEqual(narrow);
+    expect(savePolicy(dir, { ...narrow, hours: 1 }).connections).toEqual(narrow.connections);
+  });
+  it("blocks MCP after a failed first restriction and lets the desktop finish saving it", async () => {
+    const dir = freshDataDir();
+    const input = desktop(dir);
+    await apply(planChanges(input));
+    const key = readKey(input),
+      policy = getPolicy(dir);
+    const fs = await vi.importActual<typeof import("node:fs")>("node:fs");
+    vi.mocked(renameSync)
+      .mockImplementationOnce(fs.renameSync)
+      .mockImplementationOnce(() => {
+        throw new Error("locked");
+      });
+    expect(() =>
+      savePolicy(dir, {
+        ...policy,
+        connections: policy.connections.map((c) => ({ ...c, all: false, general: false })),
+      }),
+    ).toThrow();
+    expect(() => accessFor(dir, using(key))).toThrow(KeplerError);
+    expect(() => accessFor(dir, {})).toThrow(KeplerError);
+    const pending = getPolicy(dir);
+    expect(pending.connections[0]?.all).toBe(false);
+    savePolicy(dir, pending);
+    expect(accessFor(dir, using(key)).all).toBe(false);
+    expect(() => accessFor(dir, {})).toThrow(KeplerError);
+  });
+  it("silently repairs a restricted entry but never enrolls a restored backup or a legacy entry", async () => {
+    const store = freshStore(),
+      dir = store.dataDir;
+    const config = join(dir, "desktop.json");
+    const keplerJs = join(dir, "resources", "kepler", "kepler.js"),
+      nodeExe = join(dir, "Kepler.exe");
+    mkdirSync(join(dir, "resources", "kepler"), { recursive: true });
+    writeFileSync(keplerJs, "");
+    writeFileSync(nodeExe, "");
+    writeFileSync(config, "{}");
+    const target = {
+      keplerJs,
+      nodeExe,
+      electronAsNode: true,
+      env: { ...process.env, KEPLER_DESKTOP_CONFIG: config },
+    };
+    const runner = createConnectRunner({
+      store,
+      target,
+      locate: async () => null,
+      verify: { desktop: async () => ({ ok: true }) },
+    });
+    runner.start({ clients: ["claude-desktop"] });
+    expect((await runner.settled())?.clients[0]?.state).toBe("connected");
+    const policy = getPolicy(dir);
+    savePolicy(dir, {
+      ...policy,
+      connections: policy.connections.map((c) => ({ ...c, all: false, general: false })),
+    });
+    const copy = JSON.parse(readFileSync(config, "utf8"));
+    const key = copy.mcpServers.kepler.env.KEPLER_HANDOFF_KEY;
+    copy.mcpServers.kepler.env.OLD = "1";
+    writeFileSync(config, JSON.stringify(copy));
+    expect((await runner.repair({ packaged: true }))?.clients[0]?.state).toBe("connected");
+    expect(accessFor(dir, using(key)).all).toBe(false);
+    await apply(planChanges({ ...desktop(dir, "desktop"), action: "disconnect" }));
+    for (const k of [key, undefined]) {
+      copy.mcpServers.kepler.env.KEPLER_HANDOFF_KEY = k;
+      writeFileSync(config, JSON.stringify(copy));
+      expect(await runner.repair({ packaged: true })).toBeNull();
+      expect(readFileSync(config, "utf8")).toBe(JSON.stringify(copy));
+      expect(getPolicy(dir).connections).toEqual([]);
+      expect(() => accessFor(dir, using(key))).toThrow(KeplerError);
+    }
+    runner.start({ clients: ["claude-desktop"] });
+    expect((await runner.settled())?.clients[0]?.state).toBe("connected");
+    expect(getPolicy(dir).connections).toHaveLength(1);
+  });
+  it("refuses late silent enrollment when restricted between planning and writing", async () => {
+    const dir = freshDataDir();
+    await apply(planChanges(desktop(dir)));
+    const late = desktop(dir, "late");
+    const changes = planChanges(late);
+    const p = getPolicy(dir);
+    savePolicy(dir, { ...p, connections: p.connections.map((c) => ({ ...c, all: false })) });
+    await expect(
+      applyChanges(changes, { silentRepair: true, claude: null, now: new Date() }),
+    ).rejects.toMatchObject({ code: "config_changed" });
+    expect(getPolicy(dir).connections).toHaveLength(1);
+    expect(existsSync(late.desktopConfig as string)).toBe(false);
   });
   it("keeps a binding on repair and rotates missing credentials without losing restrictions", async () => {
     const dir = freshDataDir();

@@ -11,7 +11,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 import { KeplerError } from "../errors.js";
 
@@ -52,12 +52,13 @@ const policy = z.strictObject({
   connections: z.array(connection),
   restricted: z.boolean(),
 });
-export type Policy = z.infer<typeof policy>;
 type Connection = Policy["connections"][number];
 type Grant = Connection["grants"][number];
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
+const snapshot = policy.extend({ revision: hash });
+export type Policy = z.infer<typeof snapshot>;
 const stored = policy
   .extend({
     connections: z.array(connection.extend({ endpoint: hash, digest: hash })),
@@ -73,12 +74,24 @@ type Stored = z.infer<typeof stored>;
 
 const pathOf = (dataDir: string) => join(dataDir, "handoff-access.json");
 
-function read(dataDir: string): Stored {
+function read(dataDir: string, onPending?: (file: string) => void): Stored {
   const path = pathOf(dataDir);
   try {
     const parsed = stored.parse(JSON.parse(readFileSync(path, "utf8")));
     if (parsed.restricted) return parsed;
     if (!lockedDown(path)) return parsed;
+    // A failed first restriction may leave the old file beside a fully written
+    // replacement. Only desktop settings can load the pending selection for retry.
+    if (onPending) {
+      const digest = hash.parse(readFileSync(`${path}.restricted`, "utf8"));
+      const file = `${path}.${digest}`;
+      const text = readFileSync(file, "utf8");
+      const pending = stored.parse(JSON.parse(text));
+      if (sha(text) === digest && pending.restricted) {
+        onPending(file);
+        return pending;
+      }
+    }
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT" && !lockedDown(path)) {
       return { hours: 24, connections: [], restricted: false };
@@ -103,24 +116,56 @@ function lockedDown(path: string): boolean {
 
 // Serialize short read-modify-write operations across the desktop host and CLI.
 // MCP readers see the old file or the new one, never a partial write.
-function update(dataDir: string, edit: (current: Stored) => void): Policy {
+function update(dataDir: string, edit: (current: Stored) => void, desktop = false): Policy {
   const path = pathOf(dataDir);
   const lock = `${path}.lock`;
-  const temp = `${path}.${randomUUID()}`;
   mkdirSync(dataDir, { recursive: true });
   mkdirSync(lock);
+  let temp: string | undefined;
   try {
-    const state = read(dataDir);
+    let retry: string | undefined;
+    const state = read(
+      dataDir,
+      desktop
+        ? (file) => {
+            retry = file;
+          }
+        : undefined,
+    );
     edit(state);
-    writeFileSync(temp, JSON.stringify(state), { flag: "wx", mode: 0o600, flush: true });
+    const text = JSON.stringify(state);
+    temp = `${path}.${randomUUID()}`;
+    writeFileSync(temp, text, { flag: "wx", mode: 0o600, flush: true });
     if (state.restricted && !lockedDown(path)) {
-      writeFileSync(`${path}.restricted`, "", { flag: "wx", mode: 0o600 });
+      const digest = sha(text);
+      const pending = `${path}.${digest}`;
+      renameSync(temp, pending);
+      temp = pending;
+      writeFileSync(`${path}.restricted`, digest, { flag: "wx", mode: 0o600, flush: true });
+      // Keep the pending file available for desktop retry if replacement fails.
+      temp = undefined;
+      try {
+        renameSync(pending, path);
+      } catch {
+        throw new KeplerError(
+          "in_use",
+          "Handoff access is paused. Reopen permissions and save again to finish applying the restriction.",
+        );
+      }
+    } else {
+      renameSync(temp, path);
+      if (retry) {
+        try {
+          unlinkSync(retry);
+        } catch {
+          /* A successful replacement takes precedence over the pending file. */
+        }
+      }
     }
-    renameSync(temp, path);
     return visible(state);
   } finally {
     try {
-      unlinkSync(temp);
+      if (temp) unlinkSync(temp);
     } catch {
       /* renamed or never written */
     }
@@ -128,12 +173,17 @@ function update(dataDir: string, edit: (current: Stored) => void): Policy {
   }
 }
 
-function visible({ connections, ...rest }: Stored): Policy {
-  return { ...rest, connections: connections.map(({ digest: _, endpoint: _endpoint, ...c }) => c) };
+function visible(state: Stored): Policy {
+  const { connections, ...rest } = state;
+  return {
+    ...rest,
+    revision: sha(JSON.stringify(state)),
+    connections: connections.map(({ digest: _, endpoint: _endpoint, ...c }) => c),
+  };
 }
 
 export function getPolicy(dataDir: string): Policy {
-  return visible(read(dataDir));
+  return visible(read(dataDir, () => {}));
 }
 
 function approve(g: Grant, old: Grant[]): Grant {
@@ -153,29 +203,37 @@ function approve(g: Grant, old: Grant[]): Grant {
 
 /** Desktop only. Credentials, names and the legacy-access switch are never assigned from input. */
 export function savePolicy(dataDir: string, input: unknown): Policy {
-  const parsed = policy.safeParse(input);
+  const parsed = snapshot.safeParse(input);
   if (!parsed.success)
     throw new KeplerError("invalid", "Check the Handoff permissions and inactivity period.");
   const { hours, connections } = parsed.data;
-  return update(dataDir, (state) => {
-    const byId = new Map(connections.map((c) => [c.id, c]));
-    const stale = new KeplerError(
-      "config_changed",
-      "The connections changed. Reload Handoff permissions.",
-    );
-    if (byId.size !== connections.length || connections.length !== state.connections.length)
-      throw stale;
-    state.hours = hours;
-    for (const c of state.connections) {
-      const next = byId.get(c.id);
-      if (!next || next.name !== c.name) throw stale;
-      c.all = next.all;
-      c.projects = [...new Set(next.projects)];
-      c.general = next.all || next.general;
-      c.grants = next.grants.map((g) => approve(g, c.grants));
-      if (!c.all) state.restricted = true;
-    }
-  });
+  return update(
+    dataDir,
+    (state) => {
+      const byId = new Map(connections.map((c) => [c.id, c]));
+      const stale = new KeplerError(
+        "config_changed",
+        "Handoff permissions changed. Reload them and try again.",
+      );
+      if (
+        parsed.data.revision !== sha(JSON.stringify(state)) ||
+        byId.size !== connections.length ||
+        connections.length !== state.connections.length
+      )
+        throw stale;
+      state.hours = hours;
+      for (const c of state.connections) {
+        const next = byId.get(c.id);
+        if (!next || next.name !== c.name) throw stale;
+        c.all = next.all;
+        c.projects = [...new Set(next.projects)];
+        c.general = next.all || next.general;
+        c.grants = next.grants.map((g) => approve(g, c.grants));
+        if (!c.all) state.restricted = true;
+      }
+    },
+    true,
+  );
 }
 
 function defaults(id: string, name: string): Connection {
@@ -208,6 +266,24 @@ export interface BindingChange {
   name: string;
   expected: string | undefined;
   digest: string | null;
+  needsReconnect: boolean;
+}
+
+// Resolve the actual directory even when the client has not created its
+// configuration yet. Reading through a directory junction must hit the same policy.
+function canonicalDirectory(path: string): string {
+  const missing: string[] = [];
+  let dir = resolve(path);
+  for (;;) {
+    try {
+      return join(realpathSync.native(dir), ...missing.reverse());
+    } catch (e) {
+      const parent = dirname(dir);
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT" || parent === dir) throw e;
+      missing.push(basename(dir));
+      dir = parent;
+    }
+  }
 }
 
 /** Planning is read-only. A damaged or missing key rotates in place, retaining the user's policy. */
@@ -219,11 +295,15 @@ export function planBinding(
   action: "connect" | "disconnect",
   existing: unknown,
 ) {
-  const path = resolve(config);
+  const path =
+    client === "claude-code"
+      ? canonicalDirectory(config)
+      : join(canonicalDirectory(dirname(config)), basename(config));
   const endpoint = sha(
     JSON.stringify([client, process.platform === "win32" ? path.toLowerCase() : path]),
   );
-  const current = read(dataDir).connections.find((c) => c.endpoint === endpoint);
+  const state = read(dataDir);
+  const current = state.connections.find((c) => c.endpoint === endpoint);
   const expected = current?.digest;
   if (action === "connect" && typeof existing === "string" && sha(existing) === expected) {
     return { key: existing };
@@ -236,14 +316,21 @@ export function planBinding(
     name,
     expected,
     digest: key ? sha(key) : null,
+    needsReconnect: !current && (state.restricted || existing !== undefined),
   };
   return { key, change };
 }
 
-export function commitBinding({ dataDir, endpoint, name, expected, digest }: BindingChange): void {
+export function commitBinding(
+  { dataDir, endpoint, name, expected, digest, needsReconnect }: BindingChange,
+  silentRepair = false,
+): void {
   update(dataDir, (state) => {
     const current = state.connections.find((c) => c.endpoint === endpoint);
-    if (current?.digest !== expected)
+    if (
+      current?.digest !== expected ||
+      (silentRepair && !current && (state.restricted || needsReconnect))
+    )
       throw new KeplerError("config_changed", "This connection changed. Try again.");
     if (!digest) state.connections = state.connections.filter((c) => c.endpoint !== endpoint);
     else if (current) current.digest = digest;
