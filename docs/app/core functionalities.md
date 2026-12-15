@@ -53,7 +53,7 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 | `memory_list(project?, general?, kinds?, pinned?, source?, archived?, changed_since?, changed_before?, ids?, sort?, offset?, limit?, include_body?)` | Lists memories page by page without a query (newest change first, created or title), with a total and the next offset. Snippets by default, full bodies on request (50 a page), or several memories by id. Session summaries are left out unless asked for. Answers "list all my memories". | Proposed 2026-12-08, done |
 | `memory_stats()` | Counts what Kepler holds: memories by kind and source, pinned, archived and general; sessions by client, unsummarized and unfiled; each project's memories, sessions and documents. | Proposed 2026-12-08, done |
 | `memory_get(id)` | One memory in full: body, kind, project, pinned, source, links, the session it came from. | Proposed, done |
-| `memory_save(title, body, kind, project?, pinned?, links?, topic?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. `topic` is only a hint: the result's `topic` says where the memory was filed or why it stayed in the asteroid belt (see Topics). | Proposed, done |
+| `memory_save(title, body, kind, project?, pinned?, links?, topic?, also_topics?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. `topic` is only a hint: the result's `topic` says where the memory was filed or why it stayed in the asteroid belt (see Topics). `also_topics` names existing topics the memory also belongs to; the result's `also` says which it was listed in (see Secondary topics). | Proposed, done |
 | `memory_update(id, title?, body?, kind?, project?, pinned?, reason?)` | Edits a memory, including pinning it and moving it to another project. The old version goes into its history. | Proposed, done |
 | `memory_update_many(ids, project?, pinned?, kind?, archived?, reason?)` | The app's bulk actions: one change to up to 200 memories in one transaction, a history version for each. A wrong id changes nothing; a session summary moves only with its session. | Proposed 2026-12-08, done |
 | `memory_review(id, expected, action, reason, keep?, body?)` | Apply the user's explicit decision to a [tracked conflict](conflicting-memories.md). Obtain the review ID and state with `memory_get`. Both revisions and the reason stay in history. | Agreed, done |
@@ -64,7 +64,7 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 
 ### Topics
 
-Use `topic_list` to inspect assignments, aliases and suggestions. Use `topic_edit` to rename or merge topics, move memories or undo a change. Omit the project for About me.
+Use `topic_list` to inspect assignments, aliases and suggestions. Use `topic_edit` to rename or merge topics, move memories, list them in a second topic (`add_secondary`, `remove_secondary`) or undo a change. Omit the project for About me.
 
 **Topic governance** (issue #28). Every save goes through one back-end rule, so agents can't split a subject into synonymous topics:
 
@@ -74,6 +74,13 @@ Use `topic_list` to inspect assignments, aliases and suggestions. Use `topic_edi
 4. Anything else stays loose in the asteroid belt, fully searchable, with a reason: `no_topics`, `pending`, `no_match`, `ambiguous`, `too_few_members` or `failed`. A placement error never loses the memory.
 
 Saving never creates a topic for an agent. Agents may name topics (`topic_edit new` and `rename`) only when the user allows it in **Settings → Agents → Let agents name topics** (stored as `topics.agentsMayCreate` in `config.json`, off by default; no agent tool can change it). Even then an agent must pass the memories that start a new topic, and the call is refused for a name an existing topic has or had, and when any of those memories clearly belongs to another existing topic. A rename or merge keeps the old name as an alias (migration 0010), and undo restores aliases. Find similar and `topic_list(suggest)` are unchanged.
+
+**Secondary topics** (issue #29, [spec](../specs/2026-12-15-topic-secondary-references-design.md)). A memory has one **home** topic: it decides where the moon orbits, it is the evidence when Kepler files by meaning, and a move changes it. A memory with a home can also be listed in up to 3 **secondary** topics (migration 0012, `topic_ref`), for navigation only: the memory is never copied, and search and `topic_list` return the same memory id under every topic.
+
+1. `topic_edit add_secondary` (ids and `destination`) lists memories in another existing topic of the same scope; `remove_secondary` takes them out. Any agent may do this, like a move, because no topic is created. `memory_save(also_topics)` does it at save time, by a topic's name or old name only, for every caller including the user, and never by meaning.
+2. A loose memory has no secondary topics: moving a memory to the asteroid belt drops them, and so does moving it to another project or turning it into a session summary. A secondary topic is never the home: moving the home onto one replaces it.
+3. Merging topics carries secondary topics to the destination without duplicates, undo restores them, and undo tokens from before 0012 still work. `memory_merge` gives the kept memory the archived one's topics as secondary topics (a loose kept memory takes its home first).
+4. `topic_list` gives each memory its home as `topicId` and its secondary topics as `also`. A memory hit from `memory_search` names its `topic` (or null) and its `alsoIn` topics.
 
 ### 1.2 Links
 
@@ -273,7 +280,7 @@ The central cloud represents About me. Select a project star to browse its topic
 
 Drag horizontally to rotate. Scroll or pinch to zoom. Select a moon to read or edit its memory. The organizer keeps the list available when a moon passes behind its planet.
 
-Use **Topics** to create, rename, split or merge groups and move memories. **Find similar** suggests groups of at least three loose memories with local search vectors. Review the selection before filing. Undo is available for recent edits in the current session, subject to [history limits](../specs/2026-12-14-knowledge-galaxy-design.md#implementation).
+Use **Topics** to create, rename, split or merge groups and move memories. A topic lists the memories it holds as a secondary topic under **Also in this topic**, each with its home and a **Remove** action; **Also list in…** lists selected memories in another topic too. **Find similar** suggests groups of at least three loose memories with local search vectors. Review the selection before filing. Undo is available for recent edits in the current session, subject to [history limits](../specs/2026-12-14-knowledge-galaxy-design.md#implementation).
 
 ### 6.2 Ctrl+K palette *(Agreed)*
 
