@@ -1,14 +1,86 @@
+.viewer {
+  margin: auto;
+  width: min(780px, calc(100vw - 40px));
+  padding: 0;
+  max-height: 88vh;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--text);
+  border: 0;
+  border-radius: calc(2 * var(--radius-window));
+  box-shadow: var(--elevation-window);
+  -webkit-app-region: no-drag;
+}
+.viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.viewer[data-wide="true"] {
+  width: min(1080px, 90vw);
+}
+.viewer::backdrop {
+  background: var(--dim);
+  backdrop-filter: blur(4px);
+}
+.toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 10px 20px;
+  border-bottom: 1px solid var(--edge-1);
+  background: var(--lifted);
+}
+.toolbar strong {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
+}
+.toolbar small {
+  font: 11px var(--font-mono);
+  flex: none;
+  color: var(--tertiary);
+  margin-right: 10px;
+}
+.toolbar button {
+  flex: none;
+}
 .preview {
   min-width: 0;
-  max-height: 58vh;
-  margin-top: 8px;
-  padding: 12px;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: var(--line-width) solid var(--divider);
-  border-radius: var(--radius-well);
   background: var(--panel);
   color: var(--body);
+  padding: 20px;
+  user-select: text;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.viewer[data-wide="true"] .preview {
+  padding: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .viewer[open] {
+    animation: arrive 180ms var(--ease);
+  }
+  .viewer[open]::backdrop {
+    animation: dim var(--dur-fast) var(--ease);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.975) translateY(5px);
+  }
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
 }
 
 .preview :is(img, video, audio, canvas):not([hidden]) {
@@ -18,10 +90,14 @@
 }
 
 .preview :is(img, video) {
-  max-height: 48vh;
+  max-height: calc(88vh - 80px);
   object-fit: contain;
 }
 
+.viewer[data-actual="true"] img {
+  max-height: none;
+  max-width: none;
+}
 .preview :is(audio, video, canvas) {
   width: 100%;
 }
@@ -78,4 +154,17 @@
 .text
   :is(:global(.hljs-string), :global(.hljs-number), :global(.hljs-literal), :global(.hljs-attr)) {
   color: var(--text-secondary);
+}
+
+canvas.thumbnail {
+  width: 78px;
+  flex: none;
+  box-shadow: 0 0 0 1px var(--edge-2);
+  background: var(--well);
+  border-radius: var(--radius-well);
+}
+@container (max-width: 355px) {
+  canvas.thumbnail {
+    width: 50px;
+  }
 }

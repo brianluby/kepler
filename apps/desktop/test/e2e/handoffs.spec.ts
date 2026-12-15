@@ -37,9 +37,20 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
         mimeType: "text/markdown",
         buffer: Buffer.from("**Verified excerpt**"),
       });
-      await w.getByRole("button", { name: "Preview", exact: true }).click();
+      const filename = w.getByText("notes.md", { exact: true });
+      await filename.click();
+      const preview = w.getByRole("dialog", { name: "notes.md" });
+      await expect(preview).toBeVisible();
       await expect(w.getByText("Verified excerpt", { exact: true })).toBeVisible();
-      await w.getByRole("button", { name: "Close preview", exact: true }).click();
+      await w.keyboard.press("Escape");
+      await expect(preview).not.toBeVisible();
+      const trigger = w.getByRole("button", { name: "Preview", exact: true });
+      await expect(trigger).toBeFocused();
+      await w.keyboard.press("Enter");
+      await expect(preview).toBeVisible();
+      await w.mouse.click(8, 8);
+      await expect(preview).not.toBeVisible();
+      await expect(trigger).toBeFocused();
       // One second of 16x16 black VP8 frames, generated locally with ffmpeg.
       const video = Buffer.from(
         "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAI5EU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEyTbuMU6uEHFO7a1OsggIj7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjMuMS4xMDJXQYxMYXZmNjMuMS4xMDJEiYhAj0AAAAAAABZUrmvXrgEAAAAAAABO14EBc8WIsAk4VAaIMnqcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgRC6gRCagQJVsIRVuYEBVe6BAOwBAAAAAAAAAgAAElTDZ/pzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYzLjEuMTAyc3PVY8CLY8WIsAk4VAaIMnpnyKBFo4dFTkNPREVSRIeTTGF2YzYzLjEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnXt54EAo6OBAACAEAIAnQEqEAAQAABHCIWFiIWEiAICAAwNYAD+/6tQgKOVgQD6ALEBAAUQrAAYABhYL/QACAAAo5WBAfQAsQEABRCsABgAGFgv9AAIAACjlYEC7gCxAQAFEKwAGAAYWC/0AAgAABxTu2uRu4+zgQC3iveBAfGCAbHwgQM=",
@@ -87,15 +98,22 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
           .filter({ has: w.getByText(file.name, { exact: false }) })
           .filter({ has: w.getByRole("button", { name: "Preview", exact: true }) })
           .last();
+        if (file.mimeType === "image/png")
+          await expect(w.getByRole("img", { name: `Thumbnail of ${file.name}` })).toBeVisible();
         await row.getByRole("button", { name: "Preview", exact: true }).click();
         if (file.mimeType === "application/pdf")
           await expect(w.getByRole("img", { name: "PDF page 1" })).toBeVisible();
-        else if (file.mimeType === "image/png")
-          await expect(w.getByRole("img", { name: file.name })).toBeVisible();
-        else if (file.mimeType === "text/plain")
+        else if (file.mimeType === "image/png") {
+          const dialog = w.getByRole("dialog", { name: file.name });
+          await expect(dialog.getByRole("img", { name: file.name, exact: true })).toBeVisible();
+          await dialog.getByRole("button", { name: "Actual size" }).click();
+          await dialog.getByRole("button", { name: "Fit to window" }).click();
+        } else if (file.mimeType === "text/plain")
           await expect(w.locator("pre")).toContainText(file.buffer.toString());
         else {
-          const media = w.getByLabel(file.name, { exact: true });
+          const media = w
+            .getByRole("dialog", { name: file.name })
+            .getByLabel(file.name, { exact: true });
           await media.waitFor({ state: "visible", timeout: 3000 });
           await media.evaluate(async (el) => {
             const m = el as HTMLMediaElement;

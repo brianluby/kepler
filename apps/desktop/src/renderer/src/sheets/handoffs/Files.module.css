@@ -52,10 +52,40 @@
   width: 36px;
   height: 40px;
 }
-.fileRow button {
+.openFile,
+.eye {
+  display: flex;
+  align-items: center;
+}
+.openFile {
+  min-width: 0;
+  flex: 1;
+  gap: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border: none;
+  border-radius: var(--radius-well);
+  padding: 7px;
+  margin: -7px;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.eye {
+  gap: 6px;
+  padding: 5px 9px;
   flex: none;
-  font-size: 13px;
-  padding: 6px 9px;
+  font: 13px var(--font-sans);
+  color: var(--text-secondary);
+}
+@media (hover: hover) {
+  .openFile:hover {
+    background: var(--tint-2);
+  }
+  .openFile:hover .eye {
+    color: var(--text);
+  }
 }
 .drop,
 .reference {
@@ -108,14 +138,17 @@
   outline: 2px solid var(--focus);
 }
 @container (max-width: 420px) {
-  .fileRow button span,
+  .eye span,
   .fileName small span:last-child {
     display: none;
   }
   .fileRow {
     gap: 6px;
   }
-  .fileRow button {
-    padding: 5px;
+  .openFile {
+    gap: 8px;
+  }
+  .eye {
+    padding: 4px;
   }
 }

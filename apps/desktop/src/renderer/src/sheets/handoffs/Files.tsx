@@ -1,6 +1,6 @@
 import type { HandoffDetail, HandoffInputs, HandoffResults } from "@kepler/backend/protocol";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
 import {
@@ -11,7 +11,7 @@ import {
   LinkIcon,
   PlusIcon,
 } from "../../components/icons";
-import { AttachmentPreview, canPreview } from "./AttachmentPreview";
+import { AttachmentViewer, canPreview, Thumbnail } from "./AttachmentPreview";
 import { claims, date, message, request, useHandoffs } from "./api";
 import files from "./Files.module.css";
 import s from "./Handoffs.module.css";
@@ -80,45 +80,68 @@ function Evidence({
   historical,
   id,
   detach,
-}: { id: string; detach: () => void } & Props) {
+  thumbnail,
+}: { thumbnail: boolean; id: string; detach: () => void } & Props) {
+  const label = useId();
   const [open, setOpen] = useState(false);
   const revision = historical ? d.revision : undefined;
   const q = useHandoffs("attachment_get", { id: d.id, attachment_id: id, revision });
   const f = q.data;
   if (q.error) return <p role="alert">{message(q.error)}</p>;
   if (!f) return <p>Checking attachment…</p>;
+  const info = (
+    <>
+      {thumbnail ? (
+        <Thumbnail
+          key={JSON.stringify([f.state, f.kind, f.sha256, f.size, f.filename, f.mime])}
+          file={f}
+          handoffId={d.id}
+          fallback={<FileMark file={f} />}
+        />
+      ) : (
+        <FileMark file={f} />
+      )}
+      <span className={files.fileName}>
+        <strong id={label} title={f.filename}>
+          {f.filename}
+        </strong>
+        <small title={`${f.mime} / ${date(f.created_at)}`}>
+          {storageName[f.kind]}
+          {f.size !== null && <span>{bytes(f.size)}</span>}
+          <span>
+            {new Date(f.created_at).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+            })}
+          </span>
+        </small>
+      </span>
+    </>
+  );
   return (
     <div className={files.evidence}>
       <div className={files.fileRow}>
-        <FileMark file={f} />
-        <div className={files.fileName}>
-          <strong title={f.filename}>{f.filename}</strong>
-          <small title={`${f.mime} / ${date(f.created_at)}`}>
-            {storageName[f.kind]}
-            {f.size !== null && <span>{bytes(f.size)}</span>}
-            <span>
-              {new Date(f.created_at).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-              })}
-            </span>
-          </small>
-        </div>
-        {canPreview(f) && (
+        {canPreview(f) ? (
           <button
             type="button"
-            aria-expanded={open}
-            title={open ? "Close preview" : "Preview"}
-            aria-label={open ? "Close preview" : "Preview"}
-            className={controls.button}
-            onClick={() => setOpen(!open)}
+            aria-haspopup="dialog"
+            aria-describedby={label}
+            title={`Preview ${f.filename}`}
+            aria-label="Preview"
+            className={files.openFile}
+            onClick={() => setOpen(true)}
           >
-            <Icon>
-              <path d="M2 12Q12-3 22 12 12 27 2 12Z" />
-              <circle cx="12" cy="12" r="3" />
-            </Icon>
-            <span>{open ? "Close" : "Preview"}</span>
+            {info}
+            <span className={files.eye}>
+              <Icon>
+                <path d="M2 12Q12-3 22 12 12 27 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </Icon>
+              <span>Preview</span>
+            </span>
           </button>
+        ) : (
+          info
         )}
         {editable && (
           <button
@@ -149,9 +172,13 @@ function Evidence({
         <small>Preview unavailable for this format.</small>
       ) : (
         open && (
-          <div className={s.reveal}>
-            <AttachmentPreview file={f} handoffId={d.id} revision={revision} />
-          </div>
+          <AttachmentViewer
+            file={f}
+            handoffId={d.id}
+            revision={revision}
+            close={() => setOpen(false)}
+            size={f.size === null ? undefined : bytes(f.size)}
+          />
         )
       )}
     </div>
@@ -321,10 +348,11 @@ export function Files(props: Props) {
       )}
 
       {d.attachment_ids.length
-        ? d.attachment_ids.map((id) => (
+        ? d.attachment_ids.map((id, index) => (
             <Evidence
               key={id}
               id={id}
+              thumbnail={!props.historical && index < 4}
               {...props}
               detach={() => setConfirm({ id, revision: d.revision })}
             />

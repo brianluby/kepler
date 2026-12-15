@@ -7,8 +7,10 @@ import type {
   RenderTask,
 } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { Component, type ReactNode, useEffect, useRef, useState } from "react";
+import { Component, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import controls from "../../components/controls.module.css";
+import { ClearIcon, Icon } from "../../components/icons";
 import { Markdown } from "../docs/Markdown";
 import styles from "./AttachmentPreview.module.css";
 import { request } from "./api";
@@ -369,23 +371,13 @@ function Pdf({
   );
 }
 
-async function preview(
+async function readPreviewBytes(
   { file, handoffId, revision }: Props,
   signal: AbortSignal,
-  fail: (reason: string) => void,
+  count: number,
 ) {
-  const type = format(file);
   const size = file.size;
-  if (file.state !== "available" || size === null || file.kind === "url")
-    throw new PreviewError(unavailable);
-  if (!type) throw new PreviewError("This file type has no preview.");
-  if (!size) throw new PreviewError("This file is empty.");
-  const text = type.startsWith("text/");
-  const image = type.startsWith("image/");
-  const limit = image ? 8 : type === "application/pdf" ? 16 : 32;
-  if (!text && size > limit * MiB)
-    throw new PreviewError(`This file exceeds the ${limit} MiB preview limit.`);
-  const bytes = new Uint8Array(text ? Math.min(size, textLimit) : size);
+  const bytes = new Uint8Array(count);
   for (let offset = 0; offset < bytes.length; offset += MiB) {
     const length = Math.min(bytes.length - offset, MiB);
     const part = await request("attachment_get", {
@@ -410,6 +402,100 @@ async function preview(
     if (binary.length !== length) throw new PreviewError(damaged);
     for (let i = 0; i < length; i++) bytes[offset + i] = binary.charCodeAt(i);
   }
+
+  return bytes;
+}
+
+// A small, static first frame, even for animated PNGs. The full preview stays opt-in.
+export function Thumbnail({
+  file,
+  handoffId,
+  fallback,
+}: {
+  file: FileInfo;
+  handoffId: string;
+  fallback: ReactNode;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const type = format(file);
+    if (
+      file.kind !== "managed" ||
+      file.state !== "available" ||
+      !file.size ||
+      file.size > 512 * 1024 ||
+      (type !== "image/png" && type !== "image/jpeg")
+    )
+      return;
+    async function draw(size: number, mime: string) {
+      const bytes = await readPreviewBytes({ file, handoffId }, signal, size);
+      const [w, h] = dimensions(bytes, mime);
+      if (!w || !h || w * h > 2_000_000 || Math.max(w, h) > 4096) return;
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: mime }));
+      try {
+        const canvas = ref.current;
+        const ctx = canvas?.getContext("2d");
+        if (signal.aborted || !canvas || !ctx) return;
+        const ratio = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
+        const width = bitmap.width * ratio,
+          height = bitmap.height * ratio;
+        ctx.drawImage(
+          bitmap,
+          (canvas.width - width) / 2,
+          (canvas.height - height) / 2,
+          width,
+          height,
+        );
+        setReady(true);
+      } finally {
+        bitmap.close();
+      }
+    }
+    void draw(file.size, type).catch(() => {
+      /* Keep the file icon on decode or read failure. */
+    });
+    return () => controller.abort();
+  }, [file, handoffId]);
+  return (
+    <>
+      {!ready && fallback}
+      <canvas
+        role="img"
+        aria-label={`Thumbnail of ${file.filename}`}
+        ref={ref}
+        width={156}
+        height={100}
+        hidden={!ready}
+        className={styles.thumbnail}
+      />
+    </>
+  );
+}
+
+async function preview(
+  { file, handoffId, revision }: Props,
+  signal: AbortSignal,
+  fail: (reason: string) => void,
+) {
+  const type = format(file);
+  const size = file.size;
+  if (file.state !== "available" || size === null || file.kind === "url")
+    throw new PreviewError(unavailable);
+  if (!type) throw new PreviewError("This file type has no preview.");
+  if (!size) throw new PreviewError("This file is empty.");
+  const text = type.startsWith("text/");
+  const image = type.startsWith("image/");
+  const limit = image ? 8 : type === "application/pdf" ? 16 : 32;
+  if (!text && size > limit * MiB)
+    throw new PreviewError(`This file exceeds the ${limit} MiB preview limit.`);
+  const bytes = await readPreviewBytes(
+    { file, handoffId, revision },
+    signal,
+    text ? Math.min(size, textLimit) : size,
+  );
   if (text) return textPreview(file, type, bytes, signal);
   if (type === "application/pdf") return pdfPreview(bytes, signal, fail);
   if (image) {
@@ -519,5 +605,72 @@ export function AttachmentPreview(props: Props) {
     <PreviewBoundary key={key}>
       <Contents {...props} />
     </PreviewBoundary>
+  );
+}
+
+export function AttachmentViewer({
+  close,
+  size,
+  ...props
+}: Props & { close: () => void; size?: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [actual, zoom] = useState(false);
+  const type = format(props.file);
+  const image = type?.startsWith("image/");
+  const wide = image || type?.startsWith("video/") || type === "application/pdf";
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    // Native light dismissal also traps focus and restores it to the file row.
+    el.setAttribute("closedby", "any");
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return createPortal(
+    <dialog
+      ref={dialog}
+      className={styles.viewer}
+      data-wide={!!wide}
+      data-actual={actual}
+      aria-modal="true"
+      aria-label={props.file.filename}
+      onCancel={(event) => {
+        // Clear React state before focus returns. Waiting for the queued close
+        // event can swallow an immediate Enter on the restored trigger.
+        event.preventDefault();
+        close();
+      }}
+    >
+      <header className={styles.toolbar}>
+        <strong title={props.file.filename}>{props.file.filename}</strong>
+        {size && <small>{size}</small>}
+        {image && (
+          <button
+            type="button"
+            className={controls.icon}
+            aria-label={actual ? "Fit to window" : "Actual size"}
+            title={actual ? "Fit to window" : "Actual size"}
+            onClick={() => zoom(!actual)}
+          >
+            <Icon>
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6M7 10h6" />
+              {!actual && <path d="M10 7v6" />}
+            </Icon>
+          </button>
+        )}
+        <button
+          type="button"
+          className={controls.icon}
+          aria-label="Close preview"
+          title="Close preview (Esc)"
+          onClick={close}
+        >
+          <ClearIcon />
+        </button>
+      </header>
+      <AttachmentPreview {...props} />
+    </dialog>,
+    document.body,
   );
 }

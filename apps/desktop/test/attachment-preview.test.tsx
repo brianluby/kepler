@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AttachmentPreview,
   canPreview,
+  Thumbnail,
 } from "../src/renderer/src/sheets/handoffs/AttachmentPreview";
 
 type Info = HandoffResults["attachment_get"];
@@ -263,4 +264,33 @@ describe("local attachment previews", () => {
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
     expect(terminate).toHaveBeenCalledTimes(1);
   });
+});
+
+it("only reads small, available managed PNG and JPEG files for thumbnails", async () => {
+  const decode = vi.fn();
+  vi.stubGlobal("createImageBitmap", decode);
+  const f = fixture(
+    "small.png",
+    Buffer.from("89504e470d0a1a0a0000000d494844520000200000002000", "hex"),
+  );
+  const thumb = (file: Info) => (
+    <Thumbnail file={file} handoffId="review" fallback={<span>File icon</span>} />
+  );
+  const { rerender } = render(thumb({ ...f, kind: "local" }));
+  for (const other of [
+    { kind: "url" },
+    { size: 512 * 1024 + 1 },
+    { state: "changed" },
+    { filename: "code.ts" },
+    { filename: "unsafe.svg" },
+    { state: "purged" },
+  ] as const)
+    rerender(thumb({ ...f, ...other }));
+  expect(mocks.read).not.toHaveBeenCalled();
+  await act(async () => {
+    rerender(thumb(f));
+  });
+  expect(mocks.read).toHaveBeenCalledTimes(1);
+  expect(decode).not.toHaveBeenCalled();
+  expect(screen.getByText("File icon")).toBeTruthy();
 });
