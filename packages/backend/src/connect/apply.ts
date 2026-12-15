@@ -16,6 +16,7 @@ import {
 import { basename, dirname, join } from "node:path";
 import type { ClaudeBin } from "../claude-paths.js";
 import { KeplerError } from "../errors.js";
+import { type BindingChange, commitBinding, redactHandoffKeys } from "../handoffs/access.js";
 import { killTree } from "../summarize/run-claude.js";
 import {
   knownMarketplacePath,
@@ -109,7 +110,16 @@ export interface PluginChange {
   after: PluginContent | null;
 }
 
-export type Change = FileChange | McpChange | PluginChange;
+interface RevokeChange {
+  kind: "revoke";
+  path: string;
+  label: string;
+  after: null;
+}
+
+export type Change = (FileChange | McpChange | PluginChange | RevokeChange) & {
+  binding?: BindingChange;
+};
 
 export function isPlainObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -149,12 +159,10 @@ export function readJsonObject(path: string): ReadJson {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch (error) {
-    throw new ConnectFailure(
-      "config_invalid",
-      `${path} is not valid JSON (${(error as Error).message}). Nothing was changed.`,
-      { path },
-    );
+  } catch {
+    throw new ConnectFailure("config_invalid", `${path} is not valid JSON. Nothing was changed.`, {
+      path,
+    });
   }
   if (!isPlainObject(parsed))
     throw new ConnectFailure(
@@ -203,6 +211,8 @@ export type ConnectStep =
   | "verify"; // "Checking that Claude Code can reach Kepler…" (ops-app-only/connect.ts)
 
 export interface ApplyContext {
+  /** Startup repair must never bind a new restricted or revoked connection. */
+  silentRepair?: boolean;
   /** Null when `claude` was not found: an MCP change then fails with a message, and a plugin change only writes or removes its files. */
   claude: ClaudeBin | null;
   now: Date;
@@ -295,7 +305,7 @@ export function claudeFailure(args: string[], run: ClaudeRun): ConnectFailure {
 export function manualMcpCommand(change: McpChange): string {
   const name = change.name ?? "kepler";
   if (!change.after) return `claude mcp remove --scope user ${name}`;
-  return `claude mcp add-json --scope user ${name} '${JSON.stringify(change.after)}'`;
+  return `claude mcp add-json --scope user ${name} '${redactHandoffKeys(JSON.stringify(change.after))}'`;
 }
 
 /** The plugin and marketplace a change is about: Kepler's, or the pre-rename ones. */
@@ -441,7 +451,10 @@ async function writeFile(
     backup = existsSync(change.path)
       ? await withLockRetry(() => backUp(change.path, now), delays)
       : null;
-    await withLockRetry(() => writeFileSync(temp, change.text, "utf8"), delays);
+    await withLockRetry(
+      () => writeFileSync(temp, change.text, { encoding: "utf8", mode: 0o600 }),
+      delays,
+    );
     await withLockRetry(() => renameSync(temp, change.path), delays);
   } catch (error) {
     removeQuietly(temp);
@@ -561,18 +574,15 @@ async function writePlugin(
  */
 export async function applyChange(
   change: Change,
-  { claude, now, claudeTimeoutMs }: ApplyContext,
+  { claude, now, claudeTimeoutMs, silentRepair }: ApplyContext,
 ): Promise<void> {
   if (change.kind === "file") {
     assertUnchanged(change);
     await writeFile(change, now);
-    return;
-  }
-  if (change.kind === "plugin") {
+  } else if (change.kind === "plugin") {
     await writePlugin(change, claude, now, claudeTimeoutMs);
-    return;
-  }
-  await writeMcp(change, claude, claudeTimeoutMs);
+  } else if (change.kind === "mcp") await writeMcp(change, claude, claudeTimeoutMs);
+  if (change.binding) commitBinding(change.binding, silentRepair);
 }
 
 export interface ApplyResult {
@@ -608,7 +618,7 @@ function restore(path: string, backup: string | null): void {
  */
 export async function applyChanges(
   changes: Change[],
-  { claude, now, onStep, claudeTimeoutMs }: ApplyContext,
+  { claude, now, onStep, claudeTimeoutMs, silentRepair }: ApplyContext,
 ): Promise<ApplyResult> {
   const files = changes.filter((c): c is FileChange => c.kind === "file");
   const mcps = changes.filter((c): c is McpChange => c.kind === "mcp");
@@ -643,6 +653,11 @@ export async function applyChanges(
       await writePlugin(change, claude, now, claudeTimeoutMs);
       result.manual.push(...manual);
       if (claude) result.written.push(change.path);
+    }
+    // Activate only after all client writes succeed, inside the existing rollback boundary.
+    for (const change of changes) {
+      if (change.binding) commitBinding(change.binding, silentRepair);
+      if (change.kind === "revoke") result.written.push(change.path);
     }
   } catch (error) {
     for (const change of mcpDone.reverse()) {

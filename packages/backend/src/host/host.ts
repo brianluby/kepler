@@ -103,6 +103,7 @@ import {
   reindexDocsBySlug,
 } from "../ops-app-only/docs.js";
 import { exportEverything } from "../ops-app-only/export.js";
+import { handoff } from "../ops-app-only/handoffs.js";
 import { importBacklog, importStatus, outboundLog, scanNow } from "../ops-app-only/import.js";
 import {
   jobStatus,
@@ -270,6 +271,7 @@ export const BACKUP_CHECK_MS = 60 * 60 * 1000;
 
 /** What `changes` reports after a restore: every table, no single row. */
 const ALL_TABLES = [
+  "handoff",
   "memory",
   "project",
   "project_path",
@@ -328,6 +330,7 @@ function queuesJobs<P, R>(op: (ctx: Context, params: P) => R): (ctx: Context, pa
  * compile error, and HOST_METHODS (below) is what the tests walk.
  */
 const methods: MethodTable = {
+  handoff: async ({ store }, p) => handoff(store, p),
   // Memories
   listMemories: ({ store }, p) => listMemories(store, CALLER, p),
   listMemoryRows: ({ store }, p) => listMemoryRows(store, CALLER, p),

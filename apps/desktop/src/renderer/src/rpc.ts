@@ -53,6 +53,7 @@ export interface RpcOptions {
  * reported as failed (they may still be running in the host): see isStillRunning.
  */
 const LONG_CALLS: ReadonlySet<HostMethod> = new Set<HostMethod>([
+  "handoff",
   "restoreBackup",
   "backupNow",
   "exportEverything",

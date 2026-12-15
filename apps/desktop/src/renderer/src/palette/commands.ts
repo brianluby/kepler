@@ -60,6 +60,7 @@ export const SETTINGS: SettingEntry[] = [
   // Agents, not Claude: Codex, Cursor and the others connect here too. Each entry has one name,
   // the same in the index, on its page and in the palette.
   { section: "agents", title: "Connected agents", group: "Agents" },
+  { section: "handoff-access", title: "Handoff permissions", group: "Agents" },
   { section: "desktop-instructions", title: "Claude Desktop instructions", group: "Agents" },
   { section: "ignored-folders", title: "Ignored folders", group: "Agents" },
   { section: "import", title: "Import history", group: "Agents" },

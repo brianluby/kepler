@@ -175,7 +175,7 @@ export function writePluginFiles(
   ];
   for (const [path, value] of files) {
     mkdirSync(join(path, ".."), { recursive: true });
-    writeFileSync(path, `${pretty(value)}\n`, "utf8");
+    writeFileSync(path, `${pretty(value)}\n`, { encoding: "utf8", mode: 0o600 });
   }
 }
 

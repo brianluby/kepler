@@ -150,6 +150,8 @@ describe("tokens.css", () => {
       ["conflict-attention", "conflict-surface", 4.5],
       ["conflict-confirmed", "panel", 4.5],
       ["conflict-attention", "panel", 4.5],
+      ["handoff-green", "raised", 4.5],
+      ["handoff-purple", "raised", 4.5],
       ["failure-text", "failure-fill", 4.5],
       ["link", "sheet", 4.5],
       ["link", "panel", 4.5],
@@ -176,11 +178,11 @@ describe("tokens.css", () => {
     expect(steps[2]).toBeGreaterThan(steps[1] ?? 1);
   });
 
-  it("scene materials have restrained colour while chrome stays neutral outside conflict states, the accent, failures and logo (greys may lean slightly blue)", () => {
+  it("scene materials have restrained colour while chrome stays neutral outside PR and conflict states, the accent, failures and logo (greys may lean slightly blue)", () => {
     // brand-*: an agent's logo keeps its brand colour, as a logo only (Agreed 2026-12-14). The
     // agents' data colours (agent-*) are greys now, so they are checked like every other grey.
     const hued =
-      /^(ramp-|sun|conflict-(attention|surface|outline|confirmed)$|failure|accent|link|about-me|no-project|brand-)/;
+      /^(ramp-|sun|handoff-(green|purple)$|conflict-(attention|surface|outline|confirmed)$|failure|accent|link|about-me|no-project|brand-)/;
     for (const [name, value] of Object.entries(base)) {
       if (hued.test(name) || !/^#[0-9a-f]{6}$/i.test(value)) continue;
       const [r, g, b] = rgb(value);

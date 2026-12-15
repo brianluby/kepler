@@ -710,6 +710,18 @@ describe("B-30: the briefing keeps a blank line between sections", () => {
 
 /** Every tool and its required parameters, as before the handler parsed its own input. */
 const REQUIRED: Record<string, string> = {
+  handoff_list: "",
+  handoff_create: "title",
+  handoff_get: "id",
+  handoff_history: "id",
+  handoff_claim: "expected_version,id",
+  handoff_update: "expected_version,id,patch",
+  handoff_release: "expected_version,id",
+  handoff_complete: "expected_version,id",
+  handoff_archive: "expected_version,id",
+  handoff_attachment_add: "expected_version,id,kind",
+  handoff_attachment_remove: "attachment_id,expected_version,id",
+  handoff_attachment_get: "attachment_id,id",
   memory_briefing: "",
   memory_search: "query",
   memory_list: "",

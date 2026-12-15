@@ -7,6 +7,7 @@ import { FirstRun } from "../first-run/FirstRun";
 import { Palette } from "../palette/Palette";
 import { clearDraft } from "../panel/drafts";
 import { ReadingPanel } from "../panel/ReadingPanel";
+import { useHandoffs } from "../sheets/handoffs/api";
 import { MoonMenu } from "../space/MoonMenu";
 import { tourOpen, useAppState } from "../state/app-state";
 import { Tour } from "../tour/Tour";
@@ -30,6 +31,7 @@ import { useShortcuts } from "./useShortcuts";
  */
 export function Shell({ space }: { space?: ReactNode }) {
   const [state, dispatch] = useAppState();
+  const handoffCount = useHandoffs("list", { limit: 1 }).data?.total;
   const counts = useDockCounts();
   const skillCount = useSkillStats().data?.installed;
   // Bumped when a new memory's draft is thrown away, so the next new memory starts empty.
@@ -50,6 +52,7 @@ export function Shell({ space }: { space?: ReactNode }) {
             sessions: counts.sessions,
             projects: counts.projects,
             skills: skillCount,
+            handoffs: handoffCount,
           }}
         />
         <div className={styles.content}>

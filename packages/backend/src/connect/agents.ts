@@ -281,6 +281,7 @@ export interface AgentPlanInput {
   electronAsNode?: boolean;
   keplerJs: string;
   dataDir: string;
+  handoffKey?: string;
 }
 
 /** The command an agent's entry runs: this build's Kepler, saving into `dataDir`, saying which agent it is. */
@@ -290,6 +291,7 @@ export function agentCommand({
   electronAsNode,
   keplerJs,
   dataDir,
+  handoffKey,
 }: Omit<AgentPlanInput, "env">): Required<McpCommand> {
   return {
     command: nodeExe,
@@ -298,6 +300,7 @@ export function agentCommand({
       ...(electronAsNode ? { [RUN_AS_NODE]: "1" } : {}),
       KEPLER_DATA_DIR: dataDir,
       KEPLER_CLIENT: agent,
+      ...(handoffKey ? { KEPLER_HANDOFF_KEY: handoffKey } : {}),
     },
   };
 }

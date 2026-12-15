@@ -57,6 +57,7 @@ export interface ClaudeCodePlanInput {
   platform?: NodeJS.Platform;
   keplerJs: string;
   dataDir: string;
+  handoffKey?: string;
   /** Where Claude Code keeps its user-scope MCP servers. Default: `.claude.json` next to the claude home. */
   claudeJsonPath?: string;
   /** Claude's folders are redirected to a sandbox: `claude` gets the claude home as CLAUDE_CONFIG_DIR. */
@@ -121,6 +122,7 @@ export function keplerMcpEntry({
   nodeExe,
   keplerJs,
   dataDir,
+  handoffKey,
   electronAsNode,
 }: ClaudeCodePlanInput): McpEntry {
   return {
@@ -131,6 +133,7 @@ export function keplerMcpEntry({
       ...(electronAsNode ? { [RUN_AS_NODE]: "1" } : {}),
       KEPLER_DATA_DIR: dataDir,
       KEPLER_CLIENT: "claude-code",
+      ...(handoffKey ? { KEPLER_HANDOFF_KEY: handoffKey } : {}),
     },
   };
 }

@@ -29,6 +29,7 @@ import { assertWritable, openStore, type Store } from "../db/open.js";
 import { DB_FILE } from "../db/paths.js";
 import { KeplerError } from "../errors.js";
 import { plainError } from "../plain-errors.js";
+import { reclaim } from "./handoff-storage.js";
 
 export interface BackupInfo {
   /** Absolute path of the backup file. */
@@ -135,6 +136,9 @@ export async function backupNow(
     const copy = new Database(partial);
     try {
       copy.pragma("journal_mode = delete");
+      // A restored snapshot must never revive possession of an old claim.
+      if (copy.prepare("select 1 from sqlite_master where name='handoff'").get())
+        copy.exec("update handoff set claim_digest=hex(randomblob(32)) where status='in_progress'");
     } finally {
       copy.close();
     }
@@ -145,6 +149,12 @@ export async function backupNow(
     throw error;
   }
   if (options.prune !== false) pruneBackups(store.dataDir, readConfig(store.dataDir).backups.keep);
+  if (options.prune !== false)
+    try {
+      reclaim(store);
+    } catch {
+      /* Incomplete retention information. Retry on the next backup. */
+    }
   return { path };
 }
 

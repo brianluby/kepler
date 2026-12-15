@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld("kepler", {
   /** The app version and the data and logs folders. */
   appInfo: () => ipcRenderer.invoke("kepler:app:info"),
   /** Opens the folder picker. The chosen folder, or null if cancelled. Rejects for a network folder. */
+  pickHandoffPath: (folder: boolean): Promise<string | null> =>
+    ipcRenderer.invoke("kepler:handoff:pick", folder).catch(sentence),
   pickFolder: (purpose?: "link" | "export"): Promise<string | null> =>
     ipcRenderer.invoke("kepler:folder:pick", purpose).catch(sentence),
   /** Opens a file picker for claude.exe. The chosen file, or null if cancelled. */

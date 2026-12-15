@@ -86,6 +86,7 @@ export function createQueryClient(): QueryClient {
  * names only its `from` memory, a document only its own id.
  */
 const AFFECTED: Record<string, { byId: string[]; always: string[] }> = {
+  handoff: { always: ["handoffs"], byId: [] },
   // A memory is also shown inside projects (count, pinned), session detail and search results.
   memory: {
     byId: ["memory", "memoryHistory"],

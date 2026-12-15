@@ -2,6 +2,16 @@
 
 ## 2026-12-15
 
+**Builder.** [Session continuity](specs/2026-12-15-handoffs-design.md#continuing-in-another-session) uses briefing guidance and MCP reminders to keep drafts distinct from approvals and release unfinished work before waiting for input. Clients that skip the briefing can use an optional project instruction. Kepler does not change client approval settings.
+
+**Agreed.** [Cross-agent continuation](specs/2026-12-15-handoffs-design.md#continuing-in-another-session) shows who created and claimed a handoff, prioritizes remaining work and previews evidence on demand. Copying a prompt shares the ID and fixed instructions only. The receiving agent uses its own MCP permissions and claim.
+
+**Agreed.** [Handoff explanations and tasks](specs/2026-12-15-handoffs-design.md#writing-for-the-next-person) pair a plain-language outcome with concrete developer context and checks. Keep the Overview task card, a separate Tasks tab, a defined tab background and the shared animated project icons in project lists and selectors.
+
+**Agreed.** [Handoffs](specs/2026-12-15-handoffs-design.md#browsing-and-linked-pull-requests) uses neutral controls with selected status colors. Show linked GitHub pull requests in green for open, purple for merged and red for closed. Refresh public status when browsing by default and allow offline use in Handoff permissions.
+
+**Agreed.** [Structured Handoffs](specs/2026-12-15-handoffs-design.md) preserve unfinished work across platforms. Require an objective or remaining work, within one project or General. Support configurable connection access, explicit takeover after inactivity, automatic archiving on succession, individual file and folder approvals, local previews and history with desktop-only purge.
+
 **Proposed.** [Secondary topics](specs/2026-12-15-topic-secondary-references-design.md) (issue #29). A memory keeps one home topic (where it orbits, the evidence for filing by meaning, what a move changes) and may be listed in up to 3 secondary topics, for navigation only and never copied. True many-to-many was set aside: it would blur each topic's evidence for filing by meaning, which was calibrated for one home, and would change every one-row-per-memory reader and the galaxy layout. Secondary topics are never chosen by meaning and never create a topic, for any caller.
 
 **Agreed.** [Local contradiction detection](specs/2026-12-15-local-contradictions-design.md) checks existing and changed individual memories in the background. Session summaries supply context only. The user decides in chat or in Kepler. A colored top-bar widget opens review over the current page. Settings holds the detector controls.

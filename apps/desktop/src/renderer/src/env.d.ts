@@ -38,6 +38,7 @@ interface Window {
     setOnboarding?(patch: Onboarding): Promise<Onboarding>;
     appInfo(): Promise<AppInfo>;
     /** Opens the folder picker, titled for linking (the default) or exporting. The chosen folder, or null if cancelled. */
+    pickHandoffPath?(folder: boolean): Promise<string | null>;
     pickFolder(purpose?: "link" | "export"): Promise<string | null>;
     pickClaudeExe(): Promise<string | null>;
     /** Shows a folder in Explorer. Rejects, with a sentence to show, when it isn't a folder. */

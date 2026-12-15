@@ -109,6 +109,10 @@ export const BACKUP_COPY = {
 };
 
 export const OUTBOUND_COPY = {
+  handoffs: {
+    title: "Pull request status",
+    help: "When you browse Handoffs, Kepler checks linked PRs on GitHub using the owner, repository and PR number. Turn this off in Handoff permissions.",
+  },
   summaries: {
     title: "Summaries",
     help: "Each session's transcript goes to Claude, on your subscription.",

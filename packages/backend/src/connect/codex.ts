@@ -28,6 +28,7 @@ export interface CodexPlanInput {
   electronAsNode?: boolean;
   keplerJs: string;
   dataDir: string;
+  handoffKey?: string;
 }
 
 const LABEL = "Codex config";
@@ -126,6 +127,11 @@ function read(path: string): string | null {
   return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
 
+export function codexHandoffKey(path: string): string | undefined {
+  const body = tableBody(splitText(read(path) ?? "").lines, "[mcp_servers.kepler.env]");
+  return body?.join("\n").match(/^\s*KEPLER_HANDOFF_KEY\s*=\s*"([^"]+)"/m)?.[1];
+}
+
 function change(path: string, before: string | null, after: string): TextFileChange[] {
   if (before === after) return [];
   return [{ kind: "file", path, label: LABEL, before, after, text: after, raw: true }];
@@ -142,6 +148,7 @@ export function planCodex({
   electronAsNode,
   keplerJs,
   dataDir,
+  handoffKey,
 }: CodexPlanInput): TextFileChange[] {
   const before = read(configPath);
   const split = splitText(before?.replace(/^﻿/, "") ?? "");
@@ -152,6 +159,7 @@ export function planCodex({
     ["KEPLER_DATA_DIR", dataDir],
     ["KEPLER_CLIENT", "codex"],
   ];
+  if (handoffKey) env.push(["KEPLER_HANDOFF_KEY", handoffKey]);
   const block = [
     "[mcp_servers.kepler]",
     `command = ${tomlString(nodeExe)}`,

@@ -226,6 +226,16 @@ app.whenReady().then(async () => {
     return { version: app.getVersion(), dataDir: paths.dataDir, logsDir: log.dir };
   });
 
+  ipcMain.handle("kepler:handoff:pick", async (_event, folder: unknown) => {
+    const result = await dialog.showOpenDialog({
+      title: folder === true ? "Choose a folder for Handoffs" : "Choose a file for Handoffs",
+      properties: [folder === true ? "openDirectory" : "openFile"],
+    });
+    if (result.canceled) return null;
+    const path = result.filePaths[0];
+    if (!path || /^[\\/]{2}/.test(path)) throw new Error("Choose a local path.");
+    return path;
+  });
   ipcMain.handle("kepler:folder:pick", (event, purpose: unknown) =>
     pickFolder(
       BrowserWindow.fromWebContents(event.sender),

@@ -6,6 +6,7 @@ import type { Store } from "../db/open.js";
 import { appendLog } from "../logs.js";
 import { type Caller, CONNECT_CLIENTS } from "../types.js";
 import { docTools } from "./tools/docs.js";
+import { HANDOFF_GUIDANCE, handoffTools } from "./tools/handoffs.js";
 import { linkTools } from "./tools/links.js";
 import { memoryTools } from "./tools/memory.js";
 import { projectTools } from "./tools/projects.js";
@@ -49,11 +50,9 @@ function summarizerSessionOf(env: Env): string | undefined {
 const SUMMARIZER_INSTRUCTIONS =
   "You are writing memory for one finished session. Write the session summary once, first. Then search before saving, and save only lasting facts, preferences and decisions.";
 
-export const INSTRUCTIONS = `${SAVE_GUIDANCE}
+export const INSTRUCTIONS = `${HANDOFF_GUIDANCE}\n\n${SAVE_GUIDANCE}\n\n${DESKTOP_GUIDANCE}`;
 
-${DESKTOP_GUIDANCE}`;
-
-export const ALL_TOOLS: ToolDef[] = [
+const sharedTools: ToolDef[] = [
   ...memoryTools,
   ...linkTools,
   ...topicTools,
@@ -62,6 +61,8 @@ export const ALL_TOOLS: ToolDef[] = [
   ...docTools,
   ...skillTools,
 ];
+
+export const ALL_TOOLS = [...sharedTools, ...handoffTools(process.env, () => "unknown")];
 
 /** The background worker is kicked at most this often per server. */
 const KICK_INTERVAL_MS = 30_000;
@@ -113,7 +114,18 @@ export function createMcpServer({
     server,
     store,
     caller,
-    summarizerSession ? summarizerTools(summarizerSession) : ALL_TOOLS,
+    summarizerSession
+      ? summarizerTools(summarizerSession)
+      : [
+          ...sharedTools,
+          ...handoffTools(
+            env,
+            () =>
+              server.server.getClientVersion()?.name.slice(0, 128) ||
+              env.KEPLER_CLIENT ||
+              "unknown",
+          ),
+        ],
     onWrite,
     { strict: !summarizerSession },
   );

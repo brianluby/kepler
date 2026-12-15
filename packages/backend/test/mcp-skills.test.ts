@@ -129,6 +129,43 @@ describe("skill tools (real kepler.js mcp over stdio)", () => {
     store.close();
   });
 
+  it("keeps skill ids, observes changes and never copies skill instructions into a handoff", async () => {
+    const dir = await seededDataDir();
+    const client = await connect(dir);
+    const store = openStore({ dataDir: dir });
+    try {
+      const skill = getSkill(store, "user", { skill: "sneaky" });
+      const created = json(
+        await client.callTool({
+          name: "handoff_create",
+          arguments: {
+            title: "Audit",
+            general: true,
+            objective: "Review the source",
+            required_skills: [skill.id],
+            used_skills: [skill.id],
+          },
+        }),
+      );
+      const read = async () =>
+        json(await client.callTool({ name: "handoff_get", arguments: { id: created.id } }));
+      const current = await read();
+      expect(current).toMatchObject({ resources: [{ id: skill.id, state: "current" }] });
+      expect(JSON.stringify(current)).not.toContain(INJECTION);
+      store.db.prepare("update skill set content_hash=? where id=?").run("new", skill.id);
+      store.db
+        .prepare("update skill_install set content_hash=? where skill_id=?")
+        .run("new", skill.id);
+      expect(await read()).toMatchObject({ resources: [{ state: "changed" }] });
+      store.db.prepare("delete from skill_install where skill_id=?").run(skill.id);
+      const missing = await read();
+      expect(missing).toMatchObject({ resources: [{ state: "unavailable" }] });
+      expect(JSON.stringify(missing)).not.toContain("sneaky");
+    } finally {
+      store.close();
+      await client.close();
+    }
+  });
   it("answers a plain sentence for a wrong call", async () => {
     const dir = await seededDataDir();
     const client = await connect(dir);

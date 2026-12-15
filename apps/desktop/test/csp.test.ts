@@ -24,13 +24,15 @@ describe("contentSecurityPolicy", () => {
     expect(csp).not.toMatch(UNSAFE_EVAL);
   });
 
-  it("refuses WebAssembly compilation and workers (planet surfaces are plain WebP, not KTX2)", () => {
+  it("refuses WebAssembly compilation and blob workers (planet surfaces are plain WebP, not KTX2)", () => {
     // The KTX2 transcoder needs 'wasm-unsafe-eval' and blob workers; Agreed 2026-12-04: keep the
     // policy strict instead.
     for (const dev of [false, true]) {
       const csp = contentSecurityPolicy({ dev });
       expect(csp).not.toContain("wasm-unsafe-eval");
       expect(csp).not.toContain("worker-src");
+      expect(csp).toMatch(/(?:^|; )media-src blob:;/);
+      expect(csp).not.toMatch(/script-src[^;]*blob:/);
     }
   });
 
