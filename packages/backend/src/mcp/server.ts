@@ -6,6 +6,7 @@ import type { Store } from "../db/open.js";
 import { appendLog } from "../logs.js";
 import { type Caller, CONNECT_CLIENTS } from "../types.js";
 import { docTools } from "./tools/docs.js";
+import { handoffTools } from "./tools/handoffs.js";
 import { linkTools } from "./tools/links.js";
 import { memoryTools } from "./tools/memory.js";
 import { projectTools } from "./tools/projects.js";
@@ -53,7 +54,7 @@ export const INSTRUCTIONS = `${SAVE_GUIDANCE}
 
 ${DESKTOP_GUIDANCE}`;
 
-export const ALL_TOOLS: ToolDef[] = [
+const sharedTools: ToolDef[] = [
   ...memoryTools,
   ...linkTools,
   ...topicTools,
@@ -62,6 +63,8 @@ export const ALL_TOOLS: ToolDef[] = [
   ...docTools,
   ...skillTools,
 ];
+
+export const ALL_TOOLS = [...sharedTools, ...handoffTools(process.env, () => "unknown")];
 
 /** The background worker is kicked at most this often per server. */
 const KICK_INTERVAL_MS = 30_000;
@@ -113,7 +116,18 @@ export function createMcpServer({
     server,
     store,
     caller,
-    summarizerSession ? summarizerTools(summarizerSession) : ALL_TOOLS,
+    summarizerSession
+      ? summarizerTools(summarizerSession)
+      : [
+          ...sharedTools,
+          ...handoffTools(
+            env,
+            () =>
+              server.server.getClientVersion()?.name.slice(0, 128) ||
+              env.KEPLER_CLIENT ||
+              "unknown",
+          ),
+        ],
     onWrite,
     { strict: !summarizerSession },
   );

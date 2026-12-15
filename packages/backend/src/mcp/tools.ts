@@ -181,7 +181,11 @@ function listing(def: ToolDef, strict: boolean) {
   };
 }
 
-type ToolResult = { content: { type: "text"; text: string }[]; isError?: true };
+type ToolResult = {
+  structuredContent?: Record<string, unknown>;
+  content: { type: "text"; text: string }[];
+  isError?: true;
+};
 const refusal = (text: string): ToolResult => ({
   isError: true,
   content: [{ type: "text", text }],
@@ -234,8 +238,15 @@ export function registerTools(
       const unknown = unknownParams(args as Record<string, unknown>, def);
       if (unknown) return refusal(unknown);
     }
+    const handoff = def.name.startsWith("handoff_");
     const parsed = def.input.safeParse(args, { reportInput: true });
-    if (!parsed.success) return refusal(errorText(parsed.error));
+    if (!parsed.success)
+      return handoff
+        ? {
+            ...refusal(errorText(parsed.error)),
+            structuredContent: { code: "invalid", message: errorText(parsed.error) },
+          }
+        : refusal(errorText(parsed.error));
     try {
       let result = await def.op(store, caller(), parsed.data);
       if (def.writes) {
@@ -248,6 +259,11 @@ export function registerTools(
         const had = (result as { note?: unknown }).note;
         result = { ...result, note: typeof had === "string" ? `${had} ${note}` : note };
       }
+      if (handoff)
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          structuredContent: result as Record<string, unknown>,
+        };
       const text =
         result === undefined
           ? "OK"
@@ -256,6 +272,26 @@ export function registerTools(
             : JSON.stringify(result, null, 2);
       return { content: [{ type: "text" as const, text }] };
     } catch (error) {
+      if (handoff) {
+        const message =
+          error instanceof KeplerError ||
+          error instanceof z.ZodError ||
+          error instanceof NewerSchemaError
+            ? errorText(error)
+            : "Handoff operation failed. Check local storage and permissions.";
+        return {
+          ...refusal(message),
+          structuredContent: {
+            code:
+              error instanceof KeplerError
+                ? error.code
+                : error instanceof z.ZodError
+                  ? "invalid"
+                  : "failed",
+            message,
+          },
+        };
+      }
       return refusal(errorText(error));
     }
   };
