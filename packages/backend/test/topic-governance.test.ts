@@ -596,7 +596,7 @@ describe("edge cases the review asked about", () => {
     });
   });
 
-  it("migrates a version 9 database with topics to 11 and keeps them", async () => {
+  it("migrates a version 9 database with topics to 12 and keeps them", async () => {
     const dataDir = freshDataDir();
     let store = openStore({ dataDir });
     const before = await (async () => {
@@ -609,7 +609,7 @@ describe("edge cases the review asked about", () => {
     store.close();
     store = openStore({ dataDir });
     try {
-      expect(store.db.pragma("user_version", { simple: true })).toBe(11);
+      expect(store.db.pragma("user_version", { simple: true })).toBe(12);
       expect(listTopics(store, "user", {})).toEqual(before);
       const r = await save(store, "codex", "After the upgrade #auth");
       expect(r.topic).toMatchObject({ status: "assigned", by: "meaning" });

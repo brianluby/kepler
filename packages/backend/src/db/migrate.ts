@@ -10,6 +10,7 @@ import m0008 from "./migrations/0008_skills.sql";
 import m0009 from "./migrations/0009_topics.sql";
 import m0010 from "./migrations/0010_topic_aliases.sql";
 import m0011 from "./migrations/0011_conflict_reviews.sql";
+import m0012 from "./migrations/0012_handoffs.sql";
 
 /** Numbered migrations, in order. Index + 1 is the schema version it brings the database to. */
 const MIGRATIONS: readonly string[] = [
@@ -25,6 +26,7 @@ const MIGRATIONS: readonly string[] = [
   m0010,
   // Earlier #28 checkouts may only have created the alias table. Both steps are idempotent.
   `${m0010}\n${m0011}`,
+  m0012,
 ];
 
 /** The schema version this code was written for. */
