@@ -45,6 +45,7 @@ import {
 } from "./connect-notes";
 import { ErrorText, Section } from "./Section";
 import settings from "./settings.module.css";
+import { TopicPermissionRow } from "./TopicPermissionRow";
 
 // Settings → Connected agents (and first run's Connect step), on the one connect store (area 1,
 // part 2): no button until presence is known; one list with a row per agent on this PC (its bare
@@ -605,6 +606,7 @@ export function AgentsSection({ bare, firstRun }: { bare?: boolean; firstRun?: b
         )}
         <ErrorText error={locateError} />
       </div>
+      {!bare && <TopicPermissionRow />}
     </Section>
   );
 }

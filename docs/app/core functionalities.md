@@ -53,7 +53,7 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 | `memory_list(project?, general?, kinds?, pinned?, source?, archived?, changed_since?, changed_before?, ids?, sort?, offset?, limit?, include_body?)` | Lists memories page by page without a query (newest change first, created or title), with a total and the next offset. Snippets by default, full bodies on request (50 a page), or several memories by id. Session summaries are left out unless asked for. Answers "list all my memories". | Proposed 2026-12-08, done |
 | `memory_stats()` | Counts what Kepler holds: memories by kind and source, pinned, archived and general; sessions by client, unsummarized and unfiled; each project's memories, sessions and documents. | Proposed 2026-12-08, done |
 | `memory_get(id)` | One memory in full: body, kind, project, pinned, source, links, the session it came from. | Proposed, done |
-| `memory_save(title, body, kind, project?, pinned?, links?, topic?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. | Proposed, done |
+| `memory_save(title, body, kind, project?, pinned?, links?, topic?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. `topic` is only a hint: the result's `topic` says where the memory was filed or why it stayed in the asteroid belt (see Topics). | Proposed, done |
 | `memory_update(id, title?, body?, kind?, project?, pinned?, reason?)` | Edits a memory, including pinning it and moving it to another project. The old version goes into its history. | Proposed, done |
 | `memory_update_many(ids, project?, pinned?, kind?, archived?, reason?)` | The app's bulk actions: one change to up to 200 memories in one transaction, a history version for each. A wrong id changes nothing; a session summary moves only with its session. | Proposed 2026-12-08, done |
 | `memory_review(id, expected, action, reason, keep?, body?)` | Apply the user's explicit decision to a [tracked conflict](conflicting-memories.md). Obtain the review ID and state with `memory_get`. Both revisions and the reason stay in history. | Agreed, done |
@@ -64,7 +64,16 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 
 ### Topics
 
-Use `topic_list` to inspect assignments and request suggestions. Use `topic_edit` to create, rename, split or merge topics, move memories or undo a change. Omit the project for About me. Pass a topic name to `memory_save` to file a new memory immediately.
+Use `topic_list` to inspect assignments, aliases and suggestions. Use `topic_edit` to rename or merge topics, move memories or undo a change. Omit the project for About me.
+
+**Topic governance** (issue #28). Every save goes through one back-end rule, so agents can't split a subject into synonymous topics:
+
+1. A `topic` hint that names an existing topic in the memory's own scope, or one of its old names (aliases), files the memory there. Case, spaces, hyphens and underscores don't matter (`Front-end` = `front end`); anything else does (`Release 1.2` is not `Release 12`). Only the user (the app) can create a topic by naming it when saving.
+2. Otherwise the memory's vector is compared with the embedded memories of each topic in its scope. A topic's score is the mean similarity of its 3 closest members, or of its closest tenth when that is more. The memory is filed only when one topic scores at least 0.425, is at least 0.06 ahead of the runner-up, and has at least 3 embedded members. These are initial values measured on a small labelled set (`packages/backend/scripts/topic-routing.ts`), not a proven accuracy.
+3. A memory saved without a vector (every save in the app, which never loads the model, and any save before the model is installed) is marked and judged by the same rule once, when it is embedded, unless it was placed by hand or moved to another project first.
+4. Anything else stays loose in the asteroid belt, fully searchable, with a reason: `no_topics`, `pending`, `no_match`, `ambiguous`, `too_few_members` or `failed`. A placement error never loses the memory.
+
+Saving never creates a topic for an agent. Agents may name topics (`topic_edit new` and `rename`) only when the user allows it in **Settings → Agents → Let agents name topics** (stored as `topics.agentsMayCreate` in `config.json`, off by default; no agent tool can change it). Even then an agent must pass the memories that start a new topic, and the call is refused for a name an existing topic has or had, and when any of those memories clearly belongs to another existing topic. A rename or merge keeps the old name as an alias (migration 0010), and undo restores aliases. Find similar and `topic_list(suggest)` are unchanged.
 
 ### 1.2 Links
 

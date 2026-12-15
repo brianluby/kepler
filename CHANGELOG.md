@@ -10,9 +10,32 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ### New
 
-- Turn on local checks in Settings → Conflict detection. Choose a smaller English model or a multilingual model for English and Vietnamese. Kepler scans existing memories and checks later saves in the background.
-- Open the top-bar alert to compare the original claims, dates, sources and available session context. Resolve a conflict in Kepler or tell your agent what to do. Both paths record the decision and reason.
-- Agents flag relevant disagreements before relying on a claim. The app reserves colored alerts for stronger, important cases and confirmed disputes.
+- **Check memories for conflicts on your device.** In Settings → Conflict detection, choose a
+  smaller English model or a multilingual model for English and Vietnamese. Kepler checks existing
+  memories, then new and edited ones in the background. Checks span all topics and the asteroid
+  belt within a project. General memory stays separate.
+- **Review both sides from the top bar.** Compare the original text, sources, dates and available
+  session context. Amber highlights important possible conflicts and red marks confirmed ones.
+  Confirm a conflict, dismiss a false alarm, leave it open or decide how to resolve it. Kepler
+  records your decision and reason. Neither claim wins automatically.
+- **Resolve conflicts in chat.** Agents receive warnings on relevant reads and briefings and are
+  asked to show you both claims. The new `memory_review` tool applies your decision after you choose.
+
+### Changed
+
+- **Agents keep topics tidy instead of multiplying them.** When Claude Code, Codex, Claude Desktop
+  or the session summarizer saves a memory, Kepler files it under an existing topic whose name (or
+  old name) matches, or whose memories it clearly resembles. If no topic fits clearly, the memory
+  waits in the asteroid belt, still fully searchable. Saving no longer creates topics, so agents
+  can't end up with Auth, Login and Authentication side by side. Renamed and merged topics remember
+  their old names. Memories you write in the app are filed the same way once Kepler has read them.
+  Agents can create or rename topics only if you turn on **Settings → Agents → Let agents name
+  topics**.
+- **For MCP clients:** the `topic` argument of `memory_save` is now a hint and never creates a
+  topic; the result says where the memory went and why (`topic.status`, `by` or `reason`).
+  `topic_edit new` and `rename` need the user's permission, `new` needs the ids of the memories that
+  start the topic, and both are refused for a name a topic has or had. `topic_list` shows each
+  topic's old names as `aliases`.
 
 ## 0.1.0-beta.3 (2026-12-14)
 

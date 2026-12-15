@@ -38,6 +38,7 @@ describe("readConfig", () => {
       summarizer: DEFAULTS,
       backups: { daily: true, keep: 7 },
       skills: SKILL_DEFAULTS,
+      topics: { agentsMayCreate: false },
     });
   });
 
@@ -75,6 +76,7 @@ describe("readConfig", () => {
       summarizer: DEFAULTS,
       backups: { daily: true, keep: 7 },
       skills: SKILL_DEFAULTS,
+      topics: { agentsMayCreate: false },
     });
     expect(readFileSync(join(dir, "logs", "config.log"), "utf8")).toMatch(/config\.json/);
   });
@@ -89,6 +91,22 @@ describe("readConfig", () => {
     expect(lines).toHaveLength(1);
   });
 
+  it("lets agents create topics only for a real true (issue #28)", () => {
+    const dir = freshDataDir();
+    for (const [value, expected] of [
+      [true, true],
+      ["true", false],
+      [1, false],
+      [undefined, false],
+    ] as const) {
+      writeFileSync(
+        join(dir, "config.json"),
+        JSON.stringify({ topics: { agentsMayCreate: value } }),
+      );
+      expect(readConfig(dir).topics.agentsMayCreate).toBe(expected);
+    }
+  });
+
   it("gives the defaults for JSON that is not an object", () => {
     const dir = freshDataDir();
     writeFileSync(join(dir, "config.json"), "[1,2]");
@@ -96,6 +114,7 @@ describe("readConfig", () => {
       summarizer: DEFAULTS,
       backups: { daily: true, keep: 7 },
       skills: SKILL_DEFAULTS,
+      topics: { agentsMayCreate: false },
     });
   });
 });

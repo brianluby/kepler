@@ -186,6 +186,8 @@ beforeEach(() => {
     repairConnections: () => null,
     jobStatus: () => null,
     claudeStatus: () => null,
+    getTopicSettings: () => ({ agentsMayCreate: false }),
+    setTopicSettings: (p) => p,
   };
   for (const fn of Object.values(kepler)) fn.mockReset();
   kepler.openConfigFile.mockResolvedValue();
@@ -1747,5 +1749,26 @@ describe("busy buttons and the keyboard (fix round 1)", () => {
     await user.keyboard(" ");
     expect(called("connectAll")).toHaveLength(1);
     expect(called("planConnection")).toHaveLength(0);
+  });
+});
+
+describe("letting agents name topics (topic governance)", () => {
+  it("is off by default, and the checkbox writes the setting through the app", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const box = await within(section()).findByRole("checkbox", { name: "Let agents name topics" });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    host.handlers.getTopicSettings = () => ({ agentsMayCreate: true });
+    await user.click(box);
+    await waitFor(() =>
+      expect(called("setTopicSettings").map((c) => c.params)).toEqual([{ agentsMayCreate: true }]),
+    );
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
+  });
+
+  it("isn't in first-run setup", async () => {
+    renderSection(true);
+    await within(screen.getByRole("region")).findByText("2 on this PC");
+    expect(screen.queryByRole("checkbox", { name: "Let agents name topics" })).toBeNull();
   });
 });

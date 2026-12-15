@@ -130,6 +130,9 @@ describe("migrations", () => {
         "skill_install",
         "skill_fts",
         "skill_vec",
+        "topic",
+        "topic_member",
+        "topic_alias",
       ]),
     );
     expect(SCHEMA_VERSION).toBe(11);

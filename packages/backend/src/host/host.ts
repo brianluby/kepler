@@ -122,6 +122,7 @@ import {
 } from "../ops-app-only/skills.js";
 import { memoryNeighbours, spaceScene } from "../ops-app-only/space.js";
 import { setSummaryModel, summaryModel } from "../ops-app-only/summarizer.js";
+import { setTopicSettings, topicSettings } from "../ops-app-only/topic-settings.js";
 import { plainError } from "../plain-errors.js";
 import { listSkillSources, pluginWatchTargets, type SkillSource } from "../skills/sources.js";
 import {
@@ -502,6 +503,8 @@ const methods: MethodTable = {
   },
   getBackupSettings: ({ store }) => backupSettings(store),
   setBackupSettings: ({ store }, p) => setBackupSettings(store, p),
+  getTopicSettings: ({ store }) => topicSettings(store),
+  setTopicSettings: ({ store }, p) => setTopicSettings(store, p),
 
   // Import history and what leaves this PC
   importStatus: ({ store }) => importStatus(store),

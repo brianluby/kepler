@@ -6,7 +6,7 @@ export const topicTools: ToolDef[] = [
     name: "topic_list",
     title: "List memory topics",
     description:
-      "List a project's topics and active memory titles with their assignment ids. Omit project for About me. Unassigned memories have a null topicId. Reuse an existing topic when saving related memories. With suggest=true, review groups of at least three loose memories with similar local search vectors. Name coherent groups with topic_edit new and pass id=null to protect existing placements.",
+      "List a project's topics (with their old names as aliases) and active memory titles with their assignment ids. Omit project for About me. Unassigned memories have a null topicId and sit in the asteroid belt. Pass an existing topic's name as memory_save's topic hint. With suggest=true, review groups of at least three loose memories with similar local search vectors and suggest names to the user; only the user creates topics unless they have allowed agents to.",
     input: listTopicsInput,
     op: listTopics,
     writes: false,
@@ -15,7 +15,7 @@ export const topicTools: ToolDef[] = [
     name: "topic_edit",
     title: "Organize memory topics",
     description:
-      "Create a topic with new, split by passing ids to new, rename, move memories, merge topics or undo an edit using its undoId. Use topic_list first. Keep each topic specific to a subject within one project. Omit project for About me. Moving without a destination returns memories to the asteroid belt. Memory text and history are preserved.",
+      "Move memories, merge topics or undo an edit using its undoId. Use topic_list first. Moving without a destination returns memories to the asteroid belt. A merge or rename keeps the old name as an alias. new (with the ids of the memories that start it) and rename work only when the user has allowed agents to name topics, and are refused for a name a topic has or had, or for memories that clearly belong to another topic: move them there instead. Omit project for About me. Memory text and history are preserved.",
     input: editTopicInput,
     op: editTopic,
     writes: true,

@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { openStore, type Store } from "../src/db/open.js";
 import { linkMemories } from "../src/ops/links.js";
@@ -11,11 +13,19 @@ import {
 import { createProject } from "../src/ops/projects.js";
 import { editTopic, listTopics } from "../src/ops/topics.js";
 import { spaceScene } from "../src/ops-app-only/space.js";
+import type { Caller } from "../src/types.js";
 import { freshDataDir, freshStore, saved } from "./helpers.js";
 
-async function note(store: Store, title: string, topic?: string, project?: string) {
+// The user (the app) may name a new topic when saving; agents can't (topic-governance.test.ts).
+async function note(
+  store: Store,
+  title: string,
+  topic?: string,
+  project?: string,
+  caller: Caller = "user",
+) {
   return saved(
-    await saveMemory(store, "codex", {
+    await saveMemory(store, caller, {
       title,
       body: "Details about " + title,
       project,
@@ -31,13 +41,14 @@ it("reuses names per project and preserves the same star, topic and memory refer
   try {
     const { id: project } = createProject(store, "user", { name: "Garden" });
     const a = await note(store, "Soil acidity", "Soil", "Garden");
-    const b = await note(store, "Compost", "soil", project);
+    // An agent's hint reaches the same topic by name, whatever its case.
+    const b = await note(store, "Compost", "soil", project, "codex");
     const c = await note(store, "Garden plans", undefined, project);
     const d = await note(store, "Home", "Soil");
     const initial = listTopics(store, "user", { project });
     expect(initial.topics).toHaveLength(1);
     const t = initial.topics[0];
-    expect(t).toMatchObject({ name: "Soil", projectId: project, creator: "codex" });
+    expect(t).toMatchObject({ name: "Soil", projectId: project, creator: "user" });
     expect(initial.memories.find((m) => m.id === c)?.topicId).toBeNull();
     expect(listTopics(store, "codex", {}).topics[0]?.id).not.toBe(t?.id);
     expect(spaceScene(store).galaxy?.links).toEqual([]);
@@ -113,6 +124,11 @@ it("rejects stale changes, mixed scopes and invalid edits atomically", async () 
   expect(() => editTopic(store, "user", { action: "move", ids: [a], id: null })).toThrow();
   expect(list()).toEqual(original);
   const change = editTopic(store, "user", { action: "rename", id, name: "Supplies" });
+  // Another client's later edit: an agent rename, which needs the user's permission.
+  writeFileSync(
+    join(store.dataDir, "config.json"),
+    JSON.stringify({ topics: { agentsMayCreate: true } }),
+  );
   const undo = { action: "undo" as const, undoId: change.undoId ?? "" };
   expect(() => editTopic(store, "codex", undo)).toThrow();
   editTopic(store, "codex", { action: "rename", id, name: "Inventory" });

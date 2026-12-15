@@ -2,8 +2,10 @@
 
 import { type Store, writeTx } from "../db/open.js";
 import { selectedModel } from "../db/reviews.js";
+import { placePending } from "../db/topics.js";
 import { enqueue } from "../jobs/queue.js";
 import type { JobHandler } from "../jobs/worker.js";
+import { appendLog } from "../logs.js";
 import { embed, embedderAvailable, MODEL_ID } from "./model.js";
 
 const vec = (v: Float32Array): Buffer => Buffer.from(v.buffer, v.byteOffset, v.byteLength);
@@ -56,6 +58,13 @@ export const embedMemory: JobHandler = async (store, payload) => {
           .get(memoryId)
       )
         enqueue(store.db, "check_conflicts", { memoryId });
+      // A memory saved without a vector gets its one look at the topics now (topic governance).
+      // In a savepoint: a failure leaves it loose and keeps the vector.
+      try {
+        store.db.transaction(() => placePending(store.db, memoryId, v as Float32Array))();
+      } catch (error) {
+        appendLog(store.dataDir, "topics.log", `placing ${memoryId} failed: ${String(error)}`);
+      }
     }
   });
   return "done";

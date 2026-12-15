@@ -1,8 +1,19 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
+import { readConfig } from "../config.js";
 import { foldProjectName, oneLine } from "../db/fold.js";
 import { type Store, writeTx } from "../db/open.js";
-import { findTopic, insertTopic, topicRows } from "../db/topics.js";
+import {
+  claimTopicName,
+  findTopic,
+  insertTopic,
+  matchTopicName,
+  setAliases,
+  storedVector,
+  type Topic,
+  topicJudge,
+  topicRows,
+} from "../db/topics.js";
 import { KeplerError } from "../errors.js";
 import type { Caller } from "../types.js";
 import { resolveProject } from "./projects.js";
@@ -39,8 +50,17 @@ export const editTopicInput = scope.extend({
 export type EditTopicInput = z.input<typeof editTopicInput>;
 export type TopicResult = { topicId: string | null; undoId: string | null };
 type State = ReturnType<typeof topicRows>;
+// A topic with no old names hashes as it did before migration 0010, so undo tokens issued
+// before the upgrade keep working.
 const signature = (state: State) =>
-  createHash("sha256").update(JSON.stringify(state)).digest("hex");
+  createHash("sha256")
+    .update(
+      JSON.stringify({
+        ...state,
+        topics: state.topics.map(({ aliases, ...t }) => (aliases?.length ? { ...t, aliases } : t)),
+      }),
+    )
+    .digest("hex");
 
 function owner(store: Store, ref?: string) {
   if (!ref) return null;
@@ -136,6 +156,44 @@ export function editTopic(store: Store, caller: Caller, raw: EditTopicInput): To
     const assign = db.prepare(
       "insert into topic_member(memory_id,topic_id,actor) values(?,?,?) on conflict(memory_id) do update set topic_id=excluded.topic_id, actor=excluded.actor",
     );
+    // Topic governance (issue #28): the user organizes freely. An agent may create a topic only
+    // with the user's permission, never a second name for a subject that already has a topic.
+    const agent = caller !== "user";
+    function refuseSynonym(topics: readonly Topic[], name: string) {
+      const taken = matchTopicName(topics, name);
+      if (taken)
+        throw new KeplerError(
+          "conflict",
+          `The topic "${taken.topic.name}" (${taken.topic.id}) already has that name${taken.by === "alias" ? " as an old name" : ""}. Use it instead: move memories there with topic_edit move.`,
+        );
+    }
+    /** Naming a topic (new or rename) is the user's call unless they let agents do it. */
+    function requirePermission() {
+      if (!readConfig(store.dataDir).topics.agentsMayCreate)
+        throw new KeplerError(
+          "denied",
+          "Only the user names topics. Suggest the name to the user and ask them to create or rename the topic in Kepler, or to allow agents to name topics in Settings; don't change Kepler's settings yourself. Until then, use an existing topic or leave memories loose.",
+        );
+    }
+    function guardAgentTopic(name: string, ids: Set<string>, sources: Map<string, string>) {
+      requirePermission();
+      if (!ids.size) return invalid("Pass the ids of the memories that start the topic.");
+      refuseSynonym(before.topics, name);
+      // A memory that clearly belongs to another existing topic belongs there, not in a new one.
+      // Each is judged without its own topic, so moving memories somewhere first and then
+      // splitting them off doesn't get around this.
+      const judge = topicJudge(db, projectId);
+      for (const id of ids) {
+        const vector = storedVector(db, id);
+        const placed = vector ? judge(vector, sources.get(id)) : null;
+        if (!placed?.topicId) continue;
+        const match = local(placed.topicId);
+        throw new KeplerError(
+          "conflict",
+          `Memory ${id} matches the existing topic "${match.name}" (${match.id}). Move it there with topic_edit move instead of starting a new topic with it.`,
+        );
+      }
+    }
     if (input.action === "undo") {
       const undo = db
         .prepare(
@@ -161,11 +219,21 @@ export function editTopic(store: Store, caller: Caller, raw: EditTopicInput): To
       const duplicate = findTopic(db, projectId, name);
       if (duplicate && duplicate.id !== source.id)
         throw new KeplerError("conflict", "There is already a topic with that name.");
+      if (agent) {
+        requirePermission();
+        refuseSynonym(
+          before.topics.filter((t) => t.id !== source.id),
+          name,
+        );
+      }
       db.prepare("update topic set name=?,folded=? where id=?").run(
         name,
         foldProjectName(name),
         source.id,
       );
+      // The old name keeps leading here, so a client that still uses it can't start a twin.
+      setAliases(db, { id: source.id, name }, [...source.aliases, source.name]);
+      claimTopicName(db, projectId, source.id, name);
       topicId = source.id;
     } else if (input.action === "merge") {
       const source = local(input.id);
@@ -177,18 +245,26 @@ export function editTopic(store: Store, caller: Caller, raw: EditTopicInput): To
         source.id,
       );
       db.prepare("delete from topic where id=?").run(source.id);
+      const destination = local(topicId);
+      setAliases(db, destination, [...destination.aliases, source.name, ...source.aliases]);
     } else {
       const ids = new Set(input.ids ?? []);
       if (input.action === "move" && !ids.size) return invalid("Choose memories to move.");
-      if (input.action === "new") topicId = insertTopic(db, projectId, input.name ?? "", caller);
-      else if (input.destination) topicId = local(input.destination).id;
       const sources = new Map(before.members.map((m) => [m.memoryId, m.topicId]));
+      if (input.action === "new") {
+        if (agent) guardAgentTopic(input.name ?? "", ids, sources);
+        topicId = insertTopic(db, projectId, input.name ?? "", caller);
+        claimTopicName(db, projectId, topicId, input.name ?? "");
+      } else if (input.destination) topicId = local(input.destination).id;
       const drop = db.prepare("delete from topic_member where memory_id=?");
+      // A placement made here, even to the belt, is final: no later look by meaning.
+      const settled = db.prepare("delete from topic_pending where memory_id=?");
       for (const id of ids) {
         if (!eligible(id)) return invalid("Only active memories in this project can be assigned.");
         if (input.id !== undefined && (sources.get(id) ?? null) !== input.id) return changed();
         if (topicId) assign.run(id, topicId, caller);
         else drop.run(id);
+        settled.run(id);
       }
     }
     // An undo restores only organization metadata. Never overwrite another

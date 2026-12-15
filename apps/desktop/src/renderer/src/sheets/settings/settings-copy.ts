@@ -79,6 +79,12 @@ export const DATA_FOLDER_COPY = {
   open: "Open data folder",
 };
 
+export const TOPIC_COPY = {
+  title: "Let agents name topics",
+  hint: "When on, connected agents can create and rename topics. Saving a memory never creates one, and an agent still can't give a subject a second name.",
+  off: "Off: agents file memories into your topics or leave them loose.",
+};
+
 export const BACKUP_COPY = {
   /** What a backup leaves out: the one thing nobody should count on it for. */
   excludes: "Not included: project documents and transcripts.",

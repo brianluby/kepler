@@ -14,10 +14,11 @@ import {
   reviewWarnings,
   withWarnings,
 } from "../db/reviews.js";
-import { fileNewMemory } from "../db/topics.js";
+import { placeMemory, type TopicPlacement, unassigned } from "../db/topics.js";
 import { embed, embedderAvailable } from "../embed/model.js";
 import { KeplerError } from "../errors.js";
 import { enqueue } from "../jobs/queue.js";
+import { appendLog } from "../logs.js";
 import { DUPLICATE_SIMILARITY, nearestMemory } from "../search/vector.js";
 import {
   CALLERS,
@@ -60,7 +61,7 @@ export const saveMemoryInput = z.object({
     .max(80)
     .optional()
     .describe(
-      "Existing or new short subject name within this project. Reuse an established topic where possible. Omit for a loose memory.",
+      "Short subject name within this project, as a hint. Kepler files the memory under the existing topic with this name or an old name of it, or under the topic its meaning clearly matches; otherwise it stays loose in the asteroid belt. Saving never creates a topic.",
     ),
   title: z.string().trim().min(1).max(200).describe(TITLE_TEXT),
   body: z.string().trim().min(1).max(20_000).describe(BODY_TEXT),
@@ -97,7 +98,7 @@ export const saveMemoryInput = z.object({
 export type SaveMemoryInput = z.input<typeof saveMemoryInput>;
 
 export type SaveResult =
-  | { status: "saved"; memory: Memory }
+  | { status: "saved"; memory: Memory; topic: TopicPlacement }
   | { status: "duplicate"; existing: Memory; hint: string };
 
 const SIMILAR_HINT =
@@ -190,13 +191,14 @@ export async function saveMemory(
   const input = saveMemoryInput.parse(raw);
   input.title = oneLine(input.title);
   assertNotSummaryKind(input.kind);
+  // Also made under force: topic placement needs it even when the duplicate check is skipped.
   let vector: Float32Array | null = null;
-  if (vectorCheck && !input.force && embedderAvailable(store.dataDir)) {
+  if (vectorCheck && embedderAvailable(store.dataDir)) {
     try {
       const text = [input.title, input.body].join("\n"); // as embedMemory builds it
       vector = (await embed(store.dataDir, [text], "passage"))[0] ?? null;
     } catch {
-      vector = null; // no model right now: the title check still runs
+      vector = null; // no model right now: the title check still runs, topics match by name only
     }
   }
   return writeTx(store, () => {
@@ -236,12 +238,27 @@ export async function saveMemory(
       reason: input.reason,
       sessionId: boundSessionId,
     });
-    if (input.topic) fileNewMemory(store.db, projectId, memory.id, input.topic, caller);
+    // A savepoint: if placement fails, only it is undone and the memory stays saved, loose.
+    let topic: TopicPlacement;
+    try {
+      topic = store.db.transaction(() =>
+        placeMemory(store.db, {
+          projectId,
+          memoryId: memory.id,
+          hint: input.topic,
+          vector,
+          caller,
+        }),
+      )();
+    } catch (error) {
+      appendLog(store.dataDir, "topics.log", `placing ${memory.id} failed: ${String(error)}`);
+      topic = unassigned("failed");
+    }
     if (boundSessionId) insertLink(store.db, caller, memory.id, boundSessionId, "derived_from");
     for (const link of input.links ?? []) {
       insertLink(store.db, caller, memory.id, link.to, link.kind);
     }
-    return { status: "saved", memory };
+    return { status: "saved", memory, topic };
   });
 }
 

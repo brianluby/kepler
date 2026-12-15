@@ -1,7 +1,7 @@
 // The messages between the renderer and the app's back-end host, over a MessagePort.
 // Type-only: the renderer imports this file for types and never loads back-end code.
 
-import type { BackupConfig } from "../config.js";
+import type { BackupConfig, TopicsConfig } from "../config.js";
 import type { ConnectStep } from "../connect/apply.js";
 import type { RestartResult } from "../connect/desktop-process.js";
 import type {
@@ -117,6 +117,7 @@ import type {
   SummaryModelChoice,
   SummaryModelInput,
 } from "../ops-app-only/summarizer.js";
+import type { TopicSettingsInput } from "../ops-app-only/topic-settings.js";
 import type {
   ConfigAgent,
   ConnectClient,
@@ -230,6 +231,8 @@ export type {
   SummaryModelChoice,
   SummaryModelInput,
   SummaryState,
+  TopicSettingsInput,
+  TopicsConfig,
   UnlinkMemoriesInput,
   UpdateMemoryInput,
   UpdateProjectInput,
@@ -408,6 +411,9 @@ export interface HostApi {
   /** Daily backup on or off, and how many to keep (config.json). */
   getBackupSettings(params: NoParams): BackupConfig;
   setBackupSettings(params: BackupSettingsInput): BackupConfig;
+  /** Whether agents may name topics (topic_edit new and rename); off by default. App-only. */
+  getTopicSettings(params: NoParams): TopicsConfig;
+  setTopicSettings(params: TopicSettingsInput): TopicsConfig;
 
   // Import history and what leaves this PC
   /** When the last sweep ran, how many sessions are imported and summarized, and how many older ones `importBacklog` would queue. Reads only. */

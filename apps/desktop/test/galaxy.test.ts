@@ -67,6 +67,7 @@ function sample() {
         projectId: "p",
         creator: "user",
         slot,
+        aliases: [],
       })),
       members: [
         { memoryId: "a", topicId: "first", actor: "codex" },
