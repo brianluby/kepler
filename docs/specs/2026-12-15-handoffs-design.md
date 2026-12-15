@@ -73,6 +73,8 @@ Settings → Handoff permissions lists connections and controls the inactivity i
 
 ## Continuing in another session
 
+MCP guidance asks agents to save meaningful work that needs another session, for example before a context limit or a blocked transition. Routine conversation, completed work and closing a session alone do not warrant a handoff. On a request to continue, read the supplied ID or search the relevant scope and compare objectives. Clarify ambiguous matches. Before creating, check drafts, open and claimed work. Update the matching record with the required claim and revision, then release it when handing back unfinished work. Reserve successors for distinct next phases. These are instructions for agents. Kepler does not automatically create, claim or merge records.
+
 The reader distinguishes the creator from the current claimant. The activity timestamp and takeover deadline come from the saved claim. Eligibility never transfers ownership by itself. A new session needs its own claim even if the agent names match.
 
 For open work, **Copy prompt** writes fixed MCP instructions and the stable handoff ID to the clipboard. The receiving agent retrieves the current revision with `handoff_get`, reviews the evidence it can access and uses `handoff_claim` before making changes. The copied text contains no saved prose, attachment data, claim token or connection key. Copying never claims work or starts a session. A blocked clipboard opens a manual copy dialog. Publish a draft or release a held claim to make work available for this flow. Completed and archived handoffs have no copy action.

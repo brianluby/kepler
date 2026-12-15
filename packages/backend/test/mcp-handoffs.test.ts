@@ -90,6 +90,23 @@ it("describes self-contained work and preserves task instructions and checks acr
   try {
     const { tools } = await writer.listTools();
     expect(writer.getInstructions()).toContain("without the chat");
+    const instructions = writer.getInstructions();
+    const description = (action: string) =>
+      tools.find((t) => t.name === `handoff_${action}`)?.description;
+    for (const text of [instructions, description("list")]) {
+      expect(text).toContain("asks to continue");
+      expect(text).toContain("handoff_list");
+      expect(text).toContain("handoff_get");
+      expect(text).toContain("Ask if ambiguous");
+    }
+    for (const text of [instructions, description("create")]) {
+      expect(text).toContain("only when meaningful work remains");
+      expect(text).toContain("without a status filter");
+      expect(text).toContain("handoff_claim");
+      expect(text).toContain("handoff_update");
+    }
+    expect(description("update")).toContain("same ID");
+    expect(description("update")).toContain("handoff_release");
     const create = tools.find((t) => t.name === "handoff_create");
     expect(create?.description).toContain("plain language");
     expect(create?.inputSchema.properties?.tasks).toMatchObject({
@@ -121,6 +138,10 @@ it("describes self-contained work and preserves task instructions and checks acr
       patch: { tasks: tasks.map((t) => ({ ...t, done: true })) },
     });
     expect(patch.revision).toBe(3);
+    expect(await call(writer, "list", { general: true })).toMatchObject({
+      total: 1,
+      items: [{ id, status: "in_progress", revision: 3 }],
+    });
     expect(await call(reader, "get", { id })).toMatchObject({ tasks: [{ ...task, done: true }] });
     expect(await call(writer, "history", { id, revision: 1 })).toMatchObject({
       snapshot: { tasks: [{ ...task, done: false }] },
