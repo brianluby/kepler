@@ -720,6 +720,12 @@ describe("topic placement and local conflict review", () => {
       return [0.05, 0.05];
     });
     expect(compared).toBe(3);
+    // A later edit must not silently retry a failed assignment.
+    store.db.exec("drop trigger failed_filing");
+    updateMemory(store, "user", { id: candidate.id, body: "Updated sign in #auth" });
+    await drain({ store, handlers: embedHandlers });
+    expect(memberOf(store, candidate.id)).toBeNull();
+    expect(store.db.prepare("select count(*) from topic_pending").pluck().get()).toBe(0);
   });
   it("keeps pending placement and the new scope consistent across a project move", async () => {
     const store = freshStore();

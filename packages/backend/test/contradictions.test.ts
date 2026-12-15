@@ -22,6 +22,7 @@ import { setEmbedderForTests } from "../src/embed/model.js";
 import { drain } from "../src/jobs/worker.js";
 import { createMcpServer } from "../src/mcp/server.js";
 import { getBriefing } from "../src/ops/briefing.js";
+import { linkPath } from "../src/ops/folders.js";
 import { linkMemories, mergeMemories, unlinkMemories } from "../src/ops/links.js";
 import { forgetMemory, restoreMemory, saveMemory, updateMemory } from "../src/ops/memory.js";
 import { archiveProject, createProject, getProject, restoreProject } from "../src/ops/projects.js";
@@ -483,6 +484,34 @@ it.skipIf(!process.env.KEPLER_NLI_TIMINGS)(
   180000,
 );
 
+it.each([false, true])(
+  "guards a folder link moving disputed memories (both in session: %s)",
+  async (both) => {
+    const { store, a, b, decision } = await detected();
+    const { session, summary } = saveSessionSummary(store, "codex", {
+      title: "Backups",
+      summary: "Options",
+    });
+    const project = createProject(store, "user", { name: "Workspace" }).id;
+    const path = store.dataDir;
+    store.db.prepare("update session set cwd=? where id=?").run(path, session.id);
+    const attach = store.db.prepare("update memory set session_id=? where id=?");
+    attach.run(session.id, a.id);
+    if (both) attach.run(session.id, b.id);
+    reviewConflict(store, "user", { ...decision, action: "confirm" });
+    expect(() => linkPath(store, "codex", { project, path })).toThrow(/conflict/);
+    expect(getProject(store, "user", { project }).paths).toEqual([]);
+    expect(getMemory(store.db, summary.id)?.projectId).toBeNull();
+    expect(getMemory(store.db, a.id)?.projectId).toBeNull();
+    expect(reviewPage(store, { offset: 0 })?.row.state).toBe("confirmed");
+    expect(() => updateMemory(store, "codex", { id: a.id, body: "Overwrite" })).toThrow(/conflict/);
+    expect(linkPath(store, "user", { project, path }).filedSessions).toBe(1);
+    expect(getMemory(store.db, a.id)?.projectId).toBe(project);
+    expect(getMemory(store.db, b.id)?.projectId).toBe(both ? project : null);
+    expect(reviewCounts(store).total).toBe(0);
+  },
+);
+
 it("keeps confirmed links while a project is hidden and invalidates both history views across clients", async () => {
   const store = freshStore();
   setEmbedderForTests(conceptEmbedder);
@@ -497,6 +526,8 @@ it("keeps confirmed links while a project is hidden and invalidates both history
   const common = { id: row.id, reason: "Discussed with user" };
   reviewConflict(store, "user", { ...common, expected: "possible", action: "confirm" });
   archiveProject(store, "user", { project });
+  expect(() => updateMemory(store, "codex", { id: a.id, body: "Overwrite" })).toThrow(/conflict/);
+  expect(() => forgetMemory(store, "codex", { id: b.id })).toThrow(/conflict/);
   for (const kind of [undefined, "conflicts_with"] as const) {
     expect(() => unlinkMemories(store, "codex", { from: a.id, to: b.id, kind })).toThrow(
       /memory_review/,

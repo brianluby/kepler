@@ -59,9 +59,8 @@ export const embedMemory: JobHandler = async (store, payload) => {
       )
         enqueue(store.db, "check_conflicts", { memoryId });
       // A memory saved without a vector gets its one look at the topics now (topic governance).
-      // In a savepoint: a failure leaves it loose and keeps the vector.
       try {
-        store.db.transaction(() => placePending(store.db, memoryId, v as Float32Array))();
+        placePending(store.db, memoryId, v as Float32Array);
       } catch (error) {
         appendLog(store.dataDir, "topics.log", `placing ${memoryId} failed: ${String(error)}`);
       }

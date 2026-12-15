@@ -8,17 +8,21 @@ export function selectedModel(db: Db): ModelChoice {
   const value = db.prepare("select value from meta where key='conflict_model'").pluck().get();
   return value === "small" || value === "multi" ? value : "off";
 }
-export const eligible = (m: string) => `${m}.kind!='session_summary' and ${m}.archived=0
- and not exists(select 1 from project p where p.id=${m}.project_id and p.archived=1)
+const activeClaim = (m: string) => `${m}.kind!='session_summary' and ${m}.archived=0
  and not ${hasLiveReplacer(m)}`;
+const visibleProject = (m: string) =>
+  `not exists(select 1 from project p where p.id=${m}.project_id and p.archived=1)`;
+export const eligible = (m: string) => `${activeClaim(m)} and ${visibleProject(m)}`;
 export const revision = (m: string) =>
   `coalesce((select v.version from memory_version v where v.memory_id=${m}.id and not exists(
  select 1 from memory_version prev where prev.memory_id=v.memory_id and prev.version=v.version-1
  and prev.title=v.title and prev.body=v.body and prev.kind=v.kind and prev.project_id is v.project_id
  and prev.archived=v.archived) order by v.version desc limit 1),0)`;
-export const openReviews = `from conflict_review r join memory x on x.id=r.a join memory y on y.id=r.b
- where x.project_id is y.project_id and ${eligible("x")} and ${eligible("y")}
+// Hiding a project pauses alerts. It must never give an agent permission to edit a disputed claim.
+const unresolved = `from conflict_review r join memory x on x.id=r.a join memory y on y.id=r.b
+ where x.project_id is y.project_id and ${activeClaim("x")} and ${activeClaim("y")}
  and (r.state='confirmed' or (r.state='possible' and r.model=(select value from meta where key='conflict_model')))`;
+export const openReviews = `${unresolved} and ${visibleProject("x")}`;
 export type OpenReview = {
   id: string;
   a: string;
@@ -90,7 +94,7 @@ export function reviewHistory(db: Db, id: string) {
   }[];
 }
 export function protectDispute(db: Db, id: string) {
-  if (db.prepare(`select 1 ${openReviews} and (r.a=? or r.b=?) limit 1`).get(id, id))
+  if (db.prepare(`select 1 ${unresolved} and (r.a=? or r.b=?) limit 1`).get(id, id))
     throw new KeplerError(
       "invalid",
       "This memory has an open conflict. Show both claims and use memory_review with the user's decision before replacing, merging or archiving it.",

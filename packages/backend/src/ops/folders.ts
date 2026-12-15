@@ -4,10 +4,10 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { folderContains, matchProjectForCwd, normalizeFolder } from "../db/folders.js";
-import { writeVersion } from "../db/memory-rows.js";
 import { type Store, writeTx } from "../db/open.js";
 import { KeplerError } from "../errors.js";
 import type { Caller } from "../types.js";
+import { applyMemoryUpdate } from "./memory.js";
 import { resolveProject } from "./projects.js";
 
 export const linkInput = z.object({
@@ -68,14 +68,16 @@ function fileSessions(
   const memories = db.prepare(
     `select id from memory where session_id = ? and (project_id is not ? or scope != 'project')`,
   );
-  const moveMemory = db.prepare(
-    `update memory set project_id = :project, scope = 'project', updated_at = :now where id = :id`,
-  );
   for (const s of sessions) {
     fileSession.run({ project: project.id, now, id: s.id });
     for (const m of memories.all(s.id, project.id) as { id: string }[]) {
-      moveMemory.run({ project: project.id, now, id: m.id });
-      writeVersion(db, m.id, caller, `session filed under ${project.name}`);
+      applyMemoryUpdate(
+        db,
+        caller,
+        m.id,
+        { projectId: project.id },
+        `session filed under ${project.name}`,
+      );
     }
   }
   return sessions.length;

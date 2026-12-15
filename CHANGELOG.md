@@ -37,6 +37,13 @@ those headings into coloured tags. A tag with no section here makes no release.
   start the topic, and both are refused for a name a topic has or had. `topic_list` shows each
   topic's old names as `aliases`.
 
+### Fixed
+
+- If automatic filing fails, the memory stays in the asteroid belt. Editing it later no longer
+  retries the failed assignment. The memory remains searchable and eligible for conflict checks.
+- Linking a folder through an agent cannot move disputed memories out of review. Archiving a
+  project hides its alerts while keeping those memories protected from agent edits.
+
 ## 0.1.0-beta.3 (2026-12-14)
 
 ### New
