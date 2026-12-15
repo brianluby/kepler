@@ -1,0 +1,42 @@
+.copy {
+  min-width: 118px;
+}
+@container (max-width: 570px) {
+  .copy {
+    min-width: 0;
+  }
+  .copy span {
+    display: none;
+  }
+}
+
+.manual {
+  --accent: var(--text);
+  --focus-field: var(--selected-ring);
+  width: min(560px, calc(100vw - 40px));
+  margin: auto;
+  padding: 20px;
+  background: var(--panel);
+  color: var(--text);
+  border: 0;
+  border-radius: var(--radius-window);
+  -webkit-app-region: no-drag;
+}
+.manual::backdrop {
+  background: var(--dim);
+}
+.manual p {
+  margin: 0;
+  font-size: 14px;
+}
+.manual textarea {
+  display: block;
+  height: min(350px, 45vh);
+  margin: 14px 0;
+  line-height: 1.5;
+  resize: none;
+}
+.manual button {
+  display: flex;
+  margin-left: auto;
+}
