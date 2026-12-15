@@ -262,6 +262,13 @@ export function editTopic(store: Store, caller: Caller, raw: EditTopicInput): To
         caller,
         source.id,
       );
+      // Secondary topics follow the merge. One that would repeat the destination or equal the
+      // memory's new home is skipped (the PK and topic_ref_not_home), and goes with the source.
+      db.prepare("update or ignore topic_ref set topic_id=?,actor=? where topic_id=?").run(
+        topicId,
+        caller,
+        source.id,
+      );
       db.prepare("delete from topic where id=?").run(source.id);
       const destination = local(topicId);
       setAliases(db, destination, [...destination.aliases, source.name, ...source.aliases]);

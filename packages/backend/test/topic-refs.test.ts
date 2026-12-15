@@ -404,3 +404,109 @@ describe("filing by meaning", () => {
     }
   });
 });
+
+describe("merge and move with secondary topics", () => {
+  /** Topics by name, each with one seed memory, and the memory under test with its home. */
+  async function topics(home: string, ...others: string[]) {
+    const store = freshStore();
+    const m = await note(store, "Deploy fails on migration", home);
+    for (const name of others) await note(store, `Seed for ${name}`, name);
+    const id = (name: string) => topicId(store, name);
+    return { store, m, id };
+  }
+  const merge = (store: Store, source: string, destination: string) =>
+    editTopic(store, "user", { action: "merge", id: source, destination });
+  /** No secondary topic equals its memory's home, and each memory shows once per topic. */
+  function consistent(store: Store) {
+    expect(
+      store.db
+        .prepare(
+          "select count(*) from topic_ref r join topic_member m using(memory_id) where r.topic_id=m.topic_id",
+        )
+        .pluck()
+        .get(),
+    ).toBe(0);
+    for (const entry of listTopics(store, "user", {}).memories) {
+      const all = [entry.topicId, ...entry.also].filter(Boolean);
+      expect(new Set(all).size).toBe(all.length);
+    }
+  }
+
+  it("ref in the source, home in the destination: one home, no ref", async () => {
+    const { store, m, id } = await topics("Database", "Migrations");
+    rawRef(store, m, id("Migrations"));
+    merge(store, id("Migrations"), id("Database"));
+    expect([homeOf(store, m), refsOf(store, m)]).toEqual([id("Database"), []]);
+    consistent(store);
+  });
+
+  it("ref in the source, home elsewhere: the ref moves to the destination", async () => {
+    const { store, m, id } = await topics("Deploy", "Migrations", "Database");
+    rawRef(store, m, id("Migrations"));
+    merge(store, id("Migrations"), id("Database"));
+    expect([homeOf(store, m), refsOf(store, m)]).toEqual([id("Deploy"), [id("Database")]]);
+    consistent(store);
+  });
+
+  it("refs in both source and destination become one", async () => {
+    const { store, m, id } = await topics("Deploy", "Migrations", "Database");
+    rawRef(store, m, id("Migrations"));
+    rawRef(store, m, id("Database"));
+    merge(store, id("Migrations"), id("Database"));
+    expect(refsOf(store, m)).toEqual([id("Database")]);
+    consistent(store);
+  });
+
+  it("home in the source, ref in the destination: the home moves, no ref", async () => {
+    const { store, m, id } = await topics("Migrations", "Database");
+    rawRef(store, m, id("Database"));
+    merge(store, id("Migrations"), id("Database"));
+    expect([homeOf(store, m), refsOf(store, m)]).toEqual([id("Database"), []]);
+    consistent(store);
+  });
+
+  it("moving the home onto a secondary topic replaces it", async () => {
+    const { store, m, id } = await topics("Deploy", "Database");
+    rawRef(store, m, id("Database"));
+    editTopic(store, "user", { action: "move", ids: [m], destination: id("Database") });
+    expect([homeOf(store, m), refsOf(store, m)]).toEqual([id("Database"), []]);
+    consistent(store);
+  });
+
+  it("moving the memory to the belt drops its secondary topics", async () => {
+    const { store, m, id } = await topics("Deploy", "Database");
+    rawRef(store, m, id("Database"));
+    editTopic(store, "user", { action: "move", ids: [m], destination: null });
+    expect(listTopics(store, "user", {}).memories.find((x) => x.id === m)).toMatchObject({
+      topicId: null,
+      also: [],
+    });
+    consistent(store);
+  });
+
+  it("splitting a memory into a new topic keeps its secondary topics", async () => {
+    const { store, m, id } = await topics("Deploy", "Database");
+    rawRef(store, m, id("Database"));
+    const { topicId: split } = editTopic(store, "user", {
+      action: "new",
+      name: "Rollouts",
+      ids: [m],
+    });
+    expect([homeOf(store, m), refsOf(store, m)]).toEqual([split, [id("Database")]]);
+    consistent(store);
+  });
+
+  it("redirects many references in one merge", async () => {
+    const { store, id } = await topics("Deploy", "Migrations", "Database");
+    const p = await note(store, "P", "Deploy");
+    const q = await note(store, "Q", "Deploy");
+    const r = await note(store, "R", "Database");
+    for (const x of [p, q, r]) rawRef(store, x, id("Migrations"));
+    expect(refsOf(store, r)).toEqual([id("Migrations")]);
+    merge(store, id("Migrations"), id("Database"));
+    expect(refsOf(store, p)).toEqual([id("Database")]);
+    expect(refsOf(store, q)).toEqual([id("Database")]);
+    expect([homeOf(store, r), refsOf(store, r)]).toEqual([id("Database"), []]);
+    consistent(store);
+  });
+});
