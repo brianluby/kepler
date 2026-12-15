@@ -6,7 +6,8 @@ import { AGENT_NAME, AGENTS } from "../project-stats";
 import { labels, request } from "./api";
 import s from "./Browser.module.css";
 
-export function Author({ name }: { name: string }) {
+export function Author({ name: agentName }: { name?: string }) {
+  const name = agentName?.trim() || "Unknown agent";
   const value = name.toLowerCase();
   const agent = AGENTS.find(
     (a) =>
@@ -15,7 +16,7 @@ export function Author({ name }: { name: string }) {
       AGENT_NAME[a].toLowerCase().split(" ")[0] === value,
   );
   return (
-    <span className={s.author}>
+    <span className={s.author} title={name}>
       {agent ? <AgentMark agent={agent} size={15} /> : <Monogram name={name} size={16} />}
       <span>{name}</span>
     </span>
@@ -81,14 +82,16 @@ const marks = {
 export function Status({
   value,
   compact = false,
+  label,
 }: {
   value: HandoffSummary["status"];
   compact?: boolean;
+  label?: string;
 }) {
   return (
     <span className={s.status} data-state={value} title={compact ? labels[value] : undefined}>
       {marks[value]}
-      {!compact && labels[value]}
+      {!compact && (label ?? labels[value])}
     </span>
   );
 }

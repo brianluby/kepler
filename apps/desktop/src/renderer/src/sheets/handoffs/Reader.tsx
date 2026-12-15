@@ -1,6 +1,6 @@
 import type { HandoffDetail, HandoffInputs, HandoffResults } from "@kepler/backend/protocol";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
 import {
@@ -23,9 +23,10 @@ import {
   SummarizedIcon,
 } from "../../components/icons";
 import { useMemory, useSkill } from "../../data/queries";
-import { claims, date, message, request, useHandoff, useHandoffs } from "./api";
+import { claims, date, message, relativeTime, request, useHandoff, useHandoffs } from "./api";
+import { Continuation } from "./Continuation";
 import { Editor } from "./Editor";
-import { Files } from "./Files";
+import { Files, OverviewFiles } from "./Files";
 import s from "./Handoffs.module.css";
 import { Author, Branch, Check, Clip, Next, OpenTask, PullLink, Status, Target } from "./Marks";
 
@@ -50,7 +51,7 @@ const tabIcons = {
   History: <HistoryIcon />,
 };
 const headingIcons: Record<string, React.ReactNode> = {
-  Goal: <Target />,
+  Objective: <Target />,
   "Work so far": <ActivityIcon />,
   "Next steps": <Next />,
   Links: <LinkIcon />,
@@ -91,8 +92,9 @@ function Text({ title, value }: { title: string; value?: string | string[] }) {
 function Resource({ r }: { r: HandoffDetail["resources"][number] }) {
   const [open, setOpen] = useState(false),
     memory = r.type === "memory";
-  const m = useMemory(open && memory ? r.id : null),
-    skill = useSkill(open && !memory ? r.id : null);
+  const readable = open && r.state !== "unavailable";
+  const m = useMemory(readable && memory ? r.id : null),
+    skill = useSkill(readable && !memory ? r.id : null);
   return (
     <div>
       <div className={s.line}>
@@ -111,7 +113,7 @@ function Resource({ r }: { r: HandoffDetail["resources"][number] }) {
           </button>
         )}
       </div>
-      {open && (
+      {readable && (
         <pre>
           {memory
             ? (m.data?.memory.body ?? (m.error ? "Memory unavailable" : "Loading…"))
@@ -137,26 +139,33 @@ function Content({
   tab,
   edit,
   history = false,
+  navigate,
 }: {
   d: HandoffDetail & { pulls?: HandoffResults["get"]["pulls"] };
   tab: Tab;
   edit?: (tasks: HandoffDetail["tasks"]) => void;
   history?: boolean;
+  navigate?: (tab: Tab) => void;
 }) {
   if (tab === "Tasks") return history ? null : <TaskList d={d} edit={edit} full />;
   if (tab === "Overview")
     return (
       <>
-        <Text title="Goal" value={d.objective} />
-        <Text title="Background" value={d.description} />
-        <Text title="Requirements" value={d.requirements} />
-        <Text title="Work so far" value={d.summary} />
+        <Text title="Objective" value={d.objective} />
         {!!d.next_steps?.length && (
           <section className={s.next}>
             <Text title="Next steps" value={d.next_steps} />
           </section>
         )}
-        {d.total > 0 && <TaskList d={d} edit={edit} />}
+        {d.total > 0 && (
+          <TaskList d={d} edit={edit} viewAll={navigate && (() => navigate("Tasks"))} />
+        )}
+        <Text title="Work so far" value={d.summary} />
+        {navigate && !!d.attachment_ids?.length && (
+          <OverviewFiles d={d} viewAll={() => navigate("Attachments")} />
+        )}
+        <Text title="Background" value={d.description} />
+        <Text title="Requirements" value={d.requirements} />
       </>
     );
   if (
@@ -501,7 +510,48 @@ function History({ d, select }: { d: HandoffDetail; select: (id: string | null) 
     </>
   );
 }
-export function Reader({ id, select }: { id: string; select: (v: string | null) => void }) {
+function Ownership({ d, now, mine }: { d: HandoffDetail; now: number; mine: boolean }) {
+  const activity = d.activity_at;
+  const deadline = d.takeover_available_at;
+  const eligible = deadline ? Date.parse(deadline) : Number.NaN;
+  return (
+    <div className={s.meta}>
+      <span title={d.claimed_at ? `Claimed ${date(d.claimed_at)}` : undefined}>
+        Claimed by <Author name={d.claimant?.agent} />
+        {mine && " (this session)"}
+      </span>
+      {activity && Number.isFinite(Date.parse(activity)) ? (
+        <span title={date(activity)}>
+          <ActivityIcon />
+          Last active {relativeTime(activity, now)}
+        </span>
+      ) : (
+        <span>Activity unknown</span>
+      )}
+      {deadline && Number.isFinite(eligible) ? (
+        <span title={`Takeover available ${date(deadline)}`}>
+          <HandoffIcon />
+          {now >= eligible
+            ? "Takeover available"
+            : `Takeover ${relativeTime(deadline, now, "deadline")}`}
+        </span>
+      ) : (
+        <span>Takeover time unknown</span>
+      )}
+    </div>
+  );
+}
+
+export function Reader({
+  id,
+  select,
+  now,
+}: {
+  id: string;
+  select: (v: string | null) => void;
+  now: number;
+}) {
+  const sections = useRef<HTMLElement>(null);
   const query = useHandoff(id),
     client = useQueryClient(),
     d = query.data;
@@ -537,6 +587,14 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
     mine = active && d.ownsClaim && claims.has(id);
   const editable = mine || d.status === "draft";
   const token = claims.get(id);
+  function navigate(next: Tab) {
+    const nav = sections.current;
+    nav
+      ?.querySelector<HTMLButtonElement>(`button[aria-label="${next}"]`)
+      ?.focus({ preventScroll: true });
+    nav?.closest("[data-handoff-reader]")?.scrollTo?.(0, 0);
+    setTab(next);
+  }
   function edit(original: HandoffDetail, successor: boolean) {
     // Pin an automatically selected row before a live list refresh can reorder it.
     select(original.id);
@@ -575,7 +633,9 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
     return (
       <button
         key={action}
-        className={primary ? controls.primary : controls.secondary}
+        className={
+          primary ? controls.primary : action === "archive" ? controls.button : controls.secondary
+        }
         type="button"
         disabled={busy}
         onClick={() => (ask ? setConfirm({ action, version: d?.revision ?? 0 }) : void act(action))}
@@ -595,11 +655,12 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
     <>
       <header className={s.readerHead}>
         <div className={s.topRow}>
-          <Status value={d.status} />
+          <Status value={d.status} label={d.status === "open" ? "Available to claim" : undefined} />
           {d.pulls?.[0] && <PullLink pull={d.pulls[0]} variant="header" />}
           <div className={s.actions}>
             {d.status === "open" && button("claim", true)}
             {d.status === "draft" && button("update", true)}
+            <Continuation d={d} />
             {editable && (
               <button className={controls.secondary} type="button" onClick={() => edit(d, false)}>
                 <EditIcon />
@@ -625,34 +686,28 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
         <h2>{d.title}</h2>
         <div className={s.meta}>
           <span>
-            <Author name={d.origin.agent} />
-            {d.origin.platform && d.origin.platform !== d.origin.agent && ` / ${d.origin.platform}`}
+            Created by <Author name={d.origin?.agent} />
+            {d.origin?.platform &&
+              d.origin.platform !== d.origin.agent &&
+              ` / ${d.origin.platform}`}
           </span>
           <span title={`Created ${date(d.created_at)}\nUpdated ${date(d.updated_at)}`}>
             <ClockIcon />
-            Updated {date(d.updated_at)}
+            Updated {relativeTime(d.updated_at, now)}
           </span>
           <span title={`Created ${date(d.created_at)}`}>
             <HistoryIcon />
             Revision {d.revision}
           </span>
         </div>
+        {active && <Ownership d={d} now={now} mine={mine} />}
       </header>
-      {active && (
-        <p className={s.claim}>
-          Claimed by {d.claimant?.agent} <br />
-          <small>
-            Last activity {date(d.activity_at ?? d.updated_at)}. Takeover available{" "}
-            {date(d.takeover_available_at ?? d.updated_at)}.
-          </small>
-        </p>
-      )}
       {error && (
         <p role="alert" className={s.error}>
           {error}
         </p>
       )}
-      <nav className={s.tabs} aria-label="Handoff sections">
+      <nav ref={sections} className={s.tabs} aria-label="Handoff sections">
         {tabs.map((t) => (
           <button
             type="button"
@@ -661,10 +716,8 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
             title={t}
             aria-label={t}
             aria-pressed={tab === t}
-            onClick={(e) => {
-              if (tab === t) return;
-              e.currentTarget.closest("[data-handoff-reader]")?.scrollTo?.(0, 0);
-              setTab(t);
+            onClick={() => {
+              if (tab !== t) navigate(t);
             }}
           >
             {tabIcons[t]}
@@ -680,6 +733,7 @@ export function Reader({ id, select }: { id: string; select: (v: string | null) 
           <Content
             d={d}
             tab={tab}
+            navigate={navigate}
             edit={editable && !busy ? (tasks) => void act("update", { tasks }) : undefined}
           />
         )}

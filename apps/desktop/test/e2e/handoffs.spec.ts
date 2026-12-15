@@ -7,6 +7,7 @@ const desktop = resolve(__dirname, "../..");
 const cli = resolve(desktop, "../../packages/backend/dist/kepler.js");
 test("a local handoff survives restart and changes hands via MCP", async () => {
   const box = makeSandbox();
+  let copiedId: string | undefined;
   const launch = () =>
     _electron.launch({
       executablePath: createRequire(__filename)("electron") as string,
@@ -33,6 +34,26 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
         .getByLabel("Task 1 verification")
         .fill("The quote should match the recording word for word.");
       await w.getByRole("button", { name: "Open handoff" }).click();
+      // Capture the write inside this test window without replacing the user's clipboard.
+      await w.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async (text: string) => {
+              document.body.dataset.prompt = text;
+            },
+          },
+        });
+      });
+      const copy = w.getByRole("button", { name: "Copy continuation prompt" });
+      await copy.focus();
+      await w.keyboard.press("Enter");
+      await expect(w.getByText("Continuation prompt copied")).toBeAttached();
+      const prompt = await w.evaluate(() => document.body.dataset.prompt);
+      copiedId = prompt?.match(/handoff_get with \{"id":"([\da-f-]+)"\}/)?.[1];
+      expect(copiedId).toBeTruthy();
+      expect(prompt).not.toContain("Research report");
+      await expect(copy).toBeFocused();
       await w.getByRole("button", { name: "Claim", exact: true }).click();
       await w.getByRole("button", { name: "Tasks", exact: true }).click();
       await expect(w.getByText("Compare the quote to the interview recording.")).toBeVisible();
@@ -41,6 +62,7 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
       ).toBeVisible();
       await w.getByRole("checkbox", { name: "Check page 2" }).click();
       await expect(w.getByText("1 of 1", { exact: true })).toBeVisible();
+      await expect(w.getByRole("checkbox", { name: "Check page 2" })).toBeFocused();
       await w.getByRole("button", { name: "Attachments", exact: true }).click();
       await w.getByLabel("Upload attachment").setInputFiles({
         name: "notes.md",
@@ -61,6 +83,17 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
       await w.mouse.click(8, 8);
       await expect(preview).not.toBeVisible();
       await expect(trigger).toBeFocused();
+      await w.getByRole("button", { name: "Overview", exact: true }).click();
+      const evidence = w.getByRole("region", { name: "Supporting evidence" });
+      await evidence.scrollIntoViewIfNeeded();
+      const openNote = evidence.getByRole("button", { name: "Preview notes.md" });
+      await openNote.focus();
+      await w.keyboard.press("Enter");
+      await expect(preview).toBeVisible();
+      await expect(w.getByText("Verified excerpt", { exact: true })).toBeVisible();
+      await w.keyboard.press("Escape");
+      await expect(openNote).toBeFocused();
+      await w.getByRole("button", { name: "Attachments", exact: true }).click();
       // One second of 16x16 black VP8 frames, generated locally with ffmpeg.
       const video = Buffer.from(
         "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAI5EU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEyTbuMU6uEHFO7a1OsggIj7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjMuMS4xMDJXQYxMYXZmNjMuMS4xMDJEiYhAj0AAAAAAABZUrmvXrgEAAAAAAABO14EBc8WIsAk4VAaIMnqcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgRC6gRCagQJVsIRVuYEBVe6BAOwBAAAAAAAAAgAAElTDZ/pzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYzLjEuMTAyc3PVY8CLY8WIsAk4VAaIMnpnyKBFo4dFTkNPREVSRIeTTGF2YzYzLjEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnXt54EAo6OBAACAEAIAnQEqEAAQAABHCIWFiIWEiAICAAwNYAD+/6tQgKOVgQD6ALEBAAUQrAAYABhYL/QACAAAo5WBAfQAsQEABRCsABgAGFgv9AAIAACjlYEC7gCxAQAFEKwAGAAYWC/0AAgAABxTu2uRu4+zgQC3iveBAfGCAbHwgQM=",
@@ -153,7 +186,8 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
       const current = page.items[0];
       if (!current) throw Error();
       expect(current.done).toBe(1);
-      expect(await call(agent, "handoff_get", { id: current.id })).toMatchObject({
+      expect(current.id).toBe(copiedId);
+      expect(await call(agent, "handoff_get", { id: copiedId })).toMatchObject({
         tasks: [
           {
             text: "Check page 2",

@@ -1,10 +1,8 @@
 .card {
   margin-block: 20px 4px;
-  padding: 14px 16px 5px;
-  border: 1px solid var(--edge-2);
+  padding: 11px 16px 9px;
   border-radius: var(--radius-window);
   background: var(--sheet);
-  box-shadow: var(--lift-1);
 }
 .heading,
 .filters,
@@ -67,7 +65,7 @@
   padding: 4px 9px;
   font-size: 13px;
 }
-.item + .item {
+.item:has(.expand[aria-expanded="true"]) + .item {
   border-top: 1px solid var(--edge-1);
 }
 .row {
@@ -78,7 +76,7 @@
 }
 .check,
 .expand {
-  padding: 10px 0;
+  padding: 7px 0;
   align-items: flex-start;
   min-width: 0;
   text-align: left;

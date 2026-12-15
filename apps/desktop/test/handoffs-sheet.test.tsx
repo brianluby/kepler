@@ -1,9 +1,9 @@
 import type { HandoffRequest } from "@kepler/backend/protocol";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createQueryClient } from "../src/renderer/src/data/queries";
-import { claims } from "../src/renderer/src/sheets/handoffs/api";
+import { claims, date, relativeTime } from "../src/renderer/src/sheets/handoffs/api";
 import { HandoffsSheet } from "../src/renderer/src/sheets/handoffs/HandoffsSheet";
 import { Permissions } from "../src/renderer/src/sheets/handoffs/Permissions";
 import { AppStateProvider } from "../src/renderer/src/state/AppStateProvider";
@@ -30,6 +30,7 @@ afterEach(() => {
   cleanup();
   claims.clear();
   host.mockReset();
+  vi.unstubAllGlobals();
 });
 function show(settings = false) {
   const client = createQueryClient();
@@ -378,4 +379,247 @@ it("uses the project system artwork and preserves all task fields when working f
       }),
     ),
   );
+});
+
+it("separates creator and claimant, handles missing timestamps and respects the server deadline", async () => {
+  const now = Date.now();
+  const ago = (minutes: number) => new Date(now - minutes * 60000).toISOString();
+  const d = {
+    ...active,
+    origin: { agent: "Claude", platform: "Editor" },
+    claimant: { agent: "Codex" },
+    activity_at: ago(12),
+    updated_at: ago(12),
+    created_at: ago(60),
+    takeover_available_at: ago(-30),
+  };
+  host.mockImplementation((p) => (p.action === "list" ? { items: [d] } : d));
+  const client = show();
+  const author = await screen.findByText(/Created by/);
+  expect(author.textContent).toContain("Claude");
+  expect(screen.getByText(/Claimed by/).textContent).toContain("Codex");
+  expect(screen.getByText("12m").title).toContain(date(d.updated_at));
+  expect(screen.getByText("Last active 12m ago")).toBeTruthy();
+  expect(screen.getByText("Takeover in 30m").title).toContain(date(d.takeover_available_at));
+  expect(relativeTime(ago(-0.25), now)).toEqual("now");
+  expect(relativeTime(ago(-0.25), now, "deadline")).toEqual("in <1m");
+  host.mockImplementation((p) =>
+    p.action === "list"
+      ? { items: [d] }
+      : { ...d, takeover_available_at: ago(1), activity_at: null, claimant: null },
+  );
+  await client.invalidateQueries({ queryKey: ["handoffs"] });
+  expect(await screen.findByText("Takeover available")).toBeTruthy();
+  expect(screen.getByText(/Claimed by/).textContent).toContain("Unknown agent");
+  expect(screen.getByText("Activity unknown")).toBeTruthy();
+  expect(screen.queryByText(/Invalid Date/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Force release" })).toBeTruthy();
+});
+it.each(["open", "draft", "completed", "archived"])(
+  "shows availability and actions for %s",
+  async (status) => {
+    const d = { ...active, status, origin: undefined, claimant: null, attachment_ids: [] };
+    host.mockImplementation((p) => (p.action === "list" ? { items: [d] } : d));
+    show();
+    await screen.findByRole("heading", { name: d.title });
+    expect(!!screen.queryByText("Available to claim")).toBe(status === "open");
+    expect(!!screen.queryByRole("button", { name: "Claim" })).toBe(status === "open");
+    expect(!!screen.queryByRole("button", { name: "Publish" })).toBe(status === "draft");
+    expect(!!screen.queryByRole("button", { name: "Delete forever" })).toBe(status === "archived");
+    expect(screen.queryByText(/Claimed by|Invalid Date/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Supporting evidence" })).toBeNull();
+  },
+);
+it("limits a 300-task overview to the next unfinished tasks and focuses the full Tasks section", async () => {
+  const tasks = Array.from({ length: 300 }, (_, i) => ({
+    id: String(i),
+    text: `Step ${i}`,
+    done: i < 294,
+  }));
+  const d = {
+    ...active,
+    title: "Long title ".repeat(20).trim(),
+    objective: "Check the report",
+    next_steps: ["Review the tables"],
+    summary: "Wrote the introduction",
+    total: 300,
+    done: 294,
+    tasks,
+  };
+  host.mockImplementation((p) => (p.action === "list" ? { items: [d] } : d));
+  show();
+  await screen.findByRole("heading", { name: d.title });
+  expect(screen.getAllByRole("heading", { level: 3 }).map((el) => el.textContent)).toEqual([
+    "Objective",
+    "Next steps",
+    "Tasks",
+    "Work so far",
+  ]);
+  expect(screen.getAllByRole("checkbox").map((el) => el.getAttribute("aria-label"))).toEqual(
+    tasks.slice(294, 299).map((t) => t.text),
+  );
+  expect(screen.getByText("294 of 300")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "View all 300 tasks" }));
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Tasks");
+  expect(screen.getByRole("region", { name: "Task list" }).querySelectorAll("input")).toHaveLength(
+    300,
+  );
+  expect(
+    screen
+      .getByRole("region", { name: "Task list" })
+      .querySelector("input")
+      ?.getAttribute("aria-label"),
+  ).toBe("Step 294");
+  expect(screen.getByText("Step 299")).toBeTruthy();
+});
+it("defers supporting evidence, bounds reads, handles missing permissions and focuses the full tab", async () => {
+  let intersect: () => void = () => {};
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+        intersect = () => cb([{ isIntersecting: true }]);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const d = {
+    ...active,
+    attachment_ids: ["large", "linked", "missing", "other"],
+    attachment_count: 4,
+  };
+  const reads: string[] = [];
+  host.mockImplementation((p) => {
+    if (p.action === "list") return { items: [d] };
+    if (p.action !== "attachment_get") return d;
+    const id = p.input.attachment_id;
+    reads.push(id);
+    expect(p.input.length).toBeUndefined();
+    return {
+      id,
+      filename: `${id}.png`,
+      mime: "image/png",
+      kind: id === "linked" ? "local" : "managed",
+      size: id === "linked" ? null : 1024 * 1024 * 10,
+      state: id === "linked" ? "approval" : id === "missing" ? "missing" : "available",
+      created_at: new Date().toISOString(),
+    };
+  });
+  show();
+  const region = within(await screen.findByRole("region", { name: "Supporting evidence" }));
+  expect(reads).toEqual([]);
+  act(intersect);
+  expect(await region.findByText("large.png")).toBeTruthy();
+  expect(region.getByText(/Needs approval/)).toBeTruthy();
+  expect(region.getByText(/File missing/)).toBeTruthy();
+  expect(region.queryByRole("button", { name: "Preview linked.png" })).toBeNull();
+  expect(reads).toEqual(["large", "linked", "missing"]);
+  fireEvent.click(region.getByRole("button", { name: "View all 4 attachments" }));
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Attachments");
+  expect(await screen.findByText("other.png")).toBeTruthy();
+  expect(
+    host.mock.calls.some(([p]) => p.action === "attachment_get" && p.input.length !== undefined),
+  ).toBe(false);
+});
+it("removes stale attachment metadata on denied refresh and never loads an unsupported file", async () => {
+  const d = { ...active, attachment_ids: ["e"], attachment_count: 1 };
+  let rejected = false;
+  host.mockImplementation((p) => {
+    if (p.action === "list") return { items: [d] };
+    if (p.action !== "attachment_get") return d;
+    if (rejected) throw new Error("Private path");
+    return {
+      id: "e",
+      filename: "report.bin",
+      mime: "application/octet-stream",
+      size: 2,
+      kind: "managed",
+      state: "available",
+      created_at: new Date().toISOString(),
+    };
+  });
+  const client = show();
+  expect(await screen.findByText("Preview unavailable for this format.")).toBeTruthy();
+  expect(screen.getByText("report.bin")).toBeTruthy();
+  rejected = true;
+  await client.invalidateQueries({ queryKey: ["handoffs", "attachment_get"] });
+  expect(await screen.findByText("Attachment unavailable")).toBeTruthy();
+  expect(screen.queryByText(/Private path|report.bin/)).toBeNull();
+  expect(
+    host.mock.calls.some(([p]) => p.action === "attachment_get" && p.input.length !== undefined),
+  ).toBe(false);
+});
+it("hides an open memory when a refresh marks the resource unavailable", async () => {
+  let allowed = true;
+  const d = { ...active, memories: ["m"] };
+  host.mockImplementation((p) =>
+    p.action === "list"
+      ? { items: [d] }
+      : p.action === "get"
+        ? {
+            ...d,
+            resources: [{ id: "m", type: "memory", state: allowed ? "current" : "unavailable" }],
+          }
+        : { memory: { body: "Approved copy" } },
+  );
+  const client = show();
+  fireEvent.click(await screen.findByRole("button", { name: "Context" }));
+  fireEvent.click(screen.getByRole("button", { name: "Read" }));
+  expect(await screen.findByText("Approved copy")).toBeTruthy();
+  allowed = false;
+  await client.invalidateQueries({ queryKey: ["handoffs"] });
+  await waitFor(() => expect(screen.queryByText("Approved copy")).toBeNull());
+  expect(screen.queryByRole("button", { name: "Read" })).toBeNull();
+});
+
+it("closes a linked preview when permission is revoked and keeps it closed when access returns", async () => {
+  const d = { ...active, attachment_ids: ["local"], attachment_count: 1 };
+  let allowed = true;
+  const data = "Local evidence";
+  host.mockImplementation((p) => {
+    if (p.action === "list") return { items: [d] };
+    if (p.action !== "attachment_get") return d;
+    const meta = {
+      id: "local",
+      filename: "build.log",
+      mime: "text/plain",
+      kind: "local",
+      created_at: new Date().toISOString(),
+    };
+    return allowed
+      ? {
+          ...meta,
+          state: "available",
+          size: data.length,
+          ...(p.input.length ? { offset: 0, data: btoa(data) } : {}),
+        }
+      : { ...meta, state: "approval", size: null };
+  });
+  const proto = HTMLDialogElement.prototype;
+  proto.showModal = function () {
+    this.open = true;
+  };
+  proto.close = function () {
+    this.open = false;
+  };
+  try {
+    const client = show();
+    fireEvent.click(await screen.findByRole("button", { name: "Preview build.log" }));
+    expect(await screen.findByText(data)).toBeTruthy();
+    allowed = false;
+    await client.invalidateQueries({ queryKey: ["handoffs", "attachment_get"] });
+    expect(await screen.findByText(/Needs approval/)).toBeTruthy();
+    expect(screen.queryByText(data)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    allowed = true;
+    await client.invalidateQueries({ queryKey: ["handoffs", "attachment_get"] });
+    expect(await screen.findByRole("button", { name: "Preview build.log" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  } finally {
+    cleanup();
+    Reflect.deleteProperty(proto, "showModal");
+    Reflect.deleteProperty(proto, "close");
+  }
 });

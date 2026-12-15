@@ -2,6 +2,8 @@
 
 ## 2026-12-15
 
+**Agreed.** [Cross-agent continuation](specs/2026-12-15-handoffs-design.md#continuing-in-another-session) shows who created and claimed a handoff, prioritizes remaining work and previews evidence on demand. Copying a prompt shares the ID and fixed instructions only. The receiving agent uses its own MCP permissions and claim.
+
 **Agreed.** [Handoff explanations and tasks](specs/2026-12-15-handoffs-design.md#writing-for-the-next-person) pair a plain-language outcome with concrete developer context and checks. Keep the Overview task card, a separate Tasks tab, a defined tab background and the shared animated project icons in project lists and selectors.
 
 **Agreed.** [Handoffs](specs/2026-12-15-handoffs-design.md#browsing-and-linked-pull-requests) uses neutral controls with selected status colors. Show linked GitHub pull requests in green for open, purple for merged and red for closed. Refresh public status when browsing by default and allow offline use in Handoff permissions.

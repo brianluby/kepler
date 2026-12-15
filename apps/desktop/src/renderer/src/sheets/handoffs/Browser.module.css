@@ -8,8 +8,8 @@
   grid-template-columns: minmax(0, 1fr);
   position: relative;
   display: grid;
-  gap: 7px;
-  padding: 13px 11px;
+  gap: 6px;
+  padding: 12px 10px;
   margin-bottom: 3px;
   border-radius: var(--radius-well);
   color: var(--text);
@@ -45,7 +45,7 @@
 :where(.choose) .status {
   padding-top: 2px;
 }
-.entry:has(.choose:hover) {
+.entry:hover {
   background: var(--tint-2);
 }
 .entry[data-active="true"],
@@ -58,16 +58,13 @@
 .entry strong {
   flex: 1;
   min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   font: 600 15px / 1.4 var(--font-sans);
   overflow: hidden;
   overflow-wrap: anywhere;
 }
 .when {
   color: var(--tertiary);
-  font: 12px / 21px var(--font-sans);
+  font: 11px / 21px var(--font-mono);
   white-space: nowrap;
 }
 .rowInfo,
@@ -82,12 +79,14 @@
 }
 .rowInfo {
   padding-left: 25px;
+  min-height: 18px;
   min-width: 0;
   font-size: 12px;
   color: var(--tertiary);
   gap: 7px;
 }
 .author {
+  max-width: 100%;
   color: var(--text-secondary);
   min-width: 0;
 }
@@ -103,17 +102,22 @@
   flex: none;
 }
 .projectName {
-  border-left: 1px solid var(--edge-3);
-  padding-left: 7px;
+  min-width: 0;
+  flex-shrink: 3;
+  padding-left: 2px;
 }
 .indicators {
   margin-left: auto;
   font: 11px var(--font-mono);
   gap: 7px;
   flex: none;
+  max-width: 70%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .indicators > span {
   gap: 3px;
+  white-space: nowrap;
 }
 .indicators > span svg {
   width: 14px;
@@ -174,12 +178,10 @@ a.pull[data-variant="detail"] {
 aside.sidebar {
   padding: 8px 7px;
   background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--edge-1);
+  box-shadow: none;
 }
 .sidebar nav + nav {
-  margin-top: 18px;
-  border-top: 1px solid var(--edge-1);
-  padding-top: 8px;
+  margin-top: 24px;
 }
 .sidebar nav button {
   height: 34px;
@@ -258,7 +260,7 @@ aside.sidebar {
   }
 }
 
-@container (max-width: 295px) {
+@container (max-width: 308px) {
   .rowInfo {
     padding-left: 0;
   }

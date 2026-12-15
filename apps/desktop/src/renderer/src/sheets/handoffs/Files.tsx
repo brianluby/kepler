@@ -1,6 +1,6 @@
 import type { HandoffDetail, HandoffInputs, HandoffResults } from "@kepler/backend/protocol";
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import controls from "../../components/controls.module.css";
 import {
@@ -31,15 +31,16 @@ function FileMark({ file }: { file: FileInfo }) {
       </span>
     );
   const ext = file.filename.split(".").pop()?.toLowerCase() ?? "";
-  const type = file.mime.split("/")[0];
+  const type = file.mime?.split("/")[0];
   const code = /^(ts|tsx|py|html|css|js|jsx|go|rs|json|sh|java|sql|xml|c|cpp)$/.test(ext);
-  const media = type === "video" || type === "audio";
+  const media = type === "video" || type === "audio" || /^(mp4|webm|mov|mkv|mp3|wav)$/.test(ext);
+  const image = type === "image" || /^(png|jpe?g|webp|gif|svg)$/.test(ext);
   const pdf = ext === "pdf";
   const tone = pdf
     ? s.red
     : code
       ? s.purple
-      : media || type === "image"
+      : media || image
         ? s.green
         : ext === "log"
           ? s.quiet
@@ -57,11 +58,13 @@ function FileMark({ file }: { file: FileInfo }) {
           <path d="m10 12-3 3 3 3m4-6 3 3-3 3" />
         ) : media ? (
           <path d="M10 11v7l6-3.5Z" fill="currentColor" />
-        ) : type === "image" ? (
+        ) : image ? (
           <>
             <circle cx="9" cy="12" r="1.2" />
             <path d="m6 19 4-3 2 1 3-4 4 5" />
           </>
+        ) : ext === "log" ? (
+          <path d="m7 12 3 3-3 3m5 0h5" />
         ) : pdf ? (
           <path d="M7 18c7-3 6-9 4-8s2 7 6 6q-5-2-10 2" />
         ) : (
@@ -81,13 +84,18 @@ function Evidence({
   id,
   detach,
   thumbnail,
-}: { thumbnail: boolean; id: string; detach: () => void } & Props) {
+  compact,
+}: { compact?: boolean; thumbnail: boolean; id: string; detach?: () => void } & Props) {
   const label = useId();
   const [open, setOpen] = useState(false);
   const revision = historical ? d.revision : undefined;
   const q = useHandoffs("attachment_get", { id: d.id, attachment_id: id, revision });
   const f = q.data;
-  if (q.error) return <p role="alert">{message(q.error)}</p>;
+  const previewable = !q.error && !!f && canPreview(f);
+  useEffect(() => {
+    if (!previewable) setOpen(false);
+  }, [previewable]);
+  if (q.error) return <p role="alert">{compact ? "Attachment unavailable" : message(q.error)}</p>;
   if (!f) return <p>Checking attachment…</p>;
   const info = (
     <>
@@ -107,12 +115,13 @@ function Evidence({
         </strong>
         <small title={`${f.mime} / ${date(f.created_at)}`}>
           {storageName[f.kind]}
-          {f.size !== null && <span>{bytes(f.size)}</span>}
+          {typeof f.size === "number" && <span>{bytes(f.size)}</span>}
           <span>
-            {new Date(f.created_at).toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-            })}
+            {Number.isFinite(Date.parse(f.created_at)) &&
+              new Date(f.created_at).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+              })}
           </span>
         </small>
       </span>
@@ -121,13 +130,13 @@ function Evidence({
   return (
     <div className={files.evidence}>
       <div className={files.fileRow}>
-        {canPreview(f) ? (
+        {previewable ? (
           <button
             type="button"
             aria-haspopup="dialog"
-            aria-describedby={label}
+            aria-describedby={compact ? undefined : label}
             title={`Preview ${f.filename}`}
-            aria-label="Preview"
+            aria-label={compact ? `Preview ${f.filename}` : "Preview"}
             className={files.openFile}
             onClick={() => setOpen(true)}
           >
@@ -143,7 +152,7 @@ function Evidence({
         ) : (
           info
         )}
-        {editable && (
+        {editable && detach && (
           <button
             className={controls.icon}
             type="button"
@@ -156,7 +165,7 @@ function Evidence({
         )}
       </div>
       {f.state === "external" ? (
-        <p>{f.url}</p>
+        !compact && <p>{f.url}</p>
       ) : f.state === "approval" ? (
         <p>Needs approval in Handoff permissions.</p>
       ) : f.state !== "available" ? (
@@ -168,7 +177,7 @@ function Evidence({
             </button>
           )}
         </p>
-      ) : !canPreview(f) ? (
+      ) : !previewable ? (
         <small>Preview unavailable for this format.</small>
       ) : (
         open && (
@@ -182,6 +191,43 @@ function Evidence({
         )
       )}
     </div>
+  );
+}
+const overviewLimit = 3;
+export function OverviewFiles({ d, viewAll }: { d: HandoffDetail; viewAll: () => void }) {
+  const section = useRef<HTMLElement>(null);
+  const [visible, show] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (visible || !section.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) show(true);
+    });
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  return (
+    <section ref={section} className={files.compact} aria-label="Supporting evidence">
+      <div className={files.filesHead}>
+        <h3>
+          <Clip />
+          Attachments <small>{d.attachment_ids.length}</small>
+        </h3>
+        <button
+          type="button"
+          className={controls.button}
+          onFocus={() => show(true)}
+          onClick={viewAll}
+        >
+          {d.attachment_ids.length > overviewLimit
+            ? `View all ${d.attachment_ids.length} attachments`
+            : "View attachments"}
+        </button>
+      </div>
+      {visible &&
+        d.attachment_ids
+          .slice(0, overviewLimit)
+          .map((id) => <Evidence key={id} id={id} thumbnail compact d={d} editable={false} />)}
+    </section>
   );
 }
 function base64(file: Blob): Promise<string> {
@@ -347,7 +393,7 @@ export function Files(props: Props) {
         </p>
       )}
 
-      {d.attachment_ids.length
+      {d.attachment_ids?.length
         ? d.attachment_ids.map((id, index) => (
             <Evidence
               key={id}

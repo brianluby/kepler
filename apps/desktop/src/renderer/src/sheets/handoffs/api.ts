@@ -20,6 +20,7 @@ export function useHandoffs<K extends keyof HandoffInputs>(
     staleTime: 0,
     refetchOnMount: "always",
     refetchInterval: action === "attachment_get" ? 15000 : false,
+    gcTime: action === "attachment_get" ? 0 : undefined,
   });
 }
 export const labels = {
@@ -29,14 +30,36 @@ export const labels = {
   completed: "Completed",
   archived: "Archived",
 };
-export const date = (ts: string) =>
-  new Date(ts).toLocaleString(undefined, {
+export function date(ts: string) {
+  if (!Number.isFinite(Date.parse(ts))) return "Unknown";
+  return new Date(ts).toLocaleString(undefined, {
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+// All rows share the sheet's clock. A pending takeover must never round down to "now".
+export function relativeTime(
+  ts: string,
+  now: number,
+  mode: "compact" | "past" | "deadline" = "past",
+) {
+  const delta = mode === "deadline" ? Date.parse(ts) - now : now - Date.parse(ts);
+  if (!Number.isFinite(delta)) return "Unknown";
+  const minutes = delta / 60000;
+  if (minutes < 1) return mode === "deadline" ? "in <1m" : "now";
+  const [unit, scale] =
+    minutes < 60
+      ? (["m", 1] as const)
+      : minutes < 1440
+        ? (["h", 60] as const)
+        : (["d", 1440] as const);
+  if (mode === "deadline") return `in ${Math.ceil(minutes / scale)}${unit}`;
+  return `${Math.floor(minutes / scale)}${unit}${mode === "compact" ? "" : " ago"}`;
+}
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : "Unable to load this handoff.";
 export const claims = new Map<string, string>();

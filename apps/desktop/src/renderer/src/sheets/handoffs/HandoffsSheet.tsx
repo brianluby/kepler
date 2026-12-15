@@ -1,5 +1,5 @@
 import type { HandoffInputs } from "@kepler/backend/protocol";
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import controls from "../../components/controls.module.css";
 import {
   AllSkillsIcon,
@@ -18,7 +18,7 @@ import { useAppState } from "../../state/app-state";
 import lb from "../MemoryBrowser.module.css";
 import { ProjectSystem } from "../projects/ProjectSystem";
 import { SheetFrame } from "../SheetFrame";
-import { date, labels, message, useHandoffs } from "./api";
+import { date, labels, message, relativeTime, useHandoffs } from "./api";
 import b from "./Browser.module.css";
 import { Editor } from "./Editor";
 import s from "./Handoffs.module.css";
@@ -26,17 +26,12 @@ import { Author, Clip, PullLink, Ring, Status } from "./Marks";
 import { Reader } from "./Reader";
 
 type Filter = HandoffInputs["list"];
-function shortDate(value: string) {
-  const d = new Date(value);
-  if (d.toDateString() === new Date().toDateString())
-    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
-  });
-}
 export function HandoffsSheet() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const clock = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(clock);
+  }, []);
   const [, dispatch] = useAppState();
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const width = useElementWidth(box) ?? 1000,
@@ -329,6 +324,7 @@ export function HandoffsSheet() {
                   const name =
                     projects.find((p) => p.id === r.project_id)?.name ??
                     (r.project_id ? "Archived project" : "General");
+                  const timestamp = sort === "created" ? r.created_at : r.updated_at;
                   const dates = `Created ${date(r.created_at)}\nUpdated ${date(r.updated_at)}`;
                   return (
                     <div key={r.id} className={b.entry} data-active={!creating && r.id === id}>
@@ -336,19 +332,29 @@ export function HandoffsSheet() {
                         type="button"
                         className={b.choose}
                         aria-current={!creating && r.id === id}
-                        aria-label={[r.title, labels[r.status], name, r.origin.agent].join(", ")}
+                        aria-label={[
+                          r.title,
+                          labels[r.status],
+                          name,
+                          r.origin?.agent || "Unknown agent",
+                        ].join(", ")}
+                        aria-description={dates}
                         title={`${labels[r.status]} — ${r.title}\n${dates}`}
                         onClick={() => select(r.id)}
                       >
                         <Status value={r.status} compact />
                         <strong>{r.title}</strong>
-                        <span className={b.when} title={dates}>
-                          {shortDate(sort === "created" ? r.created_at : r.updated_at)}
-                        </span>
+                        <time className={b.when} dateTime={timestamp} title={dates}>
+                          {relativeTime(timestamp, now, "compact")}
+                        </time>
                       </button>
                       <div className={b.rowInfo}>
-                        <Author name={r.origin.agent} />
-                        {!project && <span className={b.projectName}>{name}</span>}
+                        <Author name={r.origin?.agent} />
+                        {!project && (
+                          <span className={b.projectName} title={name}>
+                            {name}
+                          </span>
+                        )}
                         <span className={b.indicators}>
                           {r.pulls?.[0] && <PullLink pull={r.pulls[0]} />}
                           {r.total > 0 && (
@@ -425,7 +431,7 @@ export function HandoffsSheet() {
             {creating ? (
               <Editor project={project} saved={select} cancel={() => setCreating(false)} />
             ) : id ? (
-              <Reader key={id} id={id} select={select} />
+              <Reader key={id} id={id} select={select} now={now} />
             ) : (
               <div className={s.empty}>
                 <HandoffIcon />
