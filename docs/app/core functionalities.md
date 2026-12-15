@@ -53,7 +53,7 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 | `memory_list(project?, general?, kinds?, pinned?, source?, archived?, changed_since?, changed_before?, ids?, sort?, offset?, limit?, include_body?)` | Lists memories page by page without a query (newest change first, created or title), with a total and the next offset. Snippets by default, full bodies on request (50 a page), or several memories by id. Session summaries are left out unless asked for. Answers "list all my memories". | Proposed 2026-12-08, done |
 | `memory_stats()` | Counts what Kepler holds: memories by kind and source, pinned, archived and general; sessions by client, unsummarized and unfiled; each project's memories, sessions and documents. | Proposed 2026-12-08, done |
 | `memory_get(id)` | One memory in full: body, kind, project, pinned, source, links, the session it came from. | Proposed, done |
-| `memory_save(title, body, kind, project?, pinned?, links?, topic?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. | Proposed, done |
+| `memory_save(title, body, kind, project?, pinned?, links?, topic?)` | Saves a memory. Checks for near-duplicates first; if one exists it returns it and suggests `memory_update` instead. `topic` is only a hint: the result's `topic` says where the memory was filed or why it stayed in the asteroid belt (see Topics). | Proposed, done |
 | `memory_update(id, title?, body?, kind?, project?, pinned?, reason?)` | Edits a memory, including pinning it and moving it to another project. The old version goes into its history. | Proposed, done |
 | `memory_update_many(ids, project?, pinned?, kind?, archived?, reason?)` | The app's bulk actions: one change to up to 200 memories in one transaction, a history version for each. A wrong id changes nothing; a session summary moves only with its session. | Proposed 2026-12-08, done |
 | `memory_merge(keep, other, body?, reason?)` | Merges a duplicate into `keep` (with an optional combined text). `other` is archived with a `supersedes` link. Both histories stay. | Agreed, done |
@@ -63,7 +63,15 @@ All tools land in milestone 1. The list is long because of the main rule; **Buil
 
 ### Topics
 
-Use `topic_list` to inspect assignments and request suggestions. Use `topic_edit` to create, rename, split or merge topics, move memories or undo a change. Omit the project for About me. Pass a topic name to `memory_save` to file a new memory immediately.
+Use `topic_list` to inspect assignments, aliases and suggestions. Use `topic_edit` to rename or merge topics, move memories or undo a change. Omit the project for About me.
+
+**Topic governance** (issue #28). Every agent and the session summarizer follow one back-end rule when a memory is saved, so agents can't split a subject into synonymous topics:
+
+1. A `topic` hint that names an existing topic in the memory's own scope, or one of its old names (aliases), files the memory there. Case, spaces and separators don't matter (`Front-end` = `front end`).
+2. Otherwise, when the local search model is installed, the memory is compared with the embedded memories of each topic in its scope. It is filed only when one topic is clearly closest: score at least 0.425, at least 0.06 ahead of the runner-up, and at least three embedded members. These are initial values measured on a small labelled set (`packages/backend/scripts/topic-routing.ts`), not a proven accuracy.
+3. Anything else stays loose in the asteroid belt, fully searchable, with a reason: `no_topics`, `no_model`, `no_match`, `ambiguous` or `too_few_members`.
+
+Saving never creates a topic for an agent. The user can still name a new topic when saving in the app. Agents need the user's permission to create topics with `topic_edit new`: `"topics": { "agentsMayCreate": true }` in `config.json`, off by default. Even then they must pass the memories that start the topic, and the call is refused for a name an existing topic already has (or had) and for loose memories that clearly belong to an existing topic. A rename or merge keeps the old name as an alias (migration 0010), and undo restores aliases. Find similar and `topic_list(suggest)` are unchanged.
 
 ### 1.2 Links
 

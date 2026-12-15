@@ -45,9 +45,10 @@ export function makeSandbox(): Sandbox {
   const claudeHome = join(root, "claude-home");
   for (const dir of [dataDir, claudeHome]) mkdirSync(dir, { recursive: true });
   // First-run setup and the Get started card would cover the window; the tests are about the app after them.
+  // The fixture's user lets agents create topics, so seed() can build its topics through the real MCP.
   writeFileSync(
     join(dataDir, "config.json"),
-    `${JSON.stringify({ firstRunDone: true, onboarding: { checklistDismissed: true } })}\n`,
+    `${JSON.stringify({ firstRunDone: true, onboarding: { checklistDismissed: true }, topics: { agentsMayCreate: true } })}\n`,
   );
 
   const env: Record<string, string> = {};
@@ -357,6 +358,9 @@ export async function seed(
   try {
     for (const p of PROJECTS) await call(code, "project_create", p);
     const memoryIds: string[] = [];
+    // A save never creates a topic (issue #28): each topic is made explicitly, with its memories,
+    // in order of first appearance, as the saves used to make them.
+    const topics = new Map<string, { project?: string; name: string; ids: string[] }>();
     let saved = 0;
     for (const m of all) {
       const client = fromDesktop.has(m.title) ? desktop : code;
@@ -367,8 +371,21 @@ export async function seed(
       if (result.status !== "saved")
         throw new Error(`"${m.title}" wasn't saved: ${JSON.stringify(result)}`);
       memoryIds.push(result.memory.id);
+      if (m.topic) {
+        const key = `${m.project ?? ""}\n${m.topic}`;
+        const group = topics.get(key) ?? { project: m.project, name: m.topic, ids: [] };
+        group.ids.push(result.memory.id);
+        topics.set(key, group);
+      }
       saved++;
     }
+    for (const t of topics.values())
+      await call(code, "topic_edit", {
+        action: "new",
+        project: t.project,
+        name: t.name,
+        ids: t.ids,
+      });
     // Real related-memory edges for the sandbox gallery and reader.
     for (const [a, b] of [
       [1, 10],

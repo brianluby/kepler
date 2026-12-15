@@ -1,5 +1,11 @@
 # Decisions
 
+## 2026-12-15
+
+**Agreed.** [Topic governance](app/core%20functionalities.md#topics) (issue #28). The back end decides where a saved memory goes, the same way for every agent and the summarizer, with or without a topic hint: an existing topic by name or old name, or by clear meaning with the local model, otherwise the asteroid belt. Saving never creates a topic for an agent. A rename or merge keeps the old name as an alias. Agents create topics only with the user's permission (`topics.agentsMayCreate` in `config.json`, off by default), and never a second name for an existing subject.
+
+**Builder.** Meaning-based filing uses the mean similarity of a topic's three closest embedded members, at least 0.425 and 0.06 ahead of the runner-up, and topics with at least three embedded members. These are initial values chosen on a 125-case labelled set (no wrong filing, 26% filed; still none wrong with topics twice as large), not a held-out accuracy. Re-measure them as real data grows.
+
 ## 2026-12-14
 
 **Agreed.** Redesign the [Memories reader and resize grips](specs/2026-12-14-interface-design.md#reading-and-resizing) and extend resizing to more panes. Sessions and Space now remember their pane widths.

@@ -8,6 +8,7 @@ import m0006 from "./migrations/0006_layout.sql";
 import m0007 from "./migrations/0007_planets.sql";
 import m0008 from "./migrations/0008_skills.sql";
 import m0009 from "./migrations/0009_topics.sql";
+import m0010 from "./migrations/0010_topic_aliases.sql";
 
 /** Numbered migrations, in order. Index + 1 is the schema version it brings the database to. */
 const MIGRATIONS: readonly string[] = [
@@ -20,6 +21,7 @@ const MIGRATIONS: readonly string[] = [
   m0007,
   m0008,
   m0009,
+  m0010,
 ];
 
 /** The schema version this code was written for. */

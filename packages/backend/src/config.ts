@@ -33,10 +33,19 @@ export interface SkillsConfig {
   reviewsPerDay: number;
 }
 
+export interface TopicsConfig {
+  /**
+   * The user's permission for agents to create topics with topic_edit new. Off: only the user
+   * creates topics, in the app. On or off, saving a memory never creates one (issue #28).
+   */
+  agentsMayCreate: boolean;
+}
+
 export interface KeplerConfig {
   summarizer: SummarizerConfig;
   backups: BackupConfig;
   skills: SkillsConfig;
+  topics: TopicsConfig;
 }
 
 export const CONFIG_FILE = "config.json";
@@ -52,6 +61,8 @@ const DEFAULT_SUMMARIZER = {
 const DEFAULT_BACKUPS: BackupConfig = { daily: true, keep: 7 };
 
 const DEFAULT_SKILLS: SkillsConfig = { haikuReview: true, reviewsPerDay: 30 };
+
+const DEFAULT_TOPICS: TopicsConfig = { agentsMayCreate: false };
 
 function positive(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
@@ -84,6 +95,7 @@ export function readConfig(dataDir: string): KeplerConfig {
     summarizer: { ...DEFAULT_SUMMARIZER },
     backups: { ...DEFAULT_BACKUPS },
     skills: { ...DEFAULT_SKILLS },
+    topics: { ...DEFAULT_TOPICS },
   };
   let raw: string;
   try {
@@ -106,6 +118,7 @@ export function readConfig(dataDir: string): KeplerConfig {
   const claudePath = text(s.claudePath);
   const b = isObject(parsed.backups) ? parsed.backups : {};
   const k = isObject(parsed.skills) ? parsed.skills : {};
+  const t = isObject(parsed.topics) ? parsed.topics : {};
   return {
     summarizer: {
       model: text(s.model) ?? DEFAULT_SUMMARIZER.model,
@@ -129,6 +142,10 @@ export function readConfig(dataDir: string): KeplerConfig {
         Number.isInteger(k.reviewsPerDay) && (k.reviewsPerDay as number) >= 0
           ? (k.reviewsPerDay as number)
           : DEFAULT_SKILLS.reviewsPerDay,
+    },
+    topics: {
+      // Only a real true grants it: anything else keeps topic creation with the user.
+      agentsMayCreate: t.agentsMayCreate === true,
     },
   };
 }

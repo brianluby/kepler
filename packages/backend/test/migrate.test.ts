@@ -130,9 +130,12 @@ describe("migrations", () => {
         "skill_install",
         "skill_fts",
         "skill_vec",
+        "topic",
+        "topic_member",
+        "topic_alias",
       ]),
     );
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10);
   });
 
   it("migrates a scaffold (version 1) database and keeps its memories searchable", () => {

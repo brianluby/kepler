@@ -8,6 +8,16 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+### Changed
+
+- **Agents keep topics tidy instead of multiplying them.** When Claude Code, Codex, Claude Desktop
+  or the session summarizer saves a memory, Kepler files it under an existing topic whose name (or
+  old name) matches, or whose memories it clearly resembles. If no topic fits clearly, the memory
+  waits in the asteroid belt, still fully searchable. Saving no longer creates topics, so agents
+  can't end up with Auth, Login and Authentication side by side. Renamed and merged topics remember
+  their old names. Agents can create topics only if you allow it in `config.json`
+  (`"topics": { "agentsMayCreate": true }`).
+
 ## 0.1.0-beta.3 (2026-12-14)
 
 ### New
