@@ -8,6 +8,8 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+## 0.1.0-beta.3.1.1 (2026-12-15)
+
 ### New
 
 - **Check memories for conflicts on your device.** In Settings → Conflict detection, choose a
