@@ -18,7 +18,13 @@ import { codexConfigPath, codexHandoffKey } from "../src/connect/codex.js";
 import { ConnectFailure } from "../src/connect/errors.js";
 import { type PlanChangesInput, planChanges, renderChange } from "../src/connect/plan.js";
 import { KeplerError } from "../src/errors.js";
-import { accessFor, getPolicy, isLocalGrantPath, savePolicy } from "../src/handoffs/access.js";
+import {
+  accessFor,
+  getPolicy,
+  isLocalGrantPath,
+  manualConnection,
+  savePolicy,
+} from "../src/handoffs/access.js";
 import { createMcpServer } from "../src/mcp/server.js";
 import { backupNow, restoreBackup } from "../src/ops-app-only/backup.js";
 import { createConnectRunner } from "../src/ops-app-only/connect.js";
@@ -48,6 +54,20 @@ function readKey(input: PlanChangesInput): string {
 const using = (key: string) => ({ KEPLER_HANDOFF_KEY: key, KEPLER_CLIENT: "same-name" });
 
 describe("Handoff permissions", () => {
+  it("registers an independent manual connection, narrows it, and revokes the key", () => {
+    const dir = freshDataDir();
+    const { key } = manualConnection(dir, { name: "Local study client" });
+    if (!key) throw Error();
+    const c = accessFor(dir, using(key));
+    expect(c.all).toBe(true);
+    const policy = getPolicy(dir);
+    expect(JSON.stringify(policy)).not.toContain(key);
+    savePolicy(dir, { ...policy, connections: [{ ...c, all: false, general: true }] });
+    expect(accessFor(dir, using(key))).toMatchObject({ all: false, general: true, manual: true });
+    manualConnection(dir, { revoke: c.id });
+    expect(() => accessFor(dir, using(key))).toThrow();
+    expect(() => accessFor(dir, {})).toThrow();
+  });
   it("rejects remote and relative grant paths before resolving files", () => {
     for (const path of [
       "https://example.test",

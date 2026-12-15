@@ -40,6 +40,7 @@ const grant = z.strictObject({
   folder: z.boolean(),
 });
 const connection = z.strictObject({
+  manual: z.literal(true).optional(),
   id: z.uuid(),
   name: z.string().min(1),
   all: z.boolean(),
@@ -336,4 +337,34 @@ export function commitBinding(
     else if (current) current.digest = digest;
     else state.connections.push({ ...defaults(randomUUID(), name), endpoint, digest });
   });
+}
+
+// Desktop-only registration for an MCP client without a Kepler configuration writer.
+// The plaintext launch key leaves this call once, never via a policy read.
+const manualInput = z.union([
+  z.strictObject({ name: z.string().trim().min(1).max(80) }),
+  z.strictObject({ revoke: z.uuid() }),
+]);
+export type ManualInput = z.input<typeof manualInput>;
+export function manualConnection(dataDir: string, raw: ManualInput): { key?: string } {
+  const input = manualInput.parse(raw);
+  if ("revoke" in input) {
+    update(dataDir, (s) => {
+      const index = s.connections.findIndex((c) => c.manual && c.id === input.revoke);
+      if (index < 0) throw new KeplerError("not_found", "Manual connection unavailable.");
+      s.connections.splice(index, 1);
+    });
+    return {};
+  }
+  const key = `kh1_${randomBytes(32).toString("hex")}`;
+  update(dataDir, (s) => {
+    const id = randomUUID();
+    s.connections.push({
+      ...defaults(id, input.name),
+      manual: true,
+      endpoint: sha(id),
+      digest: sha(key),
+    });
+  });
+  return { key };
 }

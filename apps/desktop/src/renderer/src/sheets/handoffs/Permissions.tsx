@@ -133,6 +133,106 @@ function Grants({
     </details>
   );
 }
+function Manual({ policy, disabled }: { policy: Policy; disabled: boolean }) {
+  const cache = useQueryClient();
+  const [name, setName] = useState(""),
+    [key, setKey] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<Connection | "new">();
+  async function apply() {
+    if (!confirm || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request("manual", confirm === "new" ? { name } : { revoke: confirm.id });
+      setKey(result.key ?? "");
+      setName("");
+      await cache.invalidateQueries({ queryKey: ["handoffs"] });
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setConfirm(undefined);
+      setBusy(false);
+    }
+  }
+  return (
+    <details>
+      <summary>Other MCP clients</summary>
+      <p>
+        Register a client you configure yourself. Use a separate key for each connection. Set its
+        permissions above before sharing the key.
+      </p>
+      {key ? (
+        <>
+          <p>
+            Shown once. Keep the key private. Set it as KEPLER_HANDOFF_KEY in this client's server
+            environment and restart its connection.
+          </p>
+          <label className={s.field}>
+            Connection key
+            <input
+              type="text"
+              readOnly
+              autoComplete="off"
+              value={key}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </label>
+          <button type="button" className={controls.secondary} onClick={() => setKey("")}>
+            Hide key
+          </button>
+        </>
+      ) : (
+        <>
+          <label className={s.field}>
+            Connection name
+            <input maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            className={controls.secondary}
+            disabled={disabled || !name.trim()}
+            onClick={() => setConfirm("new")}
+          >
+            Create connection key
+          </button>
+        </>
+      )}
+      {policy.connections
+        .filter((c) => c.manual)
+        .map((c) => (
+          <div className={s.line} key={c.id}>
+            <span>
+              {c.name} / {c.id.slice(0, 8)}
+            </span>
+            <button
+              disabled={disabled}
+              type="button"
+              className={controls.button}
+              onClick={() => setConfirm(c)}
+            >
+              Revoke key
+            </button>
+          </div>
+        ))}
+      {error && <p role="alert">{error}</p>}
+      {confirm && (
+        <ConfirmDialog
+          title={confirm === "new" ? `Register ${name}?` : `Revoke access for ${confirm.name}?`}
+          confirmLabel={confirm === "new" ? "Create key" : "Revoke key"}
+          busy={busy}
+          onCancel={() => setConfirm(undefined)}
+          onConfirm={() => void apply()}
+        >
+          {confirm === "new"
+            ? "This key starts with full handoff access. Restrict the connection before giving it to the client."
+            : "This removes its permissions and file grants. The old key will stop working."}
+        </ConfirmDialog>
+      )}
+    </details>
+  );
+}
 export function Permissions() {
   const policy = useHandoffs("policy", {}),
     files = useHandoffs("retained", {});
@@ -194,6 +294,7 @@ export function Permissions() {
                 permissions.
               </p>
             )}
+            <Manual policy={p} disabled={!!draft || busy} />
             <h3>Claim recovery</h3>
             <label>
               Allow takeover after{" "}

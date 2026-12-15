@@ -1,6 +1,12 @@
 import { z } from "zod";
 import type { Store } from "../db/open.js";
-import { getPolicy, type Policy, savePolicy } from "../handoffs/access.js";
+import {
+  getPolicy,
+  type ManualInput,
+  manualConnection,
+  type Policy,
+  savePolicy,
+} from "../handoffs/access.js";
 import {
   addFile,
   type FileInfo,
@@ -39,6 +45,7 @@ export type HandoffInputs = Inputs &
     retained: Record<string, never>;
     purge: { id: string };
     policy: Record<string, never>;
+    manual: ManualInput;
     savePolicy: Policy;
   };
 export type HandoffResults = {
@@ -47,6 +54,7 @@ export type HandoffResults = {
   history: Page<EventRow> & { snapshot?: Detail };
   attachment_get: FileInfo;
   attachment_add: UploadResult;
+  manual: { key?: string };
   policy: Policy;
   savePolicy: Policy;
   retained: Retained[];
@@ -91,6 +99,8 @@ export function handoff(
   switch (r.action) {
     case "policy":
       return getPolicy(store.dataDir);
+    case "manual":
+      return manualConnection(store.dataDir, r.input);
     case "savePolicy":
       return savePolicy(store.dataDir, r.input);
     case "list":
