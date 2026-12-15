@@ -2,6 +2,8 @@
 // topics (topic_ref). A secondary topic is navigation only: the memory is listed there too, and
 // never copied. See docs/specs/2026-12-15-topic-secondary-references-design.md.
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { describe, expect, it } from "vitest";
@@ -508,5 +510,109 @@ describe("merge and move with secondary topics", () => {
     expect(refsOf(store, q)).toEqual([id("Database")]);
     expect([homeOf(store, r), refsOf(store, r)]).toEqual([id("Database"), []]);
     consistent(store);
+  });
+});
+
+describe("also_topics on save", () => {
+  async function scope(...names: string[]) {
+    const store = freshStore();
+    for (const name of names) await note(store, `Seed for ${name}`, name);
+    return store;
+  }
+  const save = async (
+    store: Store,
+    caller: Caller,
+    extra: { topic?: string; also_topics?: string[] },
+  ) => {
+    const r = await saveMemory(store, caller, {
+      title: "Deploy fails on migration",
+      body: "The deploy stops when a migration locks the orders table",
+      force: true,
+      ...extra,
+    });
+    if (r.status !== "saved") throw new Error("expected a save");
+    return r;
+  };
+
+  it("files the home and a secondary topic in one save", async () => {
+    const store = await scope("Deploy", "Database");
+    const r = await save(store, "codex", { topic: "Deploy", also_topics: ["Database"] });
+    expect(r.topic).toMatchObject({ status: "assigned", topicId: topicId(store, "Deploy") });
+    expect(r.also).toEqual({
+      filed: [{ topicId: topicId(store, "Database"), name: "Database", by: "name" }],
+      skipped: [],
+    });
+    expect(listTopics(store, "codex", {}).memories.find((m) => m.id === r.memory.id)?.also).toEqual(
+      [topicId(store, "Database")],
+    );
+  });
+
+  it("leaves also out when no secondary topic was asked for", async () => {
+    const store = await scope("Deploy");
+    const r = await save(store, "codex", { topic: "Deploy" });
+    expect("also" in r).toBe(false);
+  });
+
+  it("matches an old name", async () => {
+    const store = await scope("Deploy", "Database");
+    editTopic(store, "user", {
+      action: "rename",
+      id: topicId(store, "Database"),
+      name: "Data store",
+    });
+    const r = await save(store, "codex", { topic: "Deploy", also_topics: ["Database"] });
+    expect(r.also?.filed).toEqual([
+      { topicId: topicId(store, "Data store"), name: "Data store", by: "alias" },
+    ]);
+  });
+
+  it("never creates a topic, even for the user", async () => {
+    const store = await scope("Deploy");
+    const count = () => store.db.prepare("select count(*) from topic").pluck().get();
+    const before = count();
+    const r = await save(store, "user", { topic: "Deploy", also_topics: ["Brand new"] });
+    expect(r.also).toEqual({ filed: [], skipped: [{ hint: "Brand new", reason: "no_match" }] });
+    expect(count()).toBe(before);
+  });
+
+  it("skips the home and repeats", async () => {
+    const store = await scope("Deploy", "Database");
+    const r = await save(store, "codex", {
+      topic: "Deploy",
+      also_topics: ["deploy", "Database", "database"],
+    });
+    expect(r.also).toEqual({
+      filed: [{ topicId: topicId(store, "Database"), name: "Database", by: "name" }],
+      skipped: [{ hint: "deploy", reason: "home" }],
+    });
+  });
+
+  it("caps at three", async () => {
+    const names = ["Database", "Ops", "Infra", "Incidents", "Releases"];
+    const store = await scope("Deploy", ...names);
+    const r = await save(store, "codex", { topic: "Deploy", also_topics: names });
+    expect(r.also?.filed.map((f) => f.name)).toEqual(["Database", "Ops", "Infra"]);
+    expect(r.also?.skipped).toEqual([
+      { hint: "Incidents", reason: "limit" },
+      { hint: "Releases", reason: "limit" },
+    ]);
+  });
+
+  it("skips every secondary topic while the memory stays loose", async () => {
+    const store = await scope("Deploy", "Database");
+    const r = await save(store, "codex", { topic: "Nothing like it", also_topics: ["Database"] });
+    expect(r.topic.status).toBe("unassigned");
+    expect(r.also).toEqual({ filed: [], skipped: [{ hint: "Database", reason: "no_home" }] });
+    expect(refsOf(store, r.memory.id)).toEqual([]);
+  });
+
+  it("keeps the memory and its home when secondary filing fails", async () => {
+    const store = await scope("Deploy", "Database");
+    store.db.exec("drop table topic_ref"); // any error inside secondary filing
+    const r = await save(store, "codex", { topic: "Deploy", also_topics: ["Database"] });
+    expect(r.topic).toMatchObject({ status: "assigned", topicId: topicId(store, "Deploy") });
+    expect(r.also).toEqual({ filed: [], skipped: [{ hint: "Database", reason: "failed" }] });
+    const log = join(store.dataDir, "logs", "topics.log");
+    expect(existsSync(log) && readFileSync(log, "utf8")).toContain(r.memory.id);
   });
 });

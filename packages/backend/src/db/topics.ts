@@ -40,6 +40,11 @@ export type TopicPlacement =
       reason: UnassignedReason;
       note: string;
     };
+/** Which secondary topics a save's also_topics hints led to, and why the others didn't (#29). */
+export interface SecondaryPlacement {
+  filed: { topicId: string; name: string; by: "name" | "alias" }[];
+  skipped: { hint: string; reason: "no_match" | "home" | "no_home" | "limit" | "failed" }[];
+}
 export type UnassignedReason =
   | "no_topics"
   | "pending"
@@ -311,6 +316,45 @@ export function placeMemory(
   }
   if (!topics.length) return unassigned("no_topics");
   return fileByMeaning(db, p.projectId, p.memoryId, p.vector, p.caller, topics);
+}
+
+/**
+ * Lists a just-saved memory in the existing topics its also_topics hints name (issue #29), after
+ * its home was placed. A hint leads to a topic only by its name or an old name, for every caller
+ * (the user too): a secondary topic never creates a topic, and is never chosen by meaning. With no
+ * home the memory stays loose, so every hint is skipped. Hints that lead to the same topic count
+ * once, in the order given, and at most MAX_SECONDARY are kept.
+ */
+export function fileSecondary(
+  db: Db,
+  p: { projectId: string | null; memoryId: string; hints: string[]; caller: Caller },
+): SecondaryPlacement {
+  const filed: SecondaryPlacement["filed"] = [];
+  const skipped: SecondaryPlacement["skipped"] = [];
+  const home = db
+    .prepare("select topic_id from topic_member where memory_id=?")
+    .pluck()
+    .get(p.memoryId) as string | undefined;
+  if (!home) return { filed, skipped: p.hints.map((hint) => ({ hint, reason: "no_home" })) };
+  const topics = scopeTopics(db, p.projectId);
+  const seen = new Set<string>();
+  let count = db
+    .prepare("select count(*) from topic_ref where memory_id=?")
+    .pluck()
+    .get(p.memoryId) as number;
+  for (const hint of p.hints) {
+    const named = matchTopicName(topics, hint);
+    if (!named) skipped.push({ hint, reason: "no_match" });
+    else if (named.topic.id === home) skipped.push({ hint, reason: "home" });
+    else if (seen.has(named.topic.id)) continue;
+    else if (count >= MAX_SECONDARY) skipped.push({ hint, reason: "limit" });
+    else {
+      seen.add(named.topic.id);
+      if (addRef(db, p.memoryId, named.topic.id, p.caller)) count++;
+      filed.push({ topicId: named.topic.id, name: named.topic.name, by: named.by });
+    }
+  }
+  return { filed, skipped };
 }
 
 function fileUnder(db: Db, memoryId: string, topicId: string, actor: string) {
