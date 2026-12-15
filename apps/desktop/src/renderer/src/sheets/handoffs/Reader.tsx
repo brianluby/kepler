@@ -29,9 +29,20 @@ import { Files } from "./Files";
 import s from "./Handoffs.module.css";
 import { Author, Branch, Check, Clip, Next, OpenTask, PullLink, Status, Target } from "./Marks";
 
-const tabs = ["Overview", "Changes", "Context", "Attachments", "Skills", "History"] as const;
+import { TaskList } from "./Tasks";
+
+const tabs = [
+  "Overview",
+  "Tasks",
+  "Changes",
+  "Context",
+  "Attachments",
+  "Skills",
+  "History",
+] as const;
 const tabIcons = {
   Overview: <NoteIcon />,
+  Tasks: <ChecklistIcon />,
   Changes: <Branch />,
   Context: <MemoryIcon />,
   Attachments: <Clip />,
@@ -39,8 +50,8 @@ const tabIcons = {
   History: <HistoryIcon />,
 };
 const headingIcons: Record<string, React.ReactNode> = {
-  Objective: <Target />,
-  Progress: <ActivityIcon />,
+  Goal: <Target />,
+  "Work so far": <ActivityIcon />,
   "Next steps": <Next />,
   Links: <LinkIcon />,
   Blockers: <FailedIcon />,
@@ -121,50 +132,6 @@ function FilePath({ path }: { path: string }) {
   );
 }
 
-function TaskList({
-  d,
-  edit,
-}: {
-  d: HandoffDetail;
-  edit?: (tasks: HandoffDetail["tasks"]) => void;
-}) {
-  const [hide, setHide] = useState(false);
-  const canHide = d.done > 0 && d.done < d.total;
-  return (
-    <section aria-label="Task list">
-      <div className={s.progress}>
-        <h3>
-          <ChecklistIcon />
-          Tasks
-        </h3>
-        <span className={s.mono}>
-          {d.done} of {d.total}
-        </span>
-        {canHide && (
-          <button type="button" className={controls.button} onClick={() => setHide(!hide)}>
-            {hide ? "Show completed" : "Hide completed"}
-          </button>
-        )}
-        <progress className={s.meter} aria-label="Tasks completed" value={d.done} max={d.total} />
-      </div>
-      {d.tasks
-        .filter((t) => !(hide && canHide && t.done))
-        .map((t) => (
-          <label key={t.id} className={s.task}>
-            <input
-              type="checkbox"
-              checked={t.done}
-              disabled={!edit}
-              onChange={() => edit?.(d.tasks.map((u) => (u === t ? { ...t, done: !t.done } : u)))}
-            />
-            {t.done ? <Check /> : <OpenTask />}
-            <span>{t.text}</span>
-          </label>
-        ))}
-    </section>
-  );
-}
-
 function Content({
   d,
   tab,
@@ -176,13 +143,14 @@ function Content({
   edit?: (tasks: HandoffDetail["tasks"]) => void;
   history?: boolean;
 }) {
+  if (tab === "Tasks") return history ? null : <TaskList d={d} edit={edit} full />;
   if (tab === "Overview")
     return (
       <>
-        <Text title="Objective" value={d.objective} />
-        <Text title="Description" value={d.description} />
+        <Text title="Goal" value={d.objective} />
+        <Text title="Background" value={d.description} />
         <Text title="Requirements" value={d.requirements} />
-        <Text title="Progress" value={d.summary} />
+        <Text title="Work so far" value={d.summary} />
         {!!d.next_steps?.length && (
           <section className={s.next}>
             <Text title="Next steps" value={d.next_steps} />

@@ -2,6 +2,8 @@
 
 ## 2026-12-15
 
+**Agreed.** [Handoff explanations and tasks](specs/2026-12-15-handoffs-design.md#writing-for-the-next-person) pair a plain-language outcome with concrete developer context and checks. Keep the Overview task card, a separate Tasks tab, a defined tab background and the shared animated project icons in project lists and selectors.
+
 **Agreed.** [Handoffs](specs/2026-12-15-handoffs-design.md#browsing-and-linked-pull-requests) uses neutral controls with selected status colors. Show linked GitHub pull requests in green for open, purple for merged and red for closed. Refresh public status when browsing by default and allow offline use in Handoff permissions.
 
 **Agreed.** [Structured Handoffs](specs/2026-12-15-handoffs-design.md) preserve unfinished work across platforms. Require an objective or remaining work, within one project or General. Support configurable connection access, explicit takeover after inactivity, automatic archiving on succession, individual file and folder approvals, local previews and history with desktop-only purge.

@@ -4,7 +4,6 @@ import controls from "../../components/controls.module.css";
 import {
   AllSkillsIcon,
   ClearIcon,
-  FolderIcon,
   HandoffIcon,
   Icon,
   PlusIcon,
@@ -14,9 +13,10 @@ import {
 import { PaneSplitter } from "../../components/ResizeHandle";
 import { clampSize, useElementWidth, useStoredSize } from "../../components/sizes";
 import { useProjects } from "../../data/queries";
+import { projectStarIndex } from "../../space/galaxy/stellar";
 import { useAppState } from "../../state/app-state";
 import lb from "../MemoryBrowser.module.css";
-import { PlanetSwatch } from "../PlanetSwatch";
+import { ProjectSystem } from "../projects/ProjectSystem";
 import { SheetFrame } from "../SheetFrame";
 import { date, labels, message, useHandoffs } from "./api";
 import b from "./Browser.module.css";
@@ -59,7 +59,7 @@ export function HandoffsSheet() {
   const scopes = [
     { id: "", name: "All projects" },
     { id: "general", name: "General" },
-    ...projects,
+    ...projects.map((p, i) => ({ ...p, starIndex: projectStarIndex(i) })),
   ];
   const scope = project === "general" ? { general: true as const } : project ? { project } : {};
   const list = useHandoffs("list", {
@@ -184,13 +184,20 @@ export function HandoffsSheet() {
                   onClick={() => filter(p.id)}
                   className={`${lb.navItem} ${project === p.id ? b.selected : ""}`}
                 >
-                  {!p.id ? (
-                    <AllSkillsIcon size={16} />
-                  ) : p.id === "general" ? (
-                    <FolderIcon />
-                  ) : (
-                    <PlanetSwatch ramp={"color" in p ? p.color : "sun"} size={15} />
-                  )}
+                  <span className={lb.navIcon}>
+                    {"starIndex" in p ? (
+                      <ProjectSystem
+                        index={p.starIndex}
+                        projectId={p.id}
+                        ramp={p.color}
+                        memories={p.memoryCount}
+                      />
+                    ) : p.id === "general" ? (
+                      <ProjectSystem index={3} />
+                    ) : (
+                      <AllSkillsIcon size={16} />
+                    )}
+                  </span>
                   <span className={lb.navLabel}>{p.name}</span>
                   <span className={lb.count} aria-hidden="true">
                     {count(p.id, status) || null}

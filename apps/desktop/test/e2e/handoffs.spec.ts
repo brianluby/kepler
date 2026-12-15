@@ -27,8 +27,18 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
       await w.getByLabel("Objective", { exact: true }).fill("Check the interview transcript");
       await w.getByRole("button", { name: "Add task" }).click();
       await w.getByLabel("Task 1", { exact: true }).fill("Check page 2");
+      await w.getByText("Task details and verification").click();
+      await w.getByLabel("Task 1 details").fill("Compare the quote to the interview recording.");
+      await w
+        .getByLabel("Task 1 verification")
+        .fill("The quote should match the recording word for word.");
       await w.getByRole("button", { name: "Open handoff" }).click();
       await w.getByRole("button", { name: "Claim", exact: true }).click();
+      await w.getByRole("button", { name: "Tasks", exact: true }).click();
+      await expect(w.getByText("Compare the quote to the interview recording.")).toBeVisible();
+      await expect(
+        w.getByText("The quote should match the recording word for word."),
+      ).toBeVisible();
       await w.getByRole("checkbox", { name: "Check page 2" }).click();
       await expect(w.getByText("1 of 1", { exact: true })).toBeVisible();
       await w.getByRole("button", { name: "Attachments", exact: true }).click();
@@ -143,6 +153,16 @@ test("a local handoff survives restart and changes hands via MCP", async () => {
       const current = page.items[0];
       if (!current) throw Error();
       expect(current.done).toBe(1);
+      expect(await call(agent, "handoff_get", { id: current.id })).toMatchObject({
+        tasks: [
+          {
+            text: "Check page 2",
+            done: true,
+            details: "Compare the quote to the interview recording.",
+            verify: "The quote should match the recording word for word.",
+          },
+        ],
+      });
       const claimed = (await call(agent, "handoff_claim", {
         id: current.id,
         expected_version: current.revision,

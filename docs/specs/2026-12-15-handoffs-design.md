@@ -2,6 +2,16 @@
 
 **Agreed 2026-12-15.** Memory records what agents know, Skills describe what they can do and Handoffs preserve work in progress. All three use the local Kepler store. Handoffs work with a generic MCP client and in the desktop app. No Git repository, language model, network service or subscription is required.
 
+## Writing for the next person
+
+Start with the outcome in plain language. Describe what the user can do now, what changed and why, and which question remains open. Give a concrete first action that works without the original conversation. For development work, record the relevant paths or symbols and the exact commands, observed outcomes and gaps in verification. Keep private credentials and claim tokens out of the package.
+
+Each task has a short `text` label, a stable `id` and a `done` state. Optional `details` give the reason and approach. Optional `verify` explains how to confirm success. A client that replaces the task array should carry these fields forward. Existing version 1 records remain valid. The server exposes this advice through MCP instructions and tool descriptions. Kepler displays what the author wrote and never generates missing details.
+
+The Overview task card shows actual completion and lets the reader expand individual explanations. The Tasks tab filters All, Remaining or Completed and initially expands unfinished work. Expanding, hiding or filtering tasks never edits a revision. A check changes state only on an editable draft or a handoff claimed by this session.
+
+Project lists and selectors use the animated `ProjectSystem` SVG with the active order from Space, the saved orbit color and memory count. General uses the personal cloud. Offscreen animations pause and reduced motion shows the same composition at rest.
+
 ## Continue a research task
 
 A writer calls `handoff_create` with the following input.
@@ -14,7 +24,11 @@ A writer calls `handoff_create` with the following input.
   "agent": "Writer",
   "tasks": [
     {"text": "Transcribe interview", "done": true},
-    {"text": "Verify two names"}
+    {
+      "text": "Verify two names",
+      "details": "The transcript spells the speakers' names differently on pages 2 and 5. Compare both spellings with the signed interview notes before publishing.",
+      "verify": "Check that each quote uses the spelling approved by its speaker on both pages."
+    }
   ]
 }
 ```

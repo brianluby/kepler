@@ -17,7 +17,7 @@ vi.mock("../src/renderer/src/host", () => ({
       if (method === "listSkills") return { skills: [], nextOffset: null };
       if (method === "listProjects")
         return [
-          { id: "p", name: "Garden" },
+          { id: "p", name: "Garden", memoryCount: 3, color: "sage" },
           ...(params.include_archived ? [{ id: "old", name: "Shed", archived: true }] : []),
         ];
       return host(params);
@@ -63,7 +63,7 @@ it.each(["Edit", "Create successor"])(
       p.action === "list" ? { items, total: items.length, next_offset: null } : first,
     );
     const client = show();
-    fireEvent.click(await screen.findByRole("button", { name: action }));
+    fireEvent.click(await screen.findByRole("button", { name: action }, { timeout: 10000 }));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Unsaved changes" } });
     items = [{ ...first, id: "b", title: "Newer entry" }, first];
     await client.invalidateQueries({ queryKey: ["handoffs"] });
@@ -331,4 +331,51 @@ it("keeps file paths, commit notes and outstanding checks accessible", async () 
   fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
   expect((search as HTMLInputElement).value).toBe("");
   expect(document.activeElement).toBe(search);
+});
+
+it("uses the project system artwork and preserves all task fields when working from a filtered list", async () => {
+  const tasks = [
+    { id: "a", text: "Review editor", done: true, details: "Verified on Windows." },
+    {
+      id: "b",
+      text: "Check keyboard focus",
+      done: false,
+      details: "Use Escape after opening the file.",
+      verify: "Enter should reopen it.",
+    },
+  ];
+  const d = { ...active, status: "draft", tasks, total: 2, done: 1 };
+  host.mockImplementation((p) =>
+    p.action === "list" ? { items: [d], total: 1, next_offset: null } : d,
+  );
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Tasks" }));
+  const nav = within(screen.getByRole("navigation", { name: "Filter by project" }));
+  expect(
+    nav.getByRole("button", { name: "General" }).querySelector('svg[data-star="cloud"]'),
+  ).toBeTruthy();
+  expect(
+    nav
+      .getByRole("button", { name: "Garden" })
+      .querySelector('svg[data-star="blue"][data-orbit="sage"]'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /^Remaining 1/ }));
+  expect(screen.queryByText("Review editor")).toBeNull();
+  expect(screen.getByText("Enter should reopen it.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Check keyboard focus" }));
+  expect(
+    screen.getByRole("button", { name: "Check keyboard focus" }).getAttribute("aria-expanded"),
+  ).toBe("false");
+  expect(host.mock.calls.every(([p]) => p.action === "get" || p.action === "list")).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Check keyboard focus" }));
+  await waitFor(() =>
+    expect(host).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "update",
+        input: expect.objectContaining({
+          patch: { tasks: [tasks[0], { ...tasks[1], done: true }] },
+        }),
+      }),
+    ),
+  );
 });

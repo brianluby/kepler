@@ -192,6 +192,9 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [tasks, setTasks] = useState(d?.tasks ?? []);
+  function changeTask(task: HandoffDetail["tasks"][number], patch: Partial<typeof task>) {
+    setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, ...patch } : t)));
+  }
   const [links, setLinks] = useState({
     memories: d?.memories ?? [],
     used_skills: d?.used_skills ?? [],
@@ -205,6 +208,8 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
     try {
       const summary = String(data.get("summary") ?? "").trim(),
         description = String(data.get("description") ?? "").trim();
+      if (tasks.some((t) => !t.text.trim() && (t.details?.trim() || t.verify?.trim())))
+        throw Error("Name the task before saving its details.");
       const work: HandoffWork = {
         ...extras(data, d),
         ...links,
@@ -212,7 +217,13 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
         objective: objective.trim() || undefined,
         description: description || undefined,
         summary: summary || undefined,
-        tasks: tasks.filter((t) => t.text.trim()),
+        tasks: tasks
+          .filter((t) => t.text.trim())
+          .map((t) => ({
+            ...t,
+            details: t.details?.trim() || undefined,
+            verify: t.verify?.trim() || undefined,
+          })),
         next_steps: lines(String(data.get("next_steps") ?? "")),
       };
       if (!work.objective && !work.tasks.some((t) => !t.done) && !work.next_steps?.length)
@@ -304,7 +315,7 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
         <textarea
           value={objective}
           onChange={(e) => setObjective(e.target.value)}
-          placeholder="Describe the outcome, or add remaining work below."
+          placeholder="What should someone be able to do, and why does it matter?"
         />
       </label>
       <label className={s.field}>
@@ -312,7 +323,11 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
           <ActivityIcon />
           Progress
         </span>
-        <textarea name="summary" defaultValue={d?.summary} placeholder="What is already done?" />
+        <textarea
+          name="summary"
+          defaultValue={d?.summary}
+          placeholder="What changed, how does it work, and what did you check? Mention relevant files or commands."
+        />
       </label>
       <div className={s.between}>
         <h3>
@@ -329,30 +344,56 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
         </button>
       </div>
       {tasks.map((task, n) => (
-        <div className={s.line} key={task.id}>
-          <input
-            type="checkbox"
-            aria-label={`Done ${n + 1}`}
-            checked={task.done}
-            onChange={() => setTasks(tasks.map((t) => (t === task ? { ...t, done: !t.done } : t)))}
-          />
-          <input
-            type="text"
-            aria-label={`Task ${n + 1}`}
-            value={task.text}
-            onChange={(e) =>
-              setTasks(tasks.map((t) => (t === task ? { ...t, text: e.target.value } : t)))
-            }
-          />
-          <button
-            type="button"
-            className={controls.icon}
-            title="Remove task"
-            aria-label={`Remove task ${n + 1}`}
-            onClick={() => setTasks(tasks.filter((t) => t !== task))}
-          >
-            <ClearIcon />
-          </button>
+        <div className={s.editTask} key={task.id}>
+          <div className={s.line}>
+            <input
+              type="checkbox"
+              aria-label={`Done ${n + 1}`}
+              checked={task.done}
+              onChange={() => changeTask(task, { done: !task.done })}
+            />
+            <input
+              type="text"
+              aria-label={`Task ${n + 1}`}
+              value={task.text}
+              placeholder="Name one action and its outcome"
+              required={!!(task.details?.trim() || task.verify?.trim())}
+              onChange={(e) => changeTask(task, { text: e.target.value })}
+            />
+            <button
+              type="button"
+              className={controls.icon}
+              title="Remove task"
+              aria-label={`Remove task ${n + 1}`}
+              onClick={() => setTasks(tasks.filter((t) => t !== task))}
+            >
+              <ClearIcon />
+            </button>
+          </div>
+          <details>
+            <summary>
+              Task details and verification
+              <ChevronIcon />
+            </summary>
+            <label className={s.field}>
+              What to do and why
+              <textarea
+                aria-label={`Task ${n + 1} details`}
+                value={task.details ?? ""}
+                onChange={(e) => changeTask(task, { details: e.target.value })}
+                placeholder="Explain the problem, where to start and what matters. Include a file or command when useful."
+              />
+            </label>
+            <label className={s.field}>
+              How to verify
+              <textarea
+                aria-label={`Task ${n + 1} verification`}
+                value={task.verify ?? ""}
+                onChange={(e) => changeTask(task, { verify: e.target.value })}
+                placeholder="What should happen? Include any checks already run and their actual results."
+              />
+            </label>
+          </details>
         </div>
       ))}
 
@@ -364,7 +405,7 @@ export function Editor({ project, original: d, successor, saved, cancel }: Props
         <textarea
           name="next_steps"
           defaultValue={d?.next_steps?.join("\n")}
-          placeholder="One step per line"
+          placeholder="Where should the next person start? Give one concrete action per line."
         />
       </label>
       <details>

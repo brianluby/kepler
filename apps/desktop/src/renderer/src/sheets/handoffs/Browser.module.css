@@ -189,6 +189,12 @@ aside.sidebar {
   border-radius: var(--radius-well);
   transition: background-color var(--dur-fast) var(--ease);
 }
+.sidebar nav button:has([data-star]) {
+  --system-size: 38px;
+  height: 43px;
+  gap: 6px;
+  padding-left: 3px;
+}
 .sidebar nav button > :where(span:last-child) {
   margin-left: auto;
   font-size: 11px;

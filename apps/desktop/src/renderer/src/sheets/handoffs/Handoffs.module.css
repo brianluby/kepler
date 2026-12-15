@@ -123,7 +123,6 @@
 .meta > span,
 .topRow,
 .tabs,
-.task,
 .eventDetail > span,
 .line i,
 .node {
@@ -182,71 +181,66 @@
   position: sticky;
   top: -22px;
   z-index: 2;
-  background: var(--lifted);
-  border-bottom: 1px solid var(--edge-2);
-  margin-top: 15px;
+  display: flex;
   flex-wrap: nowrap;
-  gap: 14px;
   justify-content: space-between;
+  gap: 2px;
+  margin-top: 18px;
+  padding: 4px;
+  border: 1px solid var(--edge-2);
+  background: var(--well);
+  border-radius: var(--radius-window);
+  box-shadow: 0 0 0 4px var(--lifted);
 }
 .tabs button {
+  flex: 1 1 auto;
   position: relative;
+  min-height: 34px;
   font-size: 13px;
-  padding: 10px 0 12px;
-  min-height: 36px;
-  gap: 6px;
+  gap: 5px;
   color: var(--tertiary);
+  padding: 6px;
+  border-radius: var(--radius-well);
 }
-.tabs button:hover,
-.tabs button[aria-pressed="true"] {
-  background: none;
-  box-shadow: none;
+.tabs button:hover {
+  background: var(--tint-2);
   color: var(--text);
 }
-.tabs button::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: var(--text);
-  transform: scaleX(0.4);
-  opacity: 0;
-}
-.tabs button[aria-pressed="true"]::after {
-  transform: scaleX(1);
-  opacity: 1;
+.tabs button[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow:
+    inset 0 0 0 1px var(--edge-3),
+    var(--lift-1);
+  font-weight: 600;
 }
 .tabs :where(button) small {
   font: 10px var(--font-mono);
-  padding: 2px 4px;
   background: var(--selected);
+  padding: 2px 4px;
   color: var(--text-secondary);
   border-radius: var(--radius-button);
 }
-@container (max-width: 580px) and (min-width: 398px) {
+@container (max-width: 619px) and (min-width: 480px) {
+  .tabs button {
+    padding-inline: 3px;
+  }
+  .tabs button:not([aria-pressed="true"]) svg {
+    display: none;
+  }
+}
+@container (max-width: 548px) and (min-width: 480px) {
+  .tabs button {
+    font-size: 12px;
+  }
   .tabs button svg {
     display: none;
   }
-  .tabs {
-    gap: 6px;
-  }
 }
-@container (min-width: 398px) and (max-width: 455px) {
+@container (max-width: 479px) {
   .tabs button {
-    font-size: 12px;
-    gap: 4px;
-  }
-  .tabs {
-    gap: 4px;
-  }
-}
-@container (max-width: 397px) {
-  .tabs {
-    gap: 0;
-  }
-  .tabs button {
-    min-width: 31px;
-    padding-inline: 4px;
+    min-width: 29px;
+    padding-inline: 3px;
   }
   .tabs button:not([aria-pressed="true"]) span,
   .tabs button:not([aria-pressed="true"]) small {
@@ -259,7 +253,7 @@
     gap: 5px 12px;
   }
 }
-@container (max-width: 305px) {
+@container (max-width: 320px) {
   .tabs button span,
   .tabs small {
     display: none;
@@ -478,90 +472,6 @@
 .narrow {
   margin-left: 12px;
 }
-.progress {
-  flex-wrap: wrap;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 24px 0 8px;
-}
-.progress .mono {
-  color: var(--tertiary);
-}
-.progress h3 {
-  margin: 0;
-}
-.read .progress button {
-  margin-left: auto;
-  min-height: 24px;
-  padding: 1px 6px;
-  color: var(--tertiary);
-  font-size: 12px;
-}
-.progress .meter {
-  appearance: none;
-  border: 0;
-  height: 5px;
-  width: 92px;
-  margin-left: auto;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-}
-.progress button + .meter {
-  margin-left: 0;
-}
-@container (max-width: 350px) {
-  .progress .meter {
-    width: 100%;
-    margin: 0;
-  }
-}
-.meter::-webkit-progress-bar {
-  background: var(--edge-2);
-}
-.meter::-webkit-progress-value {
-  background: var(--handoff-green);
-  border-radius: var(--radius-pill);
-}
-.task {
-  gap: 11px;
-  position: relative;
-  padding: 8px 0;
-  line-height: 1.45;
-  font-size: 14px;
-  align-items: flex-start;
-}
-.task + .task {
-  border-top: 1px solid var(--edge-1);
-}
-.task input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-}
-.task input:enabled {
-  cursor: pointer;
-}
-.task:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-.task svg {
-  margin-top: 2px;
-  color: var(--tertiary);
-}
-.task :where(input:checked) + svg {
-  color: var(--handoff-green);
-}
-.task :where(input:checked) ~ span {
-  color: var(--tertiary);
-}
-.task:has(input:enabled:hover) {
-  background: var(--tint-1);
-}
 .next {
   margin-top: 18px;
   padding: 12px 16px;
@@ -632,20 +542,6 @@
   }
   .layout:has(:focus-visible) :is(.content, .readerHead, .reveal) {
     animation-duration: 0s;
-  }
-  .tabs button:not(:focus-visible)::after {
-    transition:
-      opacity var(--dur-fast) var(--ease),
-      transform var(--dur-fast) var(--ease);
-  }
-  .meter::-webkit-progress-value {
-    transition: width var(--dur) var(--ease);
-  }
-  .task svg {
-    transition: color var(--dur-fast) var(--ease);
-  }
-  .task :where(input:enabled:active) + svg {
-    transform: scale(0.92);
   }
 }
 
@@ -723,6 +619,25 @@
 .editor .field textarea {
   min-height: 56px;
 }
+.editTask .line {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+.editTask details {
+  border-top: 0;
+  margin-left: 25px;
+  padding: 0 0 6px;
+  font-size: 13px;
+  color: var(--tertiary);
+}
+.editTask summary {
+  display: flex;
+  max-width: fit-content;
+}
+.editTask summary:where(:hover) {
+  color: var(--text);
+}
+
 .editor summary {
   list-style: none;
   min-height: 24px;
