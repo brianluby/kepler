@@ -6,7 +6,10 @@ export interface Topic {
   id: string;
   name: string;
   slot: number;
+  /** Moons whose home is this topic: the only ones that orbit it. */
   list: SceneMoon[];
+  /** Moons listed here too (secondary topics, issue #29). They orbit their home, not here. */
+  also: SceneMoon[];
 }
 export interface Star {
   id: string;
@@ -136,7 +139,7 @@ export function build(data: SpaceScene): Star[] {
   const owners = new Map(stars.map((s) => [s.projectId, s]));
   const topics = new Map<string, Topic>();
   for (const row of data.galaxy?.topics ?? []) {
-    const topic = { ...row, list: [] };
+    const topic = { ...row, list: [], also: [] };
     topics.set(row.id, topic);
     owners.get(row.projectId)?.topics.push(topic);
   }
@@ -150,6 +153,13 @@ export function build(data: SpaceScene): Star[] {
     const topic = topics.get(assignments.get(row.id) ?? "");
     if (topic && star.topics.includes(topic)) topic.list.push(row);
     else star.free.push(row);
+  }
+  // Secondary topics add a way to reach a moon, never a second node: only within its own star.
+  const moons = new Map(data.moons.map((m) => [m.id, m]));
+  for (const ref of data.galaxy?.refs ?? []) {
+    const moon = moons.get(ref.memoryId);
+    const topic = topics.get(ref.topicId);
+    if (moon && topic && owners.get(moon.projectId)?.topics.includes(topic)) topic.also.push(moon);
   }
   return stars;
 }
