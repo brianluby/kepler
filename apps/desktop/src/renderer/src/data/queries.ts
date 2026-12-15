@@ -47,6 +47,7 @@ export const keys = {
   ignoredPaths: () => ["ignoredPaths"] as const,
   backups: () => ["backups"] as const,
   backupSettings: () => ["backupSettings"] as const,
+  topicSettings: () => ["topicSettings"] as const,
   outbound: (limit: number) => ["outbound", limit] as const,
   summaryModel: () => ["summaryModel"] as const,
   claudeStatus: () => ["claudeStatus"] as const,
@@ -502,6 +503,15 @@ export function useBackupSettings() {
   });
 }
 
+/** Whether agents may name topics (Settings → Agents). */
+export function useTopicSettings() {
+  return useQuery({
+    queryKey: keys.topicSettings(),
+    queryFn: () => rpc.call("getTopicSettings", {}),
+    ...SETTINGS_FRESH,
+  });
+}
+
 /** The last `limit` outbound calls from the network log, newest first. */
 export function useOutboundLog(limit: number) {
   return useQuery({
@@ -566,6 +576,7 @@ type SettingsQuery =
   | "ignoredPaths"
   | "backups"
   | "backupSettings"
+  | "topicSettings"
   | "outbound"
   | "summaryModel"
   | "claudeStatus"

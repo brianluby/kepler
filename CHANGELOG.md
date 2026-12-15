@@ -8,6 +8,22 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+### Changed
+
+- **Agents keep topics tidy instead of multiplying them.** When Claude Code, Codex, Claude Desktop
+  or the session summarizer saves a memory, Kepler files it under an existing topic whose name (or
+  old name) matches, or whose memories it clearly resembles. If no topic fits clearly, the memory
+  waits in the asteroid belt, still fully searchable. Saving no longer creates topics, so agents
+  can't end up with Auth, Login and Authentication side by side. Renamed and merged topics remember
+  their old names. Memories you write in the app are filed the same way once Kepler has read them.
+  Agents can create or rename topics only if you turn on **Settings → Agents → Let agents name
+  topics**.
+- **For MCP clients:** the `topic` argument of `memory_save` is now a hint and never creates a
+  topic; the result says where the memory went and why (`topic.status`, `by` or `reason`).
+  `topic_edit new` and `rename` need the user's permission, `new` needs the ids of the memories that
+  start the topic, and both are refused for a name a topic has or had. `topic_list` shows each
+  topic's old names as `aliases`.
+
 ## 0.1.0-beta.3 (2026-12-14)
 
 ### New

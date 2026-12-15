@@ -1,0 +1,291 @@
+{
+  "projects": {
+    "app": {
+      "auth": [
+        "Sign-in uses OAuth with PKCE\nThe mobile app signs users in through the system browser with OAuth and PKCE; passwords are never typed into the app.",
+        "Tokens live in the platform keystore\nAccess and refresh tokens are stored in the platform keystore, never in plain preferences.",
+        "Refresh tokens rotate on every use\nEach refresh returns a new refresh token and the old one is revoked, so a stolen token works at most once.",
+        "Đăng nhập hết hạn sau 30 ngày\nPhiên đăng nhập hết hạn sau 30 ngày không hoạt động; người dùng phải đăng nhập lại qua trình duyệt.",
+        "Sign out clears every stored credential\nSigning out deletes the tokens from the keystore and revokes the refresh token on the server."
+      ],
+      "database": [
+        "Postgres with read replicas\nThe API writes to one Postgres primary and serves reads from two replicas.",
+        "Migrations are numbered SQL files\nEach schema change is a new numbered .sql migration that runs once inside one transaction.",
+        "Embeddings in pgvector\nProduct embeddings live in a pgvector column, 768 floats each.",
+        "Cơ sở dữ liệu được sao lưu mỗi ngày\nBản sao lưu cơ sở dữ liệu được tạo mỗi ngày và giữ lại bảy bản gần nhất.",
+        "Foreign keys are enforced\nEvery table declares foreign keys so deleting a workspace cascades to its rows."
+      ],
+      "styling": [
+        "Light and dark themes follow the system\nThe interface switches between light and dark with the operating system setting.",
+        "One teal accent\nTeal is the only accent colour, used for links, selection and focus, nothing else.",
+        "Inter as the interface font\nThe interface uses Inter, with a monospaced font for numbers and code.",
+        "Góc bo nhỏ và viền 1px\nCác khung dùng viền 1px màu xám và góc bo nhỏ 8, 6 hoặc 4 px.",
+        "No all-caps labels or decorative gradients\nLabels stay in sentence case and surfaces never use decorative gradients or glow."
+      ],
+      "releases": [
+        "Android builds go through internal testing\nEvery release goes to the internal testing track for two days before production.",
+        "Updates are staged at 10 percent\nA new version rolls out to 10% of users first, then to everyone after a day without crashes.",
+        "Version numbers follow semantic versioning\nBreaking API changes bump the major version; fixes bump the patch.",
+        "Bản iOS cần TestFlight trước\nMỗi bản iOS được thử qua TestFlight một tuần trước khi phát hành.",
+        "Release notes go in CHANGELOG.md\nEach release adds a section to CHANGELOG.md before the tag is pushed."
+      ],
+      "search": [
+        "Hybrid keyword and vector search\nSearch merges full-text keyword hits with vector hits using reciprocal rank fusion.",
+        "Vector hits below 0.25 are dropped\nNearest-neighbour search always returns something, so hits under 0.25 similarity are discarded as noise.",
+        "Search index rebuilds nightly\nThe search index is rebuilt every night from the primary database.",
+        "Tìm kiếm không dấu vẫn khớp\nTìm kiếm từ khóa bỏ dấu tiếng Việt nên gõ 'ca phe' vẫn tìm thấy 'cà phê'.",
+        "Ctrl+K searches everything\nThe command palette searches documents, people and settings, grouped by category."
+      ]
+    },
+    "garden": {
+      "soil": [
+        "Soil pH is slightly acidic\nThe vegetable bed tested at pH 6.2, slightly acidic, fine for tomatoes and beans.",
+        "Add compost every spring\nWork two buckets of compost into each raised bed at the start of spring.",
+        "Đất sét cần thêm cát\nLuống phía sau nhà là đất sét nặng; trộn thêm cát và phân hữu cơ cho thoát nước.",
+        "Mulch keeps the soil moist\nA layer of straw mulch keeps the soil from drying out and suppresses weeds.",
+        "Rotate crops between beds\nNever plant tomatoes in the same bed two years in a row to keep the soil healthy."
+      ],
+      "watering": [
+        "Drip irrigation on a timer\nThe raised beds use drip lines on a timer that runs for 20 minutes at 6 am.",
+        "Water deeply twice a week\nIn summer, water deeply twice a week rather than a little every day.",
+        "Tưới cây vào buổi sáng\nTưới cây vào sáng sớm để lá khô trước khi trời tối, tránh nấm.",
+        "Rain barrel feeds the hose\nA 200 litre rain barrel by the shed supplies the garden hose.",
+        "Seedlings need a mister\nSeedlings are watered with a fine mister so the soil isn't washed away."
+      ],
+      "pests": [
+        "Aphids on the roses\nAphids appeared on the roses in May; spraying soapy water every few days cleared them.",
+        "Slugs eat the lettuce\nSlugs damage the lettuce at night; beer traps and copper tape keep them off.",
+        "Sâu ăn lá bắp cải\nSâu xanh ăn lá bắp cải; phủ lưới chống côn trùng từ khi trồng.",
+        "Neem oil for whiteflies\nWhiteflies on the tomatoes are treated with diluted neem oil in the evening.",
+        "Marigolds deter pests\nMarigolds are planted along the edges because they keep some pests away."
+      ]
+    }
+  },
+  "probes": [
+    {
+      "project": "app",
+      "expect": "auth",
+      "text": "Login uses the system browser\nThe app opens the default browser for login and receives the code on a redirect back to the app."
+    },
+    {
+      "project": "app",
+      "expect": "auth",
+      "text": "Two-factor codes are handled by the provider\nThe app never sees one-time codes; the identity provider asks for them in the browser."
+    },
+    {
+      "project": "app",
+      "expect": "auth",
+      "text": "Mã truy cập được lưu trong keystore\nMã truy cập và mã làm mới được lưu trong keystore của hệ điều hành."
+    },
+    {
+      "project": "app",
+      "expect": "auth",
+      "text": "Expired token triggers a silent refresh\nWhen an API call returns 401, the client refreshes the access token once and retries."
+    },
+    {
+      "project": "app",
+      "expect": "database",
+      "text": "Migrations run before the API starts\nThe API refuses to start until every pending migration has run."
+    },
+    {
+      "project": "app",
+      "expect": "database",
+      "text": "Indexes on workspace_id\nQueries filter by workspace_id, so every table that has one gets an index on it."
+    },
+    {
+      "project": "app",
+      "expect": "database",
+      "text": "Thêm cột mới bằng migration\nMỗi lần thêm cột vào bảng phải viết một migration SQL mới, không sửa migration cũ."
+    },
+    {
+      "project": "app",
+      "expect": "database",
+      "text": "Connection pool of twenty\nEach API instance keeps at most twenty database connections in its pool."
+    },
+    {
+      "project": "app",
+      "expect": "styling",
+      "text": "Focus ring is two pixels wide\nKeyboard focus shows a 2 px ring; state is never shown by colour alone."
+    },
+    {
+      "project": "app",
+      "expect": "styling",
+      "text": "Spacing uses an 8 px grid\nMargins and paddings are multiples of 8 px throughout the interface."
+    },
+    {
+      "project": "app",
+      "expect": "styling",
+      "text": "Màu nhấn duy nhất là xanh ngọc\nChỉ dùng một màu nhấn xanh ngọc cho liên kết và lựa chọn."
+    },
+    {
+      "project": "app",
+      "expect": "styling",
+      "text": "Primary button is solid teal\nThe primary button is filled with the accent colour and uses white text."
+    },
+    {
+      "project": "app",
+      "expect": "releases",
+      "text": "Tag before publishing a release\nA release is cut by pushing a version tag; CI builds the packages and attaches them."
+    },
+    {
+      "project": "app",
+      "expect": "releases",
+      "text": "App bundle under 50 MB\nThe Android bundle must stay under 50 MB so it installs over mobile data."
+    },
+    {
+      "project": "app",
+      "expect": "releases",
+      "text": "Phát hành bản beta 2\nBản beta 2 được phát hành cho Android và iOS kèm chế độ ngoại tuyến."
+    },
+    {
+      "project": "app",
+      "expect": "releases",
+      "text": "Hotfixes skip the staged rollout\nA critical fix goes to all users at once instead of starting at 10 percent."
+    },
+    {
+      "project": "app",
+      "expect": "search",
+      "text": "Typo tolerance in search\nSearch accepts one typo per word so 'reciept' still finds receipts."
+    },
+    {
+      "project": "app",
+      "expect": "search",
+      "text": "Keyword search ignores accents\nFull-text search folds diacritics so queries without accents still match."
+    },
+    {
+      "project": "app",
+      "expect": "search",
+      "text": "Tìm kiếm theo nghĩa dùng vector\nTìm theo nghĩa so sánh vector của câu hỏi với vector của tài liệu."
+    },
+    {
+      "project": "app",
+      "expect": "search",
+      "text": "Recent searches appear first\nThe search box shows the last five searches before the user types."
+    },
+    {
+      "project": "app",
+      "expect": "none",
+      "text": "User prefers short answers\nThe user wants short, direct answers without long explanations."
+    },
+    {
+      "project": "app",
+      "expect": "none",
+      "text": "Office moves in March\nThe team moves to the new office on the second floor in March."
+    },
+    {
+      "project": "app",
+      "expect": "none",
+      "text": "Quarterly planning on Monday\nThe product team plans the next quarter on Monday morning."
+    },
+    {
+      "project": "app",
+      "expect": "none",
+      "text": "Contractor invoice is overdue\nThe design contractor's invoice from last month hasn't been paid yet."
+    },
+    {
+      "project": "app",
+      "expect": "none",
+      "text": "Team lunch on Fridays\nThe team eats lunch together every Friday at the noodle place downstairs."
+    },
+    {
+      "project": "app",
+      "expect": "none",
+      "text": "Sinh nhật đồng nghiệp tuần sau\nTuần sau là sinh nhật của một đồng nghiệp; cả nhóm góp tiền mua quà."
+    },
+    {
+      "project": "app",
+      "expect": "none",
+      "text": "Conference talk accepted\nA talk about offline sync was accepted for the autumn conference."
+    },
+    {
+      "project": "app",
+      "expect": ["auth", "styling"],
+      "text": "Login screen uses the teal accent\nThe sign-in button on the login screen uses the teal accent colour."
+    },
+    {
+      "project": "app",
+      "expect": ["database", "search"],
+      "text": "Full-text index lives in Postgres\nThe keyword search index is a tsvector column in the main database."
+    },
+    {
+      "project": "app",
+      "expect": ["releases", "auth"],
+      "text": "Updates must not sign the user out\nInstalling a new version keeps the stored tokens so the user stays signed in."
+    },
+    {
+      "project": "garden",
+      "expect": "soil",
+      "text": "Bone meal for phosphorus\nMix bone meal into the bed before planting to add phosphorus to the soil."
+    },
+    {
+      "project": "garden",
+      "expect": "soil",
+      "text": "Đất cần nhiều mùn hơn\nĐất trong luống rau thiếu mùn; bổ sung phân trùn quế mỗi tháng."
+    },
+    {
+      "project": "garden",
+      "expect": "soil",
+      "text": "Clay soil drains poorly\nThe back bed stays waterlogged after rain because the clay soil drains so slowly."
+    },
+    {
+      "project": "garden",
+      "expect": "watering",
+      "text": "Soaker hose for the hedge\nA soaker hose along the hedge runs for an hour every Sunday in dry weeks."
+    },
+    {
+      "project": "garden",
+      "expect": "watering",
+      "text": "Tưới nhỏ giọt cho cà chua\nCà chua được tưới nhỏ giọt để nước vào gốc, không làm ướt lá."
+    },
+    {
+      "project": "garden",
+      "expect": "watering",
+      "text": "Skip watering after heavy rain\nThe irrigation timer is paused for two days after heavy rain."
+    },
+    {
+      "project": "garden",
+      "expect": "pests",
+      "text": "Caterpillars on the kale\nCabbage white caterpillars stripped the kale; netting is now on from planting."
+    },
+    {
+      "project": "garden",
+      "expect": "pests",
+      "text": "Rệp trên cây hoa hồng\nRệp xuất hiện trên hoa hồng; phun nước xà phòng loãng vài ngày một lần."
+    },
+    {
+      "project": "garden",
+      "expect": "pests",
+      "text": "Ladybirds eat aphids\nLadybirds are encouraged because they eat aphids on the beans and roses."
+    },
+    {
+      "project": "garden",
+      "expect": "none",
+      "text": "Buy a new wheelbarrow\nThe old wheelbarrow has a flat tyre; get a new one before autumn."
+    },
+    {
+      "project": "garden",
+      "expect": "none",
+      "text": "Neighbour's fence is being replaced\nThe fence on the north side will be replaced in March by the neighbour."
+    },
+    {
+      "project": "garden",
+      "expect": "none",
+      "text": "Hàng rào cần sơn lại\nHàng rào gỗ phía trước cần sơn lại trước Tết."
+    },
+    {
+      "project": "garden",
+      "expect": "none",
+      "text": "Harvest festival in October\nThe allotment holds a harvest festival on the second Saturday of October."
+    },
+    {
+      "project": "garden",
+      "expect": ["watering", "pests"],
+      "text": "Wet leaves invite fungus and slugs\nWatering in the evening leaves the leaves wet overnight, which invites mildew and slugs."
+    },
+    {
+      "project": "garden",
+      "expect": ["soil", "watering"],
+      "text": "Mulch reduces watering\nWith a thick mulch the beds need watering only once a week."
+    }
+  ]
+}
