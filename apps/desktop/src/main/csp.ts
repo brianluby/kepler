@@ -22,6 +22,8 @@ export function contentSecurityPolicy({
     // workers from blobs. WebGL itself needs no source. Surfaces are plain WebP: a KTX2
     // transcoder would need run-time code generation, which this policy refuses (Agreed 2026-12-04).
     "img-src 'self' data: blob:",
+    // Attachment media stays in a short-lived blob. PDF workers use a bundled self URL.
+    "media-src blob:",
     dev ? "connect-src 'self' ws: http://localhost:*" : "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",

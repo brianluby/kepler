@@ -1,0 +1,81 @@
+.preview {
+  min-width: 0;
+  max-height: 58vh;
+  margin-top: 8px;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: var(--line-width) solid var(--divider);
+  border-radius: var(--radius-well);
+  background: var(--panel);
+  color: var(--body);
+}
+
+.preview :is(img, video, audio, canvas):not([hidden]) {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.preview :is(img, video) {
+  max-height: 48vh;
+  object-fit: contain;
+}
+
+.preview :is(audio, video, canvas) {
+  width: 100%;
+}
+
+.notice {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.preview > * + .notice {
+  margin-top: 10px;
+}
+
+.pages {
+  position: sticky;
+  top: -12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-block: 8px;
+  background: var(--panel);
+}
+
+.pages output {
+  color: var(--text-secondary);
+  font: 11px var(--font-mono);
+}
+
+.text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  tab-size: 4;
+}
+
+.text code {
+  font: 12px / 1.7 var(--font-mono);
+}
+
+.text :global(.hljs-comment) {
+  color: var(--tertiary);
+  font-style: italic;
+}
+
+.text :is(:global(.hljs-keyword), :global(.hljs-type), :global(.hljs-title), :global(.hljs-name)) {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.text
+  :is(:global(.hljs-string), :global(.hljs-number), :global(.hljs-literal), :global(.hljs-attr)) {
+  color: var(--accent-strong);
+}
