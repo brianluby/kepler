@@ -413,6 +413,41 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+/* Secondary topics (issue #29): a memory listed here too opens as itself; Remove takes it out
+   of this topic only. No checkbox: a move always starts from the memory's home. */
+.knowledge .branchPanel .also {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-button);
+}
+.knowledge .branchPanel .also[data-hovered] {
+  background: var(--raised);
+}
+.knowledge .branchPanel .children .also .open {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  min-width: 0;
+  color: var(--body);
+}
+.knowledge .branchPanel .also small {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.knowledge .branchPanel .children .also .remove {
+  width: auto;
+  flex: none;
+  padding: 0 10px;
+  color: var(--text-secondary);
+  border-radius: var(--radius-button);
+}
+.knowledge .branchPanel .children .also .remove:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--sheet);
+}
 .knowledge .branchPanel .connection strong {
   display: block;
   color: var(--text);

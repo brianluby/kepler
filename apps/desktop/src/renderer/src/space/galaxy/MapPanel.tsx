@@ -176,7 +176,7 @@ export function MapPanel({
   function begin(action: Request["action"]) {
     setForm(action);
     rename(action === "rename" ? label : "");
-    move(action === "merge" ? (others[0]?.id ?? "") : "");
+    move(action === "merge" || action === "add_secondary" ? (others[0]?.id ?? "") : "");
   }
   function apply(e: FormEvent) {
     e.preventDefault();
@@ -184,7 +184,8 @@ export function MapPanel({
       void edit({
         action: form,
         name: name.trim() || undefined,
-        id: selected,
+        // Secondary topics name only the topic to list in; the memories keep their home.
+        id: form === "add_secondary" ? undefined : selected,
         ids: picked,
         destination: dest || null,
       });
@@ -318,6 +319,11 @@ export function MapPanel({
                     <button type="button" onClick={() => begin("move")}>
                       Move
                     </button>
+                    {topic && others.length > 0 && (
+                      <button type="button" onClick={() => begin("add_secondary")}>
+                        Also list in…
+                      </button>
+                    )}
                     <button type="button" onClick={() => begin("new")}>
                       {topic ? "Split off" : "Create topic"}
                     </button>
@@ -347,13 +353,17 @@ export function MapPanel({
                   </label>
                 ) : (
                   <label>
-                    {form === "merge" ? "Merge all into" : "Move selection to"}
+                    {form === "merge"
+                      ? "Merge all into"
+                      : form === "add_secondary"
+                        ? "Also list in"
+                        : "Move selection to"}
                     <select
-                      required={!topic || form === "merge"}
+                      required={!topic || form === "merge" || form === "add_secondary"}
                       value={dest}
                       onChange={(e) => move(e.target.value)}
                     >
-                      {form !== "merge" && (
+                      {form === "move" && (
                         <option value="">{topic ? "Asteroid belt" : "Select topic"}</option>
                       )}
                       {others.map((t) => (
@@ -379,7 +389,9 @@ export function MapPanel({
                         ? "Merge"
                         : form === "move"
                           ? "Move"
-                          : "Save"}
+                          : form === "add_secondary"
+                            ? "List"
+                            : "Save"}
                   </button>
                 </div>
               </form>
@@ -417,6 +429,52 @@ export function MapPanel({
                   <button type="button" onClick={() => expand(true)}>
                     Show all {rows.length}
                   </button>
+                )}
+                {topic && (
+                  <Collection
+                    title="Also in this topic"
+                    icon={<SpaceIcon />}
+                    count={topic.also.length}
+                    initial
+                  >
+                    {topic.also.map((m) => {
+                      const home = star.topics.find((t) => t.list.includes(m));
+                      return (
+                        <div
+                          className="also"
+                          key={m.id}
+                          data-hovered={lit === m.id ? "" : undefined}
+                          onPointerEnter={() => highlight(m.id)}
+                          onPointerLeave={() => highlight(null)}
+                        >
+                          <button
+                            type="button"
+                            className="open"
+                            data-row-id={m.id}
+                            onClick={() => read(m.id)}
+                          >
+                            <span>{m.title}</span>
+                            {home && <small>Home: {home.name}</small>}
+                          </button>
+                          <button
+                            type="button"
+                            className="remove"
+                            disabled={!!form}
+                            aria-label={`Remove ${m.title} from ${topic.name}`}
+                            onClick={() =>
+                              void edit({
+                                action: "remove_secondary",
+                                ids: [m.id],
+                                destination: topic.id,
+                              })
+                            }
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </Collection>
                 )}
               </>
             )}

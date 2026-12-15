@@ -40,6 +40,11 @@ export type TopicPlacement =
       reason: UnassignedReason;
       note: string;
     };
+/** Which secondary topics a save's also_topics hints led to, and why the others didn't (#29). */
+export interface SecondaryPlacement {
+  filed: { topicId: string; name: string; by: "name" | "alias" }[];
+  skipped: { hint: string; reason: "no_match" | "home" | "no_home" | "limit" | "failed" }[];
+}
 export type UnassignedReason =
   | "no_topics"
   | "pending"
@@ -76,7 +81,30 @@ export function topicRows(db: Db, projectId?: string | null) {
         " order by memory_id",
     )
     .all(...args) as Membership[];
-  return { topics, members };
+  // Secondary topics (issue #29): navigation only. A memory's home stays in members.
+  const refs = db
+    .prepare(
+      "select memory_id as memoryId,topic_id as topicId,actor from topic_ref join topic t on t.id=topic_id" +
+        clause +
+        " order by memory_id,topic_id",
+    )
+    .all(...args) as Membership[];
+  return { topics, members, refs };
+}
+
+/** The most secondary topics one memory may have (issue #29). */
+export const MAX_SECONDARY = 3;
+
+/**
+ * Lists a memory in a secondary topic too. The 0012 triggers skip a memory with no home, or the
+ * home itself, so this is true only when a new row was written.
+ */
+export function addRef(db: Db, memoryId: string, topicId: string, actor: string): boolean {
+  return (
+    db
+      .prepare("insert or ignore into topic_ref(memory_id,topic_id,actor) values(?,?,?)")
+      .run(memoryId, topicId, actor).changes > 0
+  );
 }
 
 /**
@@ -288,6 +316,103 @@ export function placeMemory(
   }
   if (!topics.length) return unassigned("no_topics");
   return fileByMeaning(db, p.projectId, p.memoryId, p.vector, p.caller, topics);
+}
+
+/**
+ * Lists a just-saved memory in the existing topics its also_topics hints name (issue #29), after
+ * its home was placed. A hint leads to a topic only by its name or an old name, for every caller
+ * (the user too): a secondary topic never creates a topic, and is never chosen by meaning. With no
+ * home the memory stays loose, so every hint is skipped. Hints that lead to the same topic count
+ * once, in the order given, and at most MAX_SECONDARY are kept.
+ */
+export function fileSecondary(
+  db: Db,
+  p: { projectId: string | null; memoryId: string; hints: string[]; caller: Caller },
+): SecondaryPlacement {
+  const filed: SecondaryPlacement["filed"] = [];
+  const skipped: SecondaryPlacement["skipped"] = [];
+  const home = db
+    .prepare("select topic_id from topic_member where memory_id=?")
+    .pluck()
+    .get(p.memoryId) as string | undefined;
+  if (!home) return { filed, skipped: p.hints.map((hint) => ({ hint, reason: "no_home" })) };
+  const topics = scopeTopics(db, p.projectId);
+  const seen = new Set<string>();
+  let count = db
+    .prepare("select count(*) from topic_ref where memory_id=?")
+    .pluck()
+    .get(p.memoryId) as number;
+  for (const hint of p.hints) {
+    const named = matchTopicName(topics, hint);
+    if (!named) skipped.push({ hint, reason: "no_match" });
+    else if (named.topic.id === home) skipped.push({ hint, reason: "home" });
+    else if (seen.has(named.topic.id)) continue;
+    else if (count >= MAX_SECONDARY) skipped.push({ hint, reason: "limit" });
+    else {
+      seen.add(named.topic.id);
+      if (addRef(db, p.memoryId, named.topic.id, p.caller)) count++;
+      filed.push({ topicId: named.topic.id, name: named.topic.name, by: named.by });
+    }
+  }
+  return { filed, skipped };
+}
+
+type Label = { id: string; name: string };
+/**
+ * Each memory's home topic (or null) and its secondary topics, by name, for search hits. Read in
+ * chunks so a long list of ids stays under SQLite's parameter limit.
+ */
+export function topicLabels(db: Db, memoryIds: readonly string[]) {
+  const out = new Map<string, { topic: Label | null; alsoIn: Label[] }>();
+  for (const id of memoryIds) out.set(id, { topic: null, alsoIn: [] });
+  for (let i = 0; i < memoryIds.length; i += 500) {
+    const chunk = memoryIds.slice(i, i + 500);
+    const marks = chunk.map(() => "?").join(",");
+    const read = (table: string) =>
+      db
+        .prepare(
+          `select x.memory_id as memoryId,t.id,t.name from ${table} x join topic t on t.id=x.topic_id where x.memory_id in (${marks}) order by t.slot`,
+        )
+        .all(...chunk) as ({ memoryId: string } & Label)[];
+    for (const { memoryId, id, name } of read("topic_member")) {
+      const entry = out.get(memoryId);
+      if (entry) entry.topic = { id, name };
+    }
+    for (const { memoryId, id, name } of read("topic_ref"))
+      out.get(memoryId)?.alsoIn.push({ id, name });
+  }
+  return out;
+}
+
+/**
+ * When two memories in one scope are merged (memory_merge), the kept one takes over the archived
+ * one's topics as secondary topics, so the merge never loses a way to reach it. A loose kept memory
+ * takes the archived one's home first. At most MAX_SECONDARY; the triggers skip the kept home.
+ */
+export function carryTopics(db: Db, keep: string, other: string, actor: string) {
+  const home = db.prepare("select topic_id from topic_member where memory_id=?").pluck();
+  const otherHome = home.get(other) as string | undefined;
+  if (!otherHome) return;
+  if (!home.get(keep))
+    db.prepare("insert into topic_member(memory_id,topic_id,actor) values(?,?,?)").run(
+      keep,
+      otherHome,
+      actor,
+    );
+  const others = db
+    .prepare(
+      "select r.topic_id from topic_ref r join topic t on t.id=r.topic_id where r.memory_id=? order by t.slot",
+    )
+    .pluck()
+    .all(other) as string[];
+  let count = db
+    .prepare("select count(*) from topic_ref where memory_id=?")
+    .pluck()
+    .get(keep) as number;
+  for (const topicId of [otherHome, ...others]) {
+    if (count >= MAX_SECONDARY) break;
+    if (addRef(db, keep, topicId, actor)) count++;
+  }
 }
 
 function fileUnder(db: Db, memoryId: string, topicId: string, actor: string) {

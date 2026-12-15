@@ -34,7 +34,7 @@ const moon = (id: string, projectId: string | null): SceneMoon => ({
   slots: 1,
 });
 
-function sample() {
+function sampleData(refs: { memoryId: string; topicId: string; actor: string }[] = []) {
   const data: SpaceScene = {
     extent: 10,
     arcs: [],
@@ -73,14 +73,39 @@ function sample() {
         { memoryId: "a", topicId: "first", actor: "codex" },
         { memoryId: "b", topicId: "second", actor: "user" },
       ],
+      refs,
       links: [
         ["a", "d"],
         ["b", "a"],
       ],
     },
   };
+  return data;
+}
+function sample() {
+  const data = sampleData();
   return layout(build(data), data.galaxy?.links);
 }
+
+it("lists a referenced moon under also without a second node", () => {
+  const data = sampleData([{ memoryId: "a", topicId: "second", actor: "codex" }]);
+  const stars = build(data);
+  const star = stars.find((s) => s.id === "p")!;
+  const [first, second] = star.topics;
+  expect(second?.also.map((m) => m.id)).toEqual(["a"]);
+  expect(second?.list.map((m) => m.id)).toEqual(["b"]);
+  expect(first?.list.map((m) => m.id)).toEqual(["a"]);
+  const placed = stars.flatMap((s) => [...s.topics.flatMap((t) => t.list), ...s.free]);
+  expect(placed.map((m) => m.id).sort()).toEqual(["a", "b", "c", "d"]);
+  const scene = layout(stars, data.galaxy?.links);
+  for (const id of ["a", "b", "c", "d"])
+    expect(scene.nodes.filter((n) => n.id === id)).toHaveLength(1);
+});
+
+it("ignores a reference to a topic in another star", () => {
+  const stars = build(sampleData([{ memoryId: "d", topicId: "second", actor: "codex" }]));
+  for (const s of stars) for (const t of s.topics) expect(t.also).toEqual([]);
+});
 it("keeps the active cloud, distinct topics, assigned moons, loose memories and actual links", () => {
   const scene = sample();
   const a = scene.byId.get("a")!;

@@ -133,9 +133,10 @@ describe("migrations", () => {
         "topic",
         "topic_member",
         "topic_alias",
+        "topic_ref",
       ]),
     );
-    expect(SCHEMA_VERSION).toBe(11);
+    expect(SCHEMA_VERSION).toBe(12);
   });
 
   it("migrates a scaffold (version 1) database and keeps its memories searchable", () => {
@@ -380,3 +381,40 @@ it.each([9, 10])(
     }
   },
 );
+
+it("keeps single-topic data when upgrading to 0012", () => {
+  const dataDir = freshDataDir();
+  const before = openStore({ dataDir });
+  before.db.exec(insertMemory);
+  before.db.exec(
+    "insert into memory (id, title, body, kind, scope, source, created_at, updated_at) values ('m2','U','B','note','general','user','2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z'),('m3','V','B','note','general','user','2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z')",
+  );
+  before.db.exec(
+    "insert into topic(id,project_id,name,folded,slot,creator) values ('a',null,'Deploy','deploy',0,'user'),('b',null,'Database','database',1,'user')",
+  );
+  before.db.exec(
+    "insert into topic_member(memory_id,topic_id,actor) values ('m1','a','user'),('m2','a','codex'),('m3','b','user')",
+  );
+  const members = () =>
+    before.db.prepare("select memory_id,topic_id,actor from topic_member order by memory_id").all();
+  const kept = members();
+  before.db.exec(
+    "drop trigger topic_ref_needs_home; drop trigger topic_ref_not_home; drop trigger topic_ref_same_scope; drop trigger topic_ref_home_moved; drop trigger topic_ref_home_dropped; drop trigger unref_moved_memory; drop trigger ref_added; drop trigger ref_changed; drop trigger ref_removed; drop table topic_ref;",
+  );
+  before.db.pragma("user_version=11");
+  before.close();
+  for (let run = 0; run < 2; run++) {
+    const after = openStore({ dataDir });
+    try {
+      expect(after.db.pragma("user_version", { simple: true })).toBe(12);
+      expect(
+        after.db
+          .prepare("select memory_id,topic_id,actor from topic_member order by memory_id")
+          .all(),
+      ).toEqual(kept);
+      expect(after.db.prepare("select count(*) from topic_ref").pluck().get()).toBe(0);
+    } finally {
+      after.close();
+    }
+  }
+});

@@ -383,13 +383,24 @@ export async function seed(
       }
       saved++;
     }
-    for (const t of topics.values())
-      await call(code, "topic_edit", {
+    const topicIds = new Map<string, string>();
+    for (const [key, t] of topics) {
+      const made = (await call(code, "topic_edit", {
         action: "new",
         project: t.project,
         name: t.name,
         ids: t.ids,
-      });
+      })) as { topicId: string };
+      topicIds.set(key, made.topicId);
+    }
+    // A secondary topic (issue #29): this memory's home is Accessibility, and it is listed under
+    // Renderer too, without a copy.
+    await call(code, "topic_edit", {
+      action: "add_secondary",
+      project: "Kepler",
+      ids: [memoryIds[all.findIndex((m) => m.title === "Reduced motion is respected")]],
+      destination: topicIds.get("Kepler\nRenderer"),
+    });
     // Real related-memory edges for the sandbox gallery and reader.
     for (const [a, b] of [
       [1, 10],

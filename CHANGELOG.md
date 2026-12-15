@@ -8,6 +8,14 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ## Unreleased
 
+### New
+
+- **One memory, more than one topic.** A memory that belongs to two subjects, such as a deploy
+  failure caused by a database migration, keeps its home topic and can be listed in up to three
+  other topics as well, without a copy. Select memories in a topic and choose **Also list in…**;
+  each topic shows them under **Also in this topic**, with Remove. Agents can do the same with
+  `topic_edit add_secondary` or `memory_save` `also_topics`, only for topics that already exist.
+
 ## 0.1.0-beta.3.1.1 (2026-12-15)
 
 ### New

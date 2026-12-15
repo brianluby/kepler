@@ -35,6 +35,17 @@ async function note(
   ).id;
 }
 
+it("sends secondary topics to the space for active memories only", async () => {
+  const store = freshStore();
+  const a = await note(store, "Deploy fails on migration", "Deploy");
+  const b = await note(store, "Rollback the deploy", "Deploy");
+  await note(store, "Index the orders table", "Database");
+  const dbId = listTopics(store, "user", {}).topics.find((t) => t.name === "Database")?.id ?? "";
+  editTopic(store, "user", { action: "add_secondary", ids: [a, b], destination: dbId });
+  forgetMemory(store, "user", { id: b });
+  expect(spaceScene(store).galaxy?.refs).toEqual([{ memoryId: a, topicId: dbId, actor: "user" }]);
+});
+
 it("reuses names per project and preserves the same star, topic and memory references on restart", async () => {
   const dataDir = freshDataDir();
   let store = openStore({ dataDir });

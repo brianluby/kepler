@@ -8,6 +8,7 @@ import type { Db } from "../db/connection.js";
 import { getMemory } from "../db/memory-rows.js";
 import { type Store, writeTx } from "../db/open.js";
 import { protectDispute, selectedModel } from "../db/reviews.js";
+import { carryTopics } from "../db/topics.js";
 import { KeplerError } from "../errors.js";
 import type { Caller, LinkKind, LinkView, Memory } from "../types.js";
 import { applyMemoryUpdate } from "./memory.js";
@@ -301,6 +302,8 @@ export function mergeMemories(
       if (l.from_id !== keep) repointLink(db, l.from_id, keep, l);
     }
     insertLink(db, caller, keep, other, "supersedes", reviewed);
+    // Secondary topics (issue #29): the kept memory stays reachable from the other's topics.
+    if (keepMemory.projectId === otherMemory.projectId) carryTopics(db, keep, other, caller);
 
     applyMemoryUpdate(db, caller, other, { archived: true }, `merged into ${keep}`, reviewed);
     return getMemory(db, keep) as Memory;
