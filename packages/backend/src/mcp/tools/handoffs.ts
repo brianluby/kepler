@@ -11,7 +11,7 @@ import { schemas } from "../../handoffs/schema.js";
 import type { ToolDef } from "../tools.js";
 
 export const HANDOFF_GUIDANCE =
-  "Write handoffs for someone without the chat. In plain language, explain what the user needs, what changed and why, what remains uncertain and the first action to take. Give complex tasks details and a way to verify success. For code, include relevant paths or symbols, commands and observed test results. Keep simple work brief. Omit secrets and guesses.";
+  "Write handoffs for someone without the chat. In plain language, explain what the user needs, what changed and why, what remains uncertain and the first action to take. Give complex tasks details and a way to verify success. For code, include relevant paths or symbols, commands and observed test results. Keep simple work brief. Include known relevant PR URLs in pull_requests, without credentials or query strings. Omit secrets and guesses.";
 
 export function handoffTools(
   env: Record<string, string | undefined>,
@@ -45,7 +45,7 @@ export function handoffTools(
     claim:
       "Claim open work using its revision as expected_version. Keep the returned claim_token private for later writes. Explicit takeover=true requires an eligible inactive claim.",
     update:
-      "Patch a draft or claimed handoff at expected_version. Supply the current claim_token for active work. Lists replace prior values. Keep task IDs, details and verification steps. Explain the change, why it matters, what was tested and the next action. Use publish=true to open a draft.",
+      "Patch a draft or claimed handoff at expected_version. Supply the current claim_token for active work. Lists replace prior values. Keep task IDs, details and verification steps. Preserve existing pull_requests and append any new relevant PR URLs without credentials or query strings. Explain the change, why it matters, what was tested and the next action. Use publish=true to open a draft.",
     release:
       "Release claimed work back to open with expected_version and claim_token. Progress remains available to the next agent.",
     complete:

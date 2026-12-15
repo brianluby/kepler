@@ -312,7 +312,8 @@ export function Permissions() {
             <p>
               Kepler sends the owner, repository and PR number to GitHub without signing in. This
               includes links added by agents and names of private repositories. Turn this off to
-              keep PR links offline.
+              keep PR links offline. Kepler caches public titles and status locally. Reopening
+              checks active PRs after 15 minutes and merged PRs after a day.
             </p>
             <h3>Claim recovery</h3>
             <label>

@@ -1,11 +1,14 @@
+import { join } from "node:path";
+import { z } from "zod";
 import type { Store } from "../db/open.js";
+import { readFileIfExists, writeFileAtomic } from "../docs/files.js";
 import { getPolicy } from "../handoffs/access.js";
 import type { Work } from "../handoffs/schema.js";
 import { appendLog } from "../logs.js";
 
 export type Pull = { repo: string; number: string; href: string; index: number };
 export type PullStatus =
-  | { state: "open" | "merged" | "closed" | "draft"; title: string }
+  | { state: "open" | "merged" | "closed" | "draft"; title: string; staleAt?: number }
   | { state: "unknown" | "limited" | "off" };
 
 // Old packages can contain free-form notes. Recognise only complete GitHub
@@ -37,7 +40,41 @@ export function githubPulls({
   return pulls;
 }
 
-let cooldown = 0;
+const entry = z.object({
+  key: z.string().max(160),
+  state: z.enum(["open", "merged", "closed", "draft"]),
+  title: z.string().max(256),
+  checked: z.number().nonnegative().max(8640000000000000),
+});
+const snapshot = z.object({ cooldown: z.number().nonnegative(), entries: z.array(entry).max(500) });
+type Cache = z.infer<typeof snapshot> & { pending: Map<string, Promise<PullStatus>> };
+const caches = new WeakMap<Store, Cache>();
+function cacheFor(store: Store) {
+  let cache = caches.get(store);
+  if (cache) return cache;
+  const path = join(store.dataDir, "github-pr-cache.json");
+  let data: z.infer<typeof snapshot> = { cooldown: 0, entries: [] };
+  try {
+    const raw = readFileIfExists(path);
+    if (raw) data = snapshot.parse(JSON.parse(raw));
+  } catch {
+    /* Disposable cache. */
+  }
+  cache = { ...data, pending: new Map() };
+  caches.set(store, cache);
+  return cache;
+}
+function save(store: Store, { entries, cooldown }: Cache) {
+  try {
+    writeFileAtomic(
+      join(store.dataDir, "github-pr-cache.json"),
+      JSON.stringify({ entries, cooldown }),
+    );
+  } catch {
+    /* The in-memory cache still works. */
+  }
+}
+
 let inFlight = 0;
 const waiting: (() => void)[] = [];
 export async function pullStatus(
@@ -53,11 +90,42 @@ export async function pullStatus(
     !/^[1-9]\d{0,9}$/.test(number)
   )
     return { state: "unknown" };
-  if (waiting.length >= 32 || Date.now() < cooldown) return { state: "limited" };
+  const key = `${repo.toLowerCase()}#${number}`;
+  const cache = cacheFor(store);
+  const old = cache.entries.find((e) => e.key === key);
+  const age = old ? Date.now() - old.checked : Infinity;
+  if (old && age >= 0 && age < (old.state === "merged" ? 86400000 : 900000))
+    return { state: old.state, title: old.title };
+  const pending = cache.pending.get(key);
+  if (pending) return pending;
+  const task = refresh(store, input, cache)
+    .then((result): PullStatus => {
+      if (getPolicy(store.dataDir).github === false) return { state: "off" };
+      if ("title" in result) {
+        cache.entries = [
+          { key, ...result, checked: Date.now() },
+          ...cache.entries.filter((e) => e.key !== key),
+        ].slice(0, 500);
+        save(store, cache);
+      } else if (old && result.state !== "off") {
+        return { state: old.state, title: old.title, staleAt: old.checked };
+      }
+      return result;
+    })
+    .finally(() => cache.pending.delete(key));
+  cache.pending.set(key, task);
+  return task;
+}
+async function refresh(
+  store: Store,
+  { repo, number }: Pick<Pull, "repo" | "number">,
+  cache: Cache,
+): Promise<PullStatus> {
+  if (waiting.length >= 32 || Date.now() < cache.cooldown) return { state: "limited" };
   if (inFlight >= 4) await new Promise<void>((resume) => waiting.push(resume));
   else inFlight++;
   try {
-    if (Date.now() < cooldown) return { state: "limited" };
+    if (Date.now() < cache.cooldown) return { state: "limited" };
     if (getPolicy(store.dataDir).github === false) return { state: "off" };
     appendLog(store.dataDir, "network.log", "Public GitHub pull request status for Handoffs");
     const response = await fetch(`https://api.github.com/repos/${repo}/pulls/${number}`, {
@@ -70,7 +138,13 @@ export async function pullStatus(
       await response.body?.cancel();
       if (response.status === 429 || response.status === 403) {
         const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
-        cooldown = Math.max(Date.now() + 60000, Math.min(reset || 0, Date.now() + 3600000));
+        const retry = Number(response.headers.get("retry-after")) * 1000;
+        cache.cooldown = Math.max(
+          cache.cooldown,
+          Date.now() + 60000,
+          Math.min(Math.max(reset || 0, Date.now() + (retry || 0)), Date.now() + 3600000),
+        );
+        save(store, cache);
         return { state: "limited" };
       }
       return { state: "unknown" };

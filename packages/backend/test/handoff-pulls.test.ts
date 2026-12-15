@@ -97,3 +97,36 @@ it("rejects crafted requests, handles offline and private repositories, and resp
   expect((await pullStatus(store, ref)).state).toBe("off");
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it("shares requests, persists colors across restarts and backs off after rate limits", async () => {
+  const store = freshStore();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ state: "open", merged: false, title: "Review" }))
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "retry-after": "120" } }))
+    .mockResolvedValueOnce(Response.json({ state: "closed", merged: true, title: "Merged" }));
+  vi.stubGlobal("fetch", fetch);
+  const time = vi.spyOn(Date, "now");
+  const start = Date.now();
+  try {
+    time.mockReturnValue(start);
+    await Promise.all([pullStatus(store, ref), pullStatus(store, { ...ref, repo: "Owner/Repo" })]);
+    const restart = () => ({ ...store });
+    expect((await pullStatus(restart(), ref)).state).toBe("open");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    time.mockReturnValue(start + 16 * 60000);
+    expect(await pullStatus(store, ref)).toMatchObject({ state: "open", staleAt: start });
+    time.mockReturnValue(start + 17 * 60000);
+    expect((await pullStatus(restart(), ref)).state).toBe("open");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    time.mockReturnValue(start + 19 * 60000);
+    expect((await pullStatus(store, ref)).state).toBe("merged");
+    time.mockReturnValue(start + 3600000);
+    expect((await pullStatus(store, ref)).state).toBe("merged");
+    savePolicy(store.dataDir, { ...getPolicy(store.dataDir), github: false });
+    expect((await pullStatus(store, ref)).state).toBe("off");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    time.mockRestore();
+  }
+});

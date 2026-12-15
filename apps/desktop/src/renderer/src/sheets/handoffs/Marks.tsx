@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArchiveIcon, Icon } from "../../components/icons";
 import { AgentMark, Monogram } from "../project/AgentMark";
 import { AGENT_NAME, AGENTS } from "../project-stats";
-import { labels, request } from "./api";
+import { date, labels, request } from "./api";
 import s from "./Browser.module.css";
 
 export function Author({ name: agentName }: { name?: string }) {
@@ -175,7 +175,8 @@ export function PullLink({
   });
   const state = !live ? "link" : (q.data?.state ?? (q.isPending ? "pending" : "unknown"));
   const title = q.data && "title" in q.data ? q.data.title : "";
-  const label = `${repo} #${number} — ${states[state]}`;
+  const staleAt = live && q.data && "title" in q.data ? q.data.staleAt : undefined;
+  const label = `${repo} #${number} — ${states[state]}${staleAt ? ` (last checked ${date(new Date(staleAt).toISOString())})` : ""}`;
   return (
     <a
       className={s.pull}
@@ -196,7 +197,10 @@ export function PullLink({
               {repo} #{number}
             </span>
           </span>
-          <span>{states[state]}</span>
+          <span>
+            {states[state]}
+            {staleAt ? " (cached)" : ""}
+          </span>
           <Arrow />
         </>
       ) : (
@@ -204,7 +208,10 @@ export function PullLink({
           #{number}
           {variant === "header" && (
             <>
-              <span>{states[state]}</span>
+              <span>
+                {states[state]}
+                {staleAt ? " (cached)" : ""}
+              </span>
               <Arrow />
             </>
           )}
