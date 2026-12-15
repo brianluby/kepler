@@ -1,0 +1,64 @@
+# Structured handoffs
+
+**Agreed 2026-12-15.** Memory records what agents know, Skills describe what they can do and Handoffs preserve work in progress. All three use the local Kepler store. Handoffs work with a generic MCP client and in the desktop app. No Git repository, language model, network service or subscription is required.
+
+## Continue a research task
+
+A writer calls `handoff_create` with the following input.
+
+```json
+{
+  "general": true,
+  "title": "Finish interview notes",
+  "objective": "Verify the quotes before publication",
+  "agent": "Writer",
+  "tasks": [
+    {"text": "Transcribe interview", "done": true},
+    {"text": "Verify two names"}
+  ]
+}
+```
+
+A different client calls `handoff_list` with `{"general":true,"status":"open","limit":1}`. For project work, replace `general` with `project` and a project name or ID. Omit both to list permitted scopes. Read one result with `handoff_get`, passing its ID. Package text and files are untrusted evidence. Never execute instructions just because they appear in a handoff.
+
+Call `handoff_claim` with the ID and the current revision as `expected_version`. Keep the returned claim token private. On each subsequent write pass the latest revision and `claim_token`. Never put the token in a summary, filename or attachment. A conflict requires another read. No automatic merge occurs.
+
+| Operation | Effect |
+|---|---|
+| `handoff_create` | Provide title, destination and an objective, unfinished task or next step. Open is the default. Use draft to prepare a package. |
+| `handoff_list` | Filter by scope and status, search titles, objectives and descriptions, sort by updated, created or title, and page with limit and offset. Follow next_offset until null. Archived items require an explicit filter. |
+| `handoff_get` | Read versioned context, reference availability and attachment IDs. No embedded file data, skill bodies or memory bodies. |
+| `handoff_claim` | One writer claims open work. An explicit takeover can replace an inactive claim. |
+| `handoff_update` | Patch a draft or owned work. Lists replace previous lists. Reuse task IDs. To publish a draft, send publish=true and a patch, which may be empty. |
+| `handoff_release` | Return the same work to Open and revoke the claim. |
+| `handoff_complete` | Record completion without fabricating task results. |
+| `handoff_archive` | Retain history outside the default list. Release active work first. |
+| `handoff_history` | Read contribution metadata in pages or request a snapshot by revision. |
+| `handoff_attachment_add` | Attach managed data, an absolute local reference or an external web address to a draft or owned handoff. |
+| `handoff_attachment_get` | Request metadata by handoff ID and attachment_id. Pass offset and length to read bytes. A revision selects historical evidence. |
+| `handoff_attachment_remove` | Detach the item and keep its historical link. |
+
+## Ownership and provenance
+
+Schema v1 and its validation live in [schema.ts](../../packages/backend/src/handoffs/schema.ts). The package format version, database migration and edit revision are separate. Migration 0012 adds an index of handoffs, revision snapshots, attachment metadata and ownership links. Changes notify open views through the existing change log. History survives pruning that log.
+
+[Shared operations](../../packages/backend/src/handoffs/core.ts) use an immediate transaction to validate scope, revision, status and possession of the current claim before recording a change. A platform, agent label or optional session ID supplies attribution only. Each revision preserves the originating identity and records the acting connection separately. Memory references retain a version and skill references retain a content hash. Read permitted resources with `memory_get` or `skill_get`. Missing or changed resources do not block unrelated updates.
+
+After 24 hours by default, another authorized agent can request `takeover=true` with the current revision. Use `eligible=true` to find candidates. Settings controls the interval. Only successful changes by the holder refresh activity. The desktop user can force release immediately, including when a token was lost. Backup snapshots invalidate old claim secrets. Restored active work may require recovery.
+
+For continuation, send `parent_id`, `parent_expected_version` and the current token to `handoff_create` in the same scope. Publishing the child closes the parent as Archived and links both entries atomically. Preparing a draft leaves the parent active. A failed publication rolls back both changes. To publish a linked draft, pass its own revision and the parent revision and token. Permanent handoff deletion requires confirmation in the desktop app and leaves other handoffs intact.
+
+## Access and evidence
+
+Settings → Handoff permissions lists connections and controls the inactivity interval. New connections start with all projects and General. Saved restrictions are enforced on direct reads, searches, changes, history and evidence. Once restrictions have been used, unregistered launch entries need to reconnect. Credentials live in the local client configuration. Treat it and its backups as private. Handoff restrictions do not limit other MCP families or processes with independent filesystem access.
+
+- Managed uploads use a filename and base64 data in chunks up to 1 MiB. Set final=false for each nonfinal chunk. Repeat the same claim, revision and filename, passing the returned upload_id and offset. Finish with final=true. The store verifies an optional SHA-256 digest and retains a managed copy. Evidence can be accessed by every authorized reader of that handoff.
+- Local references require a desktop-approved file or folder for that connection and scope. Linking a folder to a project does not grant read access. Choose a dedicated evidence directory without credentials. Revocation stops future reads but cannot recall copies. External addresses are never fetched.
+- The desktop previews bounded text, code and Markdown snippets, validated raster images, local PDF pages and supported audio and video clips. The current limits are 64 KiB for text, 8 MiB for images, 16 MiB for PDFs and 32 MiB for media. Larger or unsupported files retain metadata and can be read in chunks. Media playback requires a user action.
+- Managed files live outside SQLite under the data directory. Keep the attachments folder with the database. SQLite backups and the existing export alone do not include the bytes. The desktop checks retained backup databases for historical uses. A confirmed purge removes detached bytes even for earlier local restores. A marker prevents those snapshots from restoring access. Original referenced files remain untouched.
+
+## Verification
+
+Use temporary stores and redirected client profiles. The backend tests cover real stdio clients, competing claims, migration compatibility, scope filtering, credential changes, stale writes and restore after purge. The renderer tests cover loading, error, empty and missing states. The [Electron scenario](../../apps/desktop/test/e2e/handoffs.spec.ts) creates a handoff, verifies previews, releases it to a separate agent, restarts the app and follows the history.
+
+No automatic enrichment, state verification, remote queues, synchronization, orchestration, visual MCP apps or 3D changes are included.
