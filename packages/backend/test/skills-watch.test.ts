@@ -48,6 +48,15 @@ describe("skill watcher", () => {
       },
     });
     try {
+      // macOS can deliver creation events for both fresh roots after watch() starts.
+      // Establish a quiet baseline with a real change in each before testing ignored paths.
+      writeFileSync(join(a, "ready.md"), "a");
+      writeFileSync(join(b, "ready.md"), "b");
+      await until(() => seen.includes("a") && seen.includes("b"));
+      expect(seen).toEqual(expect.arrayContaining(["a", "b"]));
+      await wait(400);
+      seen.length = 0;
+
       // Ignored: nothing may come of it.
       mkdirSync(join(a, ".in_use"), { recursive: true });
       writeFileSync(join(a, ".in_use", "1234"), "x");
