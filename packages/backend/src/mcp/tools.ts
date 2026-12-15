@@ -13,6 +13,7 @@ import { NewerSchemaError, type Store } from "../db/open.js";
 import { editDistance } from "../db/project-rows.js";
 import { KeplerError } from "../errors.js";
 import type { Caller } from "../types.js";
+import { describeFields } from "./tools/handoffs.js";
 
 // biome-ignore lint/suspicious/noExplicitAny: the input type is checked in defineTool, per tool
 export type OpFn = (store: Store, caller: Caller, input: any) => unknown;
@@ -172,6 +173,7 @@ function listing(def: ToolDef, strict: boolean) {
     string,
     unknown
   >;
+  if (def.name.startsWith("handoff_")) describeFields(schema);
   return {
     name: def.name,
     title: def.title,

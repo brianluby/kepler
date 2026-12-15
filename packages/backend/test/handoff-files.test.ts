@@ -90,3 +90,16 @@ it("refuses corrupted bytes and unrelated attachment ids", async () => {
     { state: "changed" },
   );
 });
+
+it("checks authorization again before returning an open file", async () => {
+  const { c, id } = start();
+  const path = join(freshDataDir(), "notes.txt");
+  writeFileSync(path, "sensitive");
+  c.grants = [{ project: null, path, folder: false }];
+  const r = await addFile(c, { id, expected_version: 1, kind: "local", path });
+  if (!("attachment_id" in r)) throw Error();
+  const revoked = { ...c, refresh: () => ({ ...c, grants: [] }) };
+  await expect(
+    readFilePart(revoked, { id, attachment_id: r.attachment_id, length: 9 }),
+  ).rejects.toThrow();
+});

@@ -14,6 +14,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { assertWritable, writeTx } from "../db/open.js";
 import { KeplerError } from "../errors.js";
+import { isLocalGrantPath } from "./access.js";
 import { actor, type Context, check, get, invalid, missing, record } from "./core.js";
 import { edit, type Receipt, target } from "./schema.js";
 
@@ -75,17 +76,7 @@ export function storage(dir: string) {
   return root;
 }
 function localPath(path: string) {
-  if (
-    !isAbsolute(path) ||
-    /^[\\/]{2}/.test(path) ||
-    path.includes("\0") ||
-    path.split(/[\\/]/).includes("..") ||
-    (process.platform === "win32" &&
-      (!/^[a-z]:[\\/]/i.test(path) ||
-        path.slice(2).includes(":") ||
-        /(?:^|[\\/])(?:nul|aux|con|prn|com\d|lpt\d)(?:\.|$)/i.test(path)))
-  )
-    invalid("Choose a local absolute path without traversal.");
+  if (!isLocalGrantPath(path)) invalid("Choose a local absolute path without traversal.");
   return resolve(path);
 }
 function below(folder: string, file: string) {
@@ -131,7 +122,8 @@ async function hashFile(file: FileHandle) {
     hash.update(bytes);
   return hash.digest("hex");
 }
-function writeLink(c: Context, i: Upload, a: Stored) {
+function writeLink(initial: Context, i: Upload, a: Stored) {
+  const c = initial.refresh?.() ?? initial;
   return writeTx(c.store, () => {
     const d = editable(c, i);
     if (d.attachment_ids.length >= 500) invalid("Too many attachments.");
@@ -282,6 +274,17 @@ export async function readFilePart(
       return { ...info, state: "changed" };
     const buf = Buffer.alloc(i.length);
     const { bytesRead } = await file.read(buf, 0, i.length, i.offset ?? 0);
+    // Long reads and hashing can outlive a revocation, detach or purge.
+    const current = c.refresh?.() ?? c;
+    if (
+      !current.allows(d.project_id) ||
+      !get(current, i, i.revision).attachment_ids.includes(row.id)
+    )
+      missing();
+    if (
+      row.kind === "managed" ? existsSync(`${path}.purged`) : !allowed(current, d.project_id, path)
+    )
+      missing();
     return { ...info, data: buf.subarray(0, bytesRead).toString("base64"), offset: i.offset ?? 0 };
   } finally {
     await file.close();

@@ -90,7 +90,7 @@ export const schemas = {
   history: target.extend({ ...pagination, revision: version.optional() }),
   claim: edit.extend({ takeover: z.boolean().optional() }),
   update: edit.extend({
-    patch: fields.partial(),
+    patch: fields.partial().extend({ tasks: fields.shape.tasks.removeDefault().optional() }),
     publish: z.boolean().optional(),
     parent_expected_version: version.optional(),
   }),

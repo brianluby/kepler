@@ -17,6 +17,8 @@ import {
 
 export interface Context {
   store: Store;
+  /** Re-read connection grants after asynchronous file work. */
+  refresh?: () => Context;
   client: string;
   connection: string;
   desktop?: boolean;
@@ -109,9 +111,12 @@ function validate(c: Context, d: Detail, creation = false) {
   const work = fields.parse(
     Object.fromEntries(Object.entries(d).filter(([k]) => Object.hasOwn(fields.shape, k))),
   );
-  const text = work.objective ?? work.tasks.find((t) => !t.done)?.text ?? work.next_steps?.[0];
-  if (!text || !/[\p{L}\p{N}]/u.test(text))
-    invalid("Describe the objective or at least one remaining task or next step.");
+  const text = [
+    work.objective,
+    ...work.tasks.filter((t) => !t.done).map((t) => t.text),
+    ...(work.next_steps ?? []),
+  ].find((v) => v && /[\p{L}\p{N}]/u.test(v));
+  if (!text) invalid("Describe the objective or at least one remaining task or next step.");
   if (creation && !work.objective) d.objective = text;
   const ids = new Set<string>();
   d.tasks = work.tasks.map((t) => {

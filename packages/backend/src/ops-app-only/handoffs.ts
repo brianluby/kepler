@@ -64,13 +64,11 @@ export type HandoffResults = {
 export type HandoffRequest = {
   [K in keyof HandoffInputs]: { action: K; input: HandoffInputs[K] };
 }[keyof HandoffInputs];
-export function handoff(
-  store: Store,
-  r: HandoffRequest,
-): HandoffResults[keyof HandoffResults] | Promise<FileInfo | UploadResult> {
+function desktopContext(store: Store): Context {
   const policy = getPolicy(store.dataDir);
-  const c: Context = {
+  return {
     store,
+    refresh: () => desktopContext(store),
     hours: policy.hours,
     client: "Kepler",
     connection: "desktop",
@@ -82,9 +80,15 @@ export function handoff(
       ),
     ),
   };
+}
+export function handoff(
+  store: Store,
+  r: HandoffRequest,
+): HandoffResults[keyof HandoffResults] | Promise<FileInfo | UploadResult> {
+  const c = desktopContext(store);
   switch (r.action) {
     case "policy":
-      return policy;
+      return getPolicy(store.dataDir);
     case "savePolicy":
       return savePolicy(store.dataDir, r.input);
     case "list":

@@ -42,6 +42,7 @@ describe("handoffs", () => {
     change(a, "update", { id, expected_version: 1, patch: { title: "Published" }, publish: true });
     expect(get(a, { id })).toMatchObject({
       title: "Published",
+      total: 1,
       objective: "Compare notes",
       status: "open",
       revision: 2,
@@ -110,6 +111,50 @@ describe("handoffs", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it("rechecks inactivity after a save and resists a second takeover or stale claim", () => {
+    const a = context(),
+      b = { ...a, connection: "b" };
+    const { id } = create(a, base);
+    const first = change(a, "claim", { id, expected_version: 1 });
+    const tick = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(tick + 86400001);
+      change(a, "update", {
+        id,
+        expected_version: 2,
+        claim_token: first.claim_token,
+        patch: { summary: "Three interviews complete" },
+      });
+      expect(() => change(b, "claim", { id, expected_version: 2, takeover: true })).toThrow();
+      expect(() => change(b, "claim", { id, expected_version: 3, takeover: true })).toThrow();
+      change({ ...a, desktop: true }, "release", { id, expected_version: 3 }, true);
+      const next = change(b, "claim", { id, expected_version: 4 });
+      expect(() =>
+        change(a, "release", { id, expected_version: 5, claim_token: first.claim_token }),
+      ).toThrow();
+      expect(get(b, next)).toMatchObject({ summary: "Three interviews complete", total: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("persists draft succession without changing the parent until publish", () => {
+    const c = context(),
+      p = create(c, base);
+    const claim = change(c, "claim", { id: p.id, expected_version: 1 });
+    const draft = create(c, { ...base, parent_id: p.id, status: "draft" });
+    expect(get(c, p).status).toBe("in_progress");
+    change(c, "update", {
+      id: draft.id,
+      expected_version: 1,
+      parent_expected_version: 2,
+      claim_token: claim.claim_token,
+      patch: {},
+      publish: true,
+    });
+    expect(get(c, p).successor_id).toBe(draft.id);
+    expect(list(c, { status: "open", limit: 1 }).items[0]?.id).toBe(draft.id);
   });
   it("publishes exactly one successor and rolls both sides back on failure", () => {
     const a = context(),

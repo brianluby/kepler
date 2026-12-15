@@ -19,6 +19,7 @@ export function handoffTools(
     return {
       store,
       client: client(),
+      refresh: () => context(store),
       connection: access.id,
       grants: access.grants,
       hours: getPolicy(store.dataDir).hours,
@@ -79,4 +80,79 @@ export function handoffTools(
       }
     },
   }));
+}
+
+const descriptions: Record<string, string> = {
+  id: "Unique handoff identifier from handoff_list.",
+  expected_version: "Revision last read. Reload before retrying a conflict.",
+  claim_token: "Private token returned by handoff_claim. Never include it in saved context.",
+  schema_version: "Package format version. Only version 1 is supported.",
+  parent_id: "Handoff this package continues in the same scope.",
+  parent_expected_version: "Parent revision at publication.",
+  title: "Short name for the work.",
+  project: "Exact project name or ID. Omit when using General.",
+  general: "Choose General instead of a project.",
+  objective: "Intended outcome. Required unless an unfinished task or next step is present.",
+  tasks: "Individual steps with stable identifiers and completion states.",
+  text: "Work to perform.",
+  done: "True only after this step was finished.",
+  next_steps: "Recommended actions in priority order.",
+  query: "Match title, description or objective.",
+  description: "Additional background.",
+  status: "Lifecycle state.",
+  agent: "Agent name for attribution only.",
+  platform: "Platform name for attribution only.",
+  session_id: "Originating session reference when known.",
+  summary: "What is already done.",
+  requirements: "Original requirements.",
+  decisions: "Important decisions and rationale.",
+  decision: "Choice made.",
+  reason: "Reason for the choice.",
+  blockers: "Things blocking progress.",
+  errors: "Observed errors.",
+  questions: "Unresolved questions.",
+  environment: "Relevant workspace or runtime details.",
+  dependencies: "Dependencies needed to continue.",
+  files: "Changed paths and descriptions.",
+  change: "How this file changed.",
+  path: "File path. Local attachment references require approval.",
+  repository: "Optional repository reference.",
+  branch: "Optional branch name.",
+  commits: "Commit references.",
+  pull_requests: "Pull request references.",
+  tests: "Verification attempts and their outcomes.",
+  name: "Test name.",
+  result: "Observed result.",
+  details: "Additional verification evidence.",
+  unverified: "Behavior still to check.",
+  memories: "Existing memory IDs in this scope.",
+  used_skills: "Existing skill IDs used previously.",
+  required_skills: "Existing skill IDs needed to continue.",
+  links: "External reference strings. Never fetched automatically.",
+  limit: "Maximum rows per page, one to 100.",
+  offset: "Zero-based row or byte offset.",
+  sort: "Order by update date, creation date or title.",
+  eligible: "Only claimed handoffs eligible for takeover.",
+  revision: "Historical revision to read.",
+  takeover: "Explicitly take over after the configured inactivity period.",
+  patch: "Only the fields being changed. Arrays replace existing values.",
+  publish: "Publish this draft as open.",
+  attachment_id: "Attachment identifier listed on the handoff.",
+  kind: "Managed copy, approved local reference or external link.",
+  filename: "Filename without directory components.",
+  mime: "Declared media type, verified before preview.",
+  url: "External http or https link.",
+  data: "Base64-encoded bytes up to one MiB per chunk.",
+  upload_id: "Identifier returned by a previous chunk.",
+  final: "False when another chunk follows.",
+  sha256: "Expected lowercase hex digest of the complete upload.",
+  length: "Number of bytes requested, at most one MiB. Omit for metadata.",
+};
+type Property = { description?: string; properties?: Record<string, Property>; items?: Property };
+export function describeFields(schema: Property) {
+  for (const [name, p] of Object.entries(schema.properties ?? {})) {
+    p.description ??= descriptions[name] ?? name.replaceAll("_", " ");
+    if (p.properties) describeFields(p);
+    if (p.items) describeFields(p.items);
+  }
 }
