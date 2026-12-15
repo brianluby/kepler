@@ -15,7 +15,7 @@ export const topicTools: ToolDef[] = [
     name: "topic_edit",
     title: "Organize memory topics",
     description:
-      "Move memories, merge topics or undo an edit using its undoId. Use topic_list first. Moving without a destination returns memories to the asteroid belt. add_secondary lists memories that have a home topic in another topic too (up to 3), without a copy; remove_secondary undoes it. A merge or rename keeps the old name as an alias. new (with the ids of the memories that start it) and rename work only when the user has allowed agents to name topics, and are refused for a name a topic has or had, or for memories that clearly belong to another topic: move them there instead. Omit project for About me. Memory text and history are preserved.",
+      "Move memories, merge topics or undo an edit by its undoId. Use topic_list first. A move without a destination returns memories to the asteroid belt. add_secondary lists memories that have a home topic in another topic too (up to 3), without a copy; remove_secondary undoes it. A merge or rename keeps the old name as an alias. new (with the ids that start it) and rename work only if the user allows agents to name topics, and are refused for a name a topic has or had, or for memories that clearly belong to another topic. Omit project for About me. Memory text and history are kept.",
     input: editTopicInput,
     op: editTopic,
     writes: true,
