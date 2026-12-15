@@ -82,3 +82,50 @@ it("continues across independent stdio clients, atomically claims work and respe
     await Promise.all([a.close(), b.close()]);
   }
 }, 30000);
+
+it("describes self-contained work and preserves task instructions and checks across client updates", async () => {
+  const dir = freshDataDir();
+  const writer = await connect(dir, "Author"),
+    reader = await connect(dir, "Reviewer");
+  try {
+    const { tools } = await writer.listTools();
+    expect(writer.getInstructions()).toContain("without the chat");
+    const create = tools.find((t) => t.name === "handoff_create");
+    expect(create?.description).toContain("plain language");
+    expect(create?.inputSchema.properties?.tasks).toMatchObject({
+      items: {
+        properties: {
+          details: { description: expect.stringContaining("why") },
+          verify: { description: expect.stringContaining("success") },
+        },
+      },
+    });
+    const task = {
+      text: "Check file preview focus",
+      details: "Close the preview with Escape so the next file can be reached from the keyboard.",
+      verify: "Press Enter. The same file should open again.",
+    };
+    const { id } = await call(writer, "create", {
+      general: true,
+      title: "Review attachments",
+      tasks: [task],
+    });
+    const item = await call(reader, "get", { id });
+    const tasks = item.tasks as { id: string; done: boolean }[];
+    expect(tasks).toMatchObject([{ ...task, done: false }]);
+    const claim = await call(reader, "claim", { id, expected_version: 1 });
+    const patch = await call(reader, "update", {
+      id,
+      expected_version: 2,
+      claim_token: claim.claim_token,
+      patch: { tasks: tasks.map((t) => ({ ...t, done: true })) },
+    });
+    expect(patch.revision).toBe(3);
+    expect(await call(reader, "get", { id })).toMatchObject({ tasks: [{ ...task, done: true }] });
+    expect(await call(writer, "history", { id, revision: 1 })).toMatchObject({
+      snapshot: { tasks: [{ ...task, done: false }] },
+    });
+  } finally {
+    await Promise.all([writer.close(), reader.close()]);
+  }
+}, 30000);

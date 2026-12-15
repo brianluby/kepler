@@ -6,7 +6,7 @@ import type { Store } from "../db/open.js";
 import { appendLog } from "../logs.js";
 import { type Caller, CONNECT_CLIENTS } from "../types.js";
 import { docTools } from "./tools/docs.js";
-import { handoffTools } from "./tools/handoffs.js";
+import { HANDOFF_GUIDANCE, handoffTools } from "./tools/handoffs.js";
 import { linkTools } from "./tools/links.js";
 import { memoryTools } from "./tools/memory.js";
 import { projectTools } from "./tools/projects.js";
@@ -52,7 +52,7 @@ const SUMMARIZER_INSTRUCTIONS =
 
 export const INSTRUCTIONS = `${SAVE_GUIDANCE}
 
-${DESKTOP_GUIDANCE}`;
+${DESKTOP_GUIDANCE}\n\n${HANDOFF_GUIDANCE}`;
 
 const sharedTools: ToolDef[] = [
   ...memoryTools,

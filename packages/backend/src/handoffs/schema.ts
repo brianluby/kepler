@@ -12,7 +12,23 @@ export const fields = z.strictObject({
   requirements: notes.optional(),
   summary: note.optional(),
   tasks: z
-    .array(z.strictObject({ id: key.optional(), text: note, done: z.boolean().default(false) }))
+    .array(
+      z.strictObject({
+        id: key.optional().describe("Stable task ID. Keep it when editing or completing the task."),
+        text: note,
+        done: z.boolean().default(false),
+        details: note
+          .optional()
+          .describe(
+            "Explain why this matters and how to proceed. For code, name the relevant file, function or command. Record what changed on completed tasks.",
+          ),
+        verify: note
+          .optional()
+          .describe(
+            "How to check the result and what success looks like. Distinguish expected behavior from what was actually tested.",
+          ),
+      }),
+    )
     .max(300)
     .default([]),
   next_steps: notes.optional(),
