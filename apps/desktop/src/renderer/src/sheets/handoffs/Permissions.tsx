@@ -19,7 +19,14 @@ function Grants({
   change: (v: Connection) => void;
   fail: (e: string) => void;
 }) {
-  const scopes = [{ id: "", name: "General" }, ...(useProjects().data ?? [])];
+  const projects = useProjects(true).data ?? [];
+  const scopes = [
+    { id: "", name: "General" },
+    ...projects.map((p) => ({ id: p.id, name: p.archived ? `${p.name} (archived)` : p.name })),
+    ...c.projects
+      .filter((id) => !projects.some((p) => p.id === id))
+      .map((id) => ({ id, name: `Unavailable project (${id.slice(0, 8)})` })),
+  ];
   const choices = scopes.filter((p) => c.all || (p.id ? c.projects.includes(p.id) : c.general));
   const [project, setProject] = useState("");
   const scope = choices.find((x) => x.id === project) ?? choices[0];

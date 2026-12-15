@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  type BigIntStats,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -232,6 +233,36 @@ export async function addFile(c: Context, raw: Upload): Promise<UploadResult> {
     rmdirSync(lock);
   }
 }
+// A large preview reads many ranges. Reuse a verified digest only for the same file version.
+const verified = new Map<string, string>();
+function fingerprint(s: BigIntStats) {
+  return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(":");
+}
+async function readRange(file: FileHandle, row: Stored, offset: number, length?: number) {
+  const stat = await file.stat({ bigint: true });
+  const size = Number(stat.size);
+  const changed = row.size !== null && size !== row.size;
+  const info: Pick<FileInfo, "state" | "size" | "data" | "offset"> = {
+    state: changed ? "changed" : "available",
+    size,
+  };
+  if (!length) return info;
+  const version = fingerprint(stat);
+  if (row.kind === "managed") {
+    if (changed) return info;
+    if (verified.get(version) !== row.sha256) {
+      const digest = await hashFile(file);
+      if (digest !== row.sha256) return { ...info, state: "changed" as const };
+      if (verified.size >= 128) verified.clear();
+      verified.set(version, digest);
+    }
+  }
+  const buf = Buffer.alloc(length);
+  const { bytesRead } = await file.read(buf, 0, length, offset);
+  if (row.kind === "managed" && fingerprint(await file.stat({ bigint: true })) !== version)
+    return { ...info, state: "changed" as const };
+  return { ...info, data: buf.subarray(0, bytesRead).toString("base64"), offset };
+}
 export async function readFilePart(
   c: Context,
   raw: FileInputs["attachment_get"],
@@ -258,37 +289,16 @@ export async function readFilePart(
       return { ...meta, state: "approval", size: null, sha256: null };
   }
   const file = await openRegular(path).catch(() => undefined);
-  if (!file) return { ...meta, state: "missing" };
-  try {
-    const { size } = await file.stat();
-    const info: FileInfo = {
-      ...meta,
-      state: row.size !== null && size !== row.size ? "changed" : "available",
-      size,
-    };
-    if (!i.length) return info;
-    if (
-      row.kind === "managed" &&
-      (info.state === "changed" || ((i.offset ?? 0) === 0 && (await hashFile(file)) !== row.sha256))
-    )
-      return { ...info, state: "changed" };
-    const buf = Buffer.alloc(i.length);
-    const { bytesRead } = await file.read(buf, 0, i.length, i.offset ?? 0);
-    // Long reads and hashing can outlive a revocation, detach or purge.
-    const current = c.refresh?.() ?? c;
-    if (
-      !current.allows(d.project_id) ||
-      !get(current, i, i.revision).attachment_ids.includes(row.id)
-    )
-      missing();
-    if (
-      row.kind === "managed" ? existsSync(`${path}.purged`) : !allowed(current, d.project_id, path)
-    )
-      missing();
-    return { ...info, data: buf.subarray(0, bytesRead).toString("base64"), offset: i.offset ?? 0 };
-  } finally {
-    await file.close();
-  }
+  const info = file
+    ? await readRange(file, row, i.offset ?? 0, i.length).finally(() => file.close())
+    : { state: "missing" as const };
+  // Even a metadata lookup can outlive a revocation, detach or purge.
+  const current = c.refresh?.() ?? c;
+  if (!current.allows(d.project_id) || !get(current, i, i.revision).attachment_ids.includes(row.id))
+    missing();
+  if (row.kind === "managed" ? existsSync(`${path}.purged`) : !allowed(current, d.project_id, path))
+    missing();
+  return { ...meta, ...info };
 }
 export function removeFile(c: Context, raw: FileInputs["attachment_remove"]) {
   const i = attachmentSchemas.attachment_remove.parse(raw);

@@ -18,6 +18,7 @@ import {
   history,
   invalid,
   list,
+  ownsClaim,
 } from "../handoffs/core.js";
 import {
   type Detail,
@@ -32,6 +33,7 @@ import { purge, type Retained, retained } from "./handoff-storage.js";
 
 export type HandoffInputs = Inputs &
   FileInputs & {
+    get: Inputs["get"] & { claim_token?: string };
     force: Inputs["release"];
     delete: Inputs["archive"];
     retained: Record<string, never>;
@@ -41,7 +43,7 @@ export type HandoffInputs = Inputs &
   };
 export type HandoffResults = {
   list: Page<Summary>;
-  get: Detail;
+  get: Detail & { ownsClaim: boolean };
   history: Page<EventRow> & { snapshot?: Detail };
   attachment_get: FileInfo;
   attachment_add: UploadResult;
@@ -93,8 +95,10 @@ export function handoff(
       return savePolicy(store.dataDir, r.input);
     case "list":
       return list(c, r.input);
-    case "get":
-      return get(c, r.input);
+    case "get": {
+      const d = get(c, r.input);
+      return { ...d, ownsClaim: ownsClaim(c, d, r.input.claim_token) };
+    }
     case "create":
       return create(c, r.input);
     case "history":

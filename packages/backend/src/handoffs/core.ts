@@ -281,17 +281,16 @@ export function record(
   return { id: d.id, revision: d.revision, status: d.status };
 }
 type Check = { id: string; expected_version: number; claim_token?: string };
+export function ownsClaim(c: Context, d: Detail, token?: string) {
+  if (!token || d.claimant?.connection !== c.connection) return false;
+  const hash = c.store.db.prepare("select claim_digest from handoff where id=?").pluck().get(d.id);
+  return hash === digest(token);
+}
 export function check(c: Context, i: Check, skipOwner = false) {
   const d = get(c, i);
   if (d.revision !== i.expected_version) conflict();
-  if (d.status === "in_progress" && !skipOwner) {
-    const hash = c.store.db
-      .prepare("select claim_digest from handoff where id=?")
-      .pluck()
-      .get(i.id);
-    if (!i.claim_token || hash !== digest(i.claim_token) || d.claimant?.connection !== c.connection)
-      throw new KeplerError("denied", "The current claim token and connection are required.");
-  }
+  if (d.status === "in_progress" && !skipOwner && !ownsClaim(c, d, i.claim_token))
+    throw new KeplerError("denied", "The current claim token and connection are required.");
   return d;
 }
 function publish(
@@ -416,7 +415,17 @@ export function deleteArchived(c: Context, i: Check) {
   return writeTx(c.store, () => {
     const d = check(c, i);
     if (d.status !== "archived") invalid("Archive the handoff before deleting.");
+    // Include detached historical references. Managed files follow backup retention instead.
+    const refs = c.store.db
+      .prepare("select attachment_id from handoff_attachment where handoff_id=?")
+      .pluck()
+      .all(d.id);
     c.store.db.prepare("delete from handoff where id=?").run(d.id);
+    c.store.db
+      .prepare(`delete from attachment where kind in ('local','url')
+      and id in (select value from json_each(?))
+      and not exists (select 1 from handoff_attachment where attachment_id=attachment.id)`)
+      .run(JSON.stringify(refs));
     return { id: d.id };
   });
 }

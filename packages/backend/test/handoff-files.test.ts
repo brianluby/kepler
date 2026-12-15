@@ -1,10 +1,11 @@
-import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { addFile, readFilePart, removeFile, storage } from "../src/handoffs/attachments.js";
-import { type Context, create } from "../src/handoffs/core.js";
+import { type Context, change, create, deleteArchived } from "../src/handoffs/core.js";
 import { backupNow, restoreBackup } from "../src/ops-app-only/backup.js";
 import { purge, retained } from "../src/ops-app-only/handoff-storage.js";
+import { handoff } from "../src/ops-app-only/handoffs.js";
 import { freshDataDir, freshStore } from "./helpers.js";
 
 function start() {
@@ -99,7 +100,59 @@ it("checks authorization again before returning an open file", async () => {
   const r = await addFile(c, { id, expected_version: 1, kind: "local", path });
   if (!("attachment_id" in r)) throw Error();
   const revoked = { ...c, refresh: () => ({ ...c, grants: [] }) };
+  await expect(readFilePart(revoked, { id, attachment_id: r.attachment_id })).rejects.toThrow();
   await expect(
     readFilePart(revoked, { id, attachment_id: r.attachment_id, length: 9 }),
   ).rejects.toThrow();
+});
+
+it("verifies resumed ranges again after same-size corruption", async () => {
+  const { c, id } = start();
+  const file = await addFile(c, {
+    id,
+    expected_version: 1,
+    kind: "managed",
+    filename: "note",
+    data: "YWJj",
+  });
+  if (!("attachment_id" in file)) throw Error();
+  const range = { id, attachment_id: file.attachment_id, length: 1 };
+  expect((await readFilePart(c, range)).data).toBe("YQ==");
+  expect((await readFilePart(c, { ...range, offset: 1 })).data).toBe("Yg==");
+  const path = join(storage(c.store.dataDir), file.attachment_id);
+  writeFileSync(path, "axc");
+  utimesSync(path, 1, 1);
+  const result = await readFilePart(c, { ...range, offset: 1 });
+  expect(result.state).toBe("changed");
+  expect(result.data).toBeUndefined();
+});
+
+it("deletes current and detached reference metadata but leaves originals and retained files", async () => {
+  const { c, id } = start();
+  c.desktop = true;
+  const path = join(freshDataDir(), "notes.txt");
+  writeFileSync(path, "original");
+  const local = await addFile(c, { id, expected_version: 1, kind: "local", path });
+  if (!("attachment_id" in local)) throw Error();
+  removeFile(c, { id, expected_version: 2, attachment_id: local.attachment_id });
+  await addFile(c, { id, expected_version: 3, kind: "url", url: "https://example.test/notes" });
+  await addFile(c, { id, expected_version: 4, kind: "managed", filename: "note", data: "YQ==" });
+  change(c, "archive", { id, expected_version: 5 });
+  deleteArchived(c, { id, expected_version: 6 });
+  expect(c.store.db.prepare("select kind from attachment").pluck().all()).toEqual(["managed"]);
+  expect(readFileSync(path, "utf8")).toBe("original");
+});
+
+it("detects an invalidated desktop claim on reading the restored snapshot", async () => {
+  const { c } = start();
+  const { store } = c;
+  const { id } = create(c, { title: "Open", objective: "Review", general: true });
+  const claimed = await handoff(store, { action: "claim", input: { id, expected_version: 1 } });
+  if (!("claim_token" in claimed)) throw Error();
+  const read = () =>
+    handoff(store, { action: "get", input: { id, claim_token: claimed.claim_token } });
+  expect(await read()).toMatchObject({ ownsClaim: true });
+  const backup = await backupNow(store);
+  await restoreBackup(store, backup);
+  expect(await read()).toMatchObject({ ownsClaim: false, status: "in_progress" });
 });
