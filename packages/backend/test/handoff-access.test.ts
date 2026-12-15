@@ -56,9 +56,10 @@ const using = (key: string) => ({ KEPLER_HANDOFF_KEY: key, KEPLER_CLIENT: "same-
 describe("Handoff permissions", () => {
   it("registers an independent manual connection, narrows it, and revokes the key", () => {
     const dir = freshDataDir();
-    const { key } = manualConnection(dir, { name: "Local study client" });
+    const { key, id } = manualConnection(dir, { name: "Local study client" });
     if (!key) throw Error();
     const c = accessFor(dir, using(key));
+    expect(c.id).toBe(id);
     expect(c.all).toBe(true);
     const policy = getPolicy(dir);
     expect(JSON.stringify(policy)).not.toContain(key);

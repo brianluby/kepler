@@ -346,7 +346,7 @@ const manualInput = z.union([
   z.strictObject({ revoke: z.uuid() }),
 ]);
 export type ManualInput = z.input<typeof manualInput>;
-export function manualConnection(dataDir: string, raw: ManualInput): { key?: string } {
+export function manualConnection(dataDir: string, raw: ManualInput): { key?: string; id: string } {
   const input = manualInput.parse(raw);
   if ("revoke" in input) {
     update(dataDir, (s) => {
@@ -354,11 +354,11 @@ export function manualConnection(dataDir: string, raw: ManualInput): { key?: str
       if (index < 0) throw new KeplerError("not_found", "Manual connection unavailable.");
       s.connections.splice(index, 1);
     });
-    return {};
+    return { id: input.revoke };
   }
   const key = `kh1_${randomBytes(32).toString("hex")}`;
+  const id = randomUUID();
   update(dataDir, (s) => {
-    const id = randomUUID();
     s.connections.push({
       ...defaults(id, input.name),
       manual: true,
@@ -366,5 +366,5 @@ export function manualConnection(dataDir: string, raw: ManualInput): { key?: str
       digest: sha(key),
     });
   });
-  return { key };
+  return { key, id };
 }

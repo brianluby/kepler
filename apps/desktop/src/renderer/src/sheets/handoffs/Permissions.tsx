@@ -136,7 +136,7 @@ function Grants({
 function Manual({ policy, disabled }: { policy: Policy; disabled: boolean }) {
   const cache = useQueryClient();
   const [name, setName] = useState(""),
-    [key, setKey] = useState(""),
+    [issued, setIssued] = useState<{ id: string; key: string; name: string }>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Connection | "new">();
@@ -146,8 +146,10 @@ function Manual({ policy, disabled }: { policy: Policy; disabled: boolean }) {
     setError("");
     try {
       const result = await request("manual", confirm === "new" ? { name } : { revoke: confirm.id });
-      setKey(result.key ?? "");
-      setName("");
+      if (result.key) {
+        setIssued({ id: result.id, key: result.key, name });
+        setName("");
+      } else if (issued?.id === result.id) setIssued(undefined);
       await cache.invalidateQueries({ queryKey: ["handoffs"] });
     } catch (e) {
       setError(message(e));
@@ -163,8 +165,11 @@ function Manual({ policy, disabled }: { policy: Policy; disabled: boolean }) {
         Register a client you configure yourself. Use a separate key for each connection. Set its
         permissions above before sharing the key.
       </p>
-      {key ? (
+      {issued ? (
         <>
+          <strong>
+            {issued.name} / {issued.id.slice(0, 8)}
+          </strong>
           <p>
             Shown once. Keep the key private. Set it as KEPLER_HANDOFF_KEY in this client's server
             environment and restart its connection.
@@ -175,11 +180,11 @@ function Manual({ policy, disabled }: { policy: Policy; disabled: boolean }) {
               type="text"
               readOnly
               autoComplete="off"
-              value={key}
+              value={issued.key}
               onFocus={(e) => e.currentTarget.select()}
             />
           </label>
-          <button type="button" className={controls.secondary} onClick={() => setKey("")}>
+          <button type="button" className={controls.secondary} onClick={() => setIssued(undefined)}>
             Hide key
           </button>
         </>

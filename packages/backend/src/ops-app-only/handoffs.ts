@@ -54,7 +54,7 @@ export type HandoffResults = {
   history: Page<EventRow> & { snapshot?: Detail };
   attachment_get: FileInfo;
   attachment_add: UploadResult;
-  manual: { key?: string };
+  manual: ReturnType<typeof manualConnection>;
   policy: Policy;
   savePolicy: Policy;
   retained: Retained[];
