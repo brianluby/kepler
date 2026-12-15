@@ -119,7 +119,8 @@ const descriptions: Record<string, string> = {
   repository: "Optional repository reference.",
   branch: "Optional branch name.",
   commits: "Commit references.",
-  pull_requests: "Pull request references.",
+  pull_requests:
+    "Pull request references. GitHub URLs or owner/repo#123 enable desktop status checks.",
   tests: "Verification attempts and their outcomes.",
   name: "Test name.",
   result: "Observed result.",

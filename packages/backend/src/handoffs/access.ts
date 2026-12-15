@@ -49,6 +49,7 @@ const connection = z.strictObject({
   grants: z.array(grant),
 });
 const policy = z.strictObject({
+  github: z.boolean().optional(),
   hours: z.int().min(1).max(8760),
   connections: z.array(connection),
   restricted: z.boolean(),
@@ -223,6 +224,7 @@ export function savePolicy(dataDir: string, input: unknown): Policy {
       )
         throw stale;
       state.hours = hours;
+      if (parsed.data.github !== undefined) state.github = parsed.data.github;
       for (const c of state.connections) {
         const next = byId.get(c.id);
         if (!next || next.name !== c.name) throw stale;

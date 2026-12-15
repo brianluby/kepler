@@ -35,11 +35,13 @@ import {
   type Receipt,
   type Summary,
 } from "../handoffs/schema.js";
+import { githubPulls, type Pull, type PullStatus, pullStatus } from "./handoff-pulls.js";
 import { purge, type Retained, retained } from "./handoff-storage.js";
 
 export type HandoffInputs = Inputs &
   FileInputs & {
     get: Inputs["get"] & { claim_token?: string };
+    pullStatus: Pick<Pull, "repo" | "number">;
     force: Inputs["release"];
     delete: Inputs["archive"];
     retained: Record<string, never>;
@@ -49,8 +51,11 @@ export type HandoffInputs = Inputs &
     savePolicy: Policy;
   };
 export type HandoffResults = {
-  list: Page<Summary>;
-  get: Detail & { ownsClaim: boolean };
+  list: Page<Summary & { pulls: Pull[] }> & {
+    counts: { project_id: string | null; status: Summary["status"]; count: number }[];
+  };
+  pullStatus: PullStatus;
+  get: Detail & { ownsClaim: boolean; pulls: Pull[] };
   history: Page<EventRow> & { snapshot?: Detail };
   attachment_get: FileInfo;
   attachment_add: UploadResult;
@@ -94,7 +99,7 @@ function desktopContext(store: Store): Context {
 export function handoff(
   store: Store,
   r: HandoffRequest,
-): HandoffResults[keyof HandoffResults] | Promise<FileInfo | UploadResult> {
+): HandoffResults[keyof HandoffResults] | Promise<FileInfo | UploadResult | PullStatus> {
   const c = desktopContext(store);
   switch (r.action) {
     case "policy":
@@ -103,11 +108,36 @@ export function handoff(
       return manualConnection(store.dataDir, r.input);
     case "savePolicy":
       return savePolicy(store.dataDir, r.input);
-    case "list":
-      return list(c, r.input);
+    case "pullStatus":
+      return pullStatus(store, r.input);
+    case "list": {
+      const page = list(c, r.input);
+      // Read just the references for this page, pinned to the returned revisions.
+      // MCP summaries and stored history remain unchanged.
+      const query = store.db
+        .prepare(
+          "select json_extract(snapshot,'$.repository','$.pull_requests') from handoff_revision where handoff_id=? and revision=?",
+        )
+        .pluck();
+      const filter = r.input.query?.trim().toLowerCase() ?? "";
+      const counts = store.db
+        .prepare(
+          "select project_id,status,count(*) count from handoff where (?='' or instr(search_text,?)>0) group by project_id,status",
+        )
+        .all(filter, filter) as HandoffResults["list"]["counts"];
+      return {
+        ...page,
+        counts,
+        items: page.items.map((row) => {
+          const json = query.get(row.id, row.revision);
+          const [repository, pull_requests] = typeof json === "string" ? JSON.parse(json) : [];
+          return { ...row, pulls: githubPulls({ repository, pull_requests }).slice(0, 3) };
+        }),
+      };
+    }
     case "get": {
       const d = get(c, r.input);
-      return { ...d, ownsClaim: ownsClaim(c, d, r.input.claim_token) };
+      return { ...d, pulls: githubPulls(d), ownsClaim: ownsClaim(c, d, r.input.claim_token) };
     }
     case "create":
       return create(c, r.input);
