@@ -10,6 +10,8 @@ those headings into coloured tags. A tag with no section here makes no release.
 
 ### New
 
+- **Personalized handoff prompts.** Copy prompt now includes a note from the previous agent about where to resume and what to verify. Edit or clear the note in the handoff editor. Successors start with a blank note. Handoffs without a note use the standard prompt.
+
 - **One memory, more than one topic.** A memory that belongs to two subjects, such as a deploy
   failure caused by a database migration, keeps its home topic and can be listed in up to three
   other topics as well, without a copy. Select memories in a topic and choose **Also list in…**;

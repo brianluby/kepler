@@ -39,3 +39,5 @@
 **Agreed, 2026-12-14.** The [Overview tab inside a project](specs/2026-12-14-projects-overview-design.md#overview-inside-a-project) uses monochrome statistics and interactive charts, including memories saved by hand. Agent logos retain their existing branding.
 
 **Builder, 2026-12-14.** [Settings → Updates](specs/2026-12-14-interface-design.md#settings-and-updates) distinguishes the browser preview from the installed updater. Builds without update checks offer the Kepler releases page.
+
+- 2026-12-16 (Agreed) The preparing agent writes a personalized continuation prompt. Kepler adds the handoff ID and MCP retrieval and claim steps.
